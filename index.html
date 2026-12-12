@@ -7,38 +7,39 @@
 <meta name="color-scheme" content="dark">
 <title>泊车日常</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./dash.css?v=aa1eac2a997a">
+<link rel="stylesheet" href="./dash.css?v=df8d3139348e">
 
 <link rel="preload" href="./ripple.webp" as="image">
 <script type="importmap">{
   "imports": {
-    "./architecture.js": "./architecture.js?v=aa1eac2a997a",
-    "./bodywork.js": "./bodywork.js?v=aa1eac2a997a",
-    "./cabin.js": "./cabin.js?v=aa1eac2a997a",
-    "./camera.js": "./camera.js?v=aa1eac2a997a",
-    "./controls.js": "./controls.js?v=aa1eac2a997a",
-    "./district.js": "./district.js?v=aa1eac2a997a",
-    "./draw.js": "./draw.js?v=aa1eac2a997a",
-    "./footpaths.js": "./footpaths.js?v=aa1eac2a997a",
-    "./game.js": "./game.js?v=aa1eac2a997a",
-    "./garage.js": "./garage.js?v=aa1eac2a997a",
-    "./grandtour.js": "./grandtour.js?v=aa1eac2a997a",
-    "./home.js": "./home.js?v=aa1eac2a997a",
-    "./landmarks.js": "./landmarks.js?v=aa1eac2a997a",
-    "./levels.js": "./levels.js?v=aa1eac2a997a",
-    "./lite.js": "./lite.js?v=aa1eac2a997a",
-    "./lot.js": "./lot.js?v=aa1eac2a997a",
-    "./mesh.js": "./mesh.js?v=aa1eac2a997a",
-    "./pavement.js": "./pavement.js?v=aa1eac2a997a",
-    "./places.js": "./places.js?v=aa1eac2a997a",
-    "./shaders.js": "./shaders.js?v=aa1eac2a997a",
-    "./showroom.js": "./showroom.js?v=aa1eac2a997a",
-    "./signs.js": "./signs.js?v=aa1eac2a997a",
-    "./sound.js": "./sound.js?v=aa1eac2a997a",
-    "./traffic.js": "./traffic.js?v=aa1eac2a997a"
+    "./architecture.js": "./architecture.js?v=df8d3139348e",
+    "./bodywork.js": "./bodywork.js?v=df8d3139348e",
+    "./cabin.js": "./cabin.js?v=df8d3139348e",
+    "./camera.js": "./camera.js?v=df8d3139348e",
+    "./contest.js": "./contest.js?v=df8d3139348e",
+    "./controls.js": "./controls.js?v=df8d3139348e",
+    "./district.js": "./district.js?v=df8d3139348e",
+    "./draw.js": "./draw.js?v=df8d3139348e",
+    "./footpaths.js": "./footpaths.js?v=df8d3139348e",
+    "./game.js": "./game.js?v=df8d3139348e",
+    "./garage.js": "./garage.js?v=df8d3139348e",
+    "./grandtour.js": "./grandtour.js?v=df8d3139348e",
+    "./home.js": "./home.js?v=df8d3139348e",
+    "./landmarks.js": "./landmarks.js?v=df8d3139348e",
+    "./levels.js": "./levels.js?v=df8d3139348e",
+    "./lite.js": "./lite.js?v=df8d3139348e",
+    "./lot.js": "./lot.js?v=df8d3139348e",
+    "./mesh.js": "./mesh.js?v=df8d3139348e",
+    "./pavement.js": "./pavement.js?v=df8d3139348e",
+    "./places.js": "./places.js?v=df8d3139348e",
+    "./shaders.js": "./shaders.js?v=df8d3139348e",
+    "./showroom.js": "./showroom.js?v=df8d3139348e",
+    "./signs.js": "./signs.js?v=df8d3139348e",
+    "./sound.js": "./sound.js?v=df8d3139348e",
+    "./traffic.js": "./traffic.js?v=df8d3139348e"
   }
 }</script>
-<link rel="modulepreload" href="./draw.js?v=aa1eac2a997a">
+<link rel="modulepreload" href="./draw.js?v=df8d3139348e">
 </head>
 <body>
 <main id="game" class="atHome" aria-label="泊车日常" aria-busy="true">
@@ -48,7 +49,7 @@
     <header class="homeTop">
       <div class="progress">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6c0 4-2.5 7-6 7s-6-3-6-7V3Zm0 2H2v2c0 4 2 6 5 6m11-8h4v2c0 4-2 6-5 6m-5 3v4m-5 1h10"/></svg>
-        <span>已通关</span><b id="wins">0</b><span>/ 60</span>
+        <span>已通关</span><b id="wins">0</b><span id="total">/ 60</span>
       </div>
       <nav id="homeTools" aria-label="游戏设置"></nav>
     </header>
@@ -106,6 +107,7 @@
 </main>
 <dialog id="stages" aria-labelledby="menuTitle">
   <div id="stageHead"><h1 id="menuTitle">选择关卡</h1><span id="completed"></span></div>
+  <div id="series" role="group" aria-label="玩法"></div>
   <div id="modes"></div>
   <div id="stageGrid"></div>
 </dialog>
@@ -124,7 +126,7 @@
   <div id="choices"></div>
   <div id="angles"></div>
 </dialog>
-<script type="module" src="./game.js?v=aa1eac2a997a"></script>
+<script type="module" src="./game.js?v=df8d3139348e"></script>
 </body>
 </html>
 

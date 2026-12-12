@@ -135,11 +135,18 @@ export function caliper(side){
   return m;
 }
 // The steering solver and the side cameras both assume this same outline.
+// Compress the last few millimetres instead of flattening all fascia,
+// trim and lamp surfaces onto an identical plane at the collision limit.
+function edgeFit(value,limit){
+  const depth=.027,over=abs(value)-(limit-depth);
+  if(over<=0)return value;
+  return Math.sign(value)*(limit-depth*depth/(depth+over));
+}
 function constrain(m,sx=1,sz=1){
   const d=m.data;
   for(let i=0;i<d.length;i+=12){
-    const z=clip(d[i+2],-CAR.halfL,CAR.halfL),w=bodyWidth(z);
-    d[i]=clip(d[i],-w,w)*sx;
+    const z=edgeFit(d[i+2],CAR.halfL),w=bodyWidth(z);
+    d[i]=edgeFit(d[i],w)*sx;
     d[i+2]=z*sz;
   }
   return m;
@@ -148,7 +155,13 @@ export function fixedCar(o){
   const m=sculpt(new Mesh(),M,o);
   for(const s of [-1,1]){
     const wheel=tyre(s,false,o.type==='taxi'||o.type==='van'?0:o.type==='trail'?1:((o.plate||0)+o.type.length)%4);
-    for(const z of [-1.348,1.292])m.join(wheel,s*.791,.347,z);
+    for(const z of [-1.348,1.292]){
+      const start=m.data.length;
+      m.join(wheel,s*.791,.347,z);
+      // Unused material-coordinate range encodes the four joints in a
+      // single draw. Parked batches keep the exact same undeformed mesh.
+      if(o.speed)for(let j=start+10;j<m.data.length;j+=12)m.data[j]=s*(z<0?4:5);
+    }
   }
   const {width,length}=fleet[o.type];
   return constrain(m,width/(2*CAR.half),length/(2*CAR.halfL));

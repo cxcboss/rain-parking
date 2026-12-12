@@ -1,5 +1,5 @@
 import {serviceWall,windows,sprinklers} from './architecture.js';
-import {island,facade,sidewalk,waterfront} from './landmarks.js';
+import {trolley,island,facade,sidewalk,waterfront} from './landmarks.js';
 import {sign} from './signs.js';
 import {Mesh,M} from './mesh.js';
 import {PI,TAU,sin,cos,rnd,LOT,planters} from './lot.js';
@@ -54,20 +54,32 @@ export function furniture(route){
     const {width:w,length:l,kind}=o;
     const b=new Mesh(),long=l>w,len=long?l:w,depth=long?w:l;
     if(o.feature){island(m,o,route);continue}
+    if(kind==='cart'){trolley(b);m.join(b,o.x,0,o.z,o.a);continue}
+    if(kind==='pole'){
+      b.tube([0,0,0],[0,.065,0],.14,night,M.RUBBER,16);
+      b.tube([0,.065,0],[0,.76,0],.093,trim,M.TRIM,16,.079);
+      for(const h of [.22,.53,.68])b.tube([0,h,0],[0,h+.058,0],.095,orange,M.LIT,16);
+      b.tube([0,.76,0],[0,.795,0],.079,solid,M.CHROME,16,.063);
+      m.join(b,o.x,0,o.z);continue;
+    }
     if(kind==='post'){m.join(pier(o.x,o.z,0,route));continue}
     if(kind==='island'){
       b.block(0,.165,0,len,.33,depth,0xcec7b2,M.CONCRETE);
       b.block(0,.45,0,len-.22,.31,depth-.22,0x507438);
     }else if(kind==='stop'){
-      b.block(0,.085,0,len,.17,depth,night,M.RUBBER);
-      for(const side of [-1,1])b.block(side*.19,.097,0,.13,.15,depth+.001,orange,M.MAT);
+      const h=o.height;
+      b.block(0,h*.5,0,len,h,depth,night,M.RUBBER);
+      for(const side of [-1,1]){
+        b.block(side*.19,h*.51,0,.13,h+.006,depth+.009,o.low?warm:orange,M.MAT);
+        b.tube([side*.29,h,0],[side*.29,h+.008,0],.021,trim,M.TRIM,8);
+      }
     }else if(kind==='rail'){
       for(const h of [.28,.68])b.block(0,h,0,len,.10,depth,0xadb9b9,M.CHROME);
       const n=Math.ceil(len/1.65);
       for(let i=0;i<=n;i++){
         const x=(i/n-.5)*(len-.16);
         b.block(x,.38,0,.13,.76,depth,trim,M.TRIM);
-        b.block(x,.632,0,.143,.162,depth+.001,orange,M.LIT);
+        b.block(x,.632,0,.143,.162,depth+.008,orange,M.LIT);
       }
     }else if(kind==='pipe'){
       b.block(0,.63,0,len,1.26,depth*.55,solid,M.CONCRETE);
@@ -203,7 +215,7 @@ function garage(m,r){
 export function surroundings(r){
   const m=new Mesh(),rand=rnd(48);
   if(r.place.indoor)garage(m,r);else outdoors(m,r);
-  if(!r.street&&!r.uturn)for(const [x,z] of planters){
+  if(!r.street&&!r.uturn&&!r.race)for(const [x,z] of planters){
     if(!r.place.indoor)planter(m,x,z,rand);
     else{
       m.block(x,1.72,z,1.24,3.44,3.9,0xc8c9c3,M.CONCRETE);

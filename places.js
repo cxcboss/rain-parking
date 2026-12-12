@@ -31,7 +31,7 @@ const chapters=[
 ].join(' ').split(' ');
 const palette=[0xd8d8d4,0x423b48,0x376384,0x9caeb1,0x7d1b2e,0xeae0d2,0x454b56,0x577168,0xb38460,0x95b9bb,0x9eac8e,0xc7becf];
 export function arrange(i,route,parked,fixtures,site){
-  const key=chapters[i],n=i+1;
+  const key=route.race?.venue||chapters[i],n=i+1;
   const [label,title,line,accent,floor,prop]=venues[key];
   const place={...site,label,title,line,accent,floor,prop,key};
   for(const [j,car] of parked.entries()){
@@ -39,6 +39,7 @@ export function arrange(i,route,parked,fixtures,site){
     if(car.type==='taxi')car.color=[0xffcf50,0x56bdb9,0x398272][(n+j)%3];
     if(car.type==='van'&&car.wear>.45)car.wear=.98;
   }
+  if(route.race)return place;
   if(route.site==='curb'){
     place.front=-(5.82+[.23,1.46,2.75][n%3]);
     return place;

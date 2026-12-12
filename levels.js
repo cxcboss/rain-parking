@@ -1,3 +1,4 @@
+import {contests} from './contest.js';
 import {arrange} from './places.js';
 // World positions in metres, authored headings in degrees. Starts are body centres.
 export const fleet={
@@ -114,7 +115,7 @@ function challenge(name,site,path,s,light,event,paint=1,narrow=0){
     actors.push(motor(event==='倒出'?'suv':'sedan',event==='接力'?mint:blue,0,2.3,event==='出库'?0:180,0,-9.83,1.57,.52));
     if(event==='接力')actors.push(walk(-s*4,-1.5,s*3.6,-1.5,false,1.52,5.1));
   }
-  if(neighbour)actors.push(motor('suv',wine,1.86*s,-5.16,0,offset*s,2.43,1.19,.4));
+  if(neighbour)actors.push(motor('suv',wine,(hasPost?3.03:1.86)*s,hasPost?-4.94:-5.16,0,(hasPost?3.1:offset)*s,2.43,1.19,.4));
   if(event==='横穿'||event==='散场'){
     actors.push(event==='散场'?walk(-s*3.6,-1.38,-s*1.95,-5.68,false,1.4):walk(-s*3.6,-1.38,s*4.6,-1.38,false,1.4));
     if(event==='散场')actors.push(walk(-s*4.54,-1.45,-s*3.15,-5.3,false,1.32,.3));
@@ -142,6 +143,46 @@ function challenge(name,site,path,s,light,event,paint=1,narrow=0){
     start:[x*s,z,yaw*s],bay:[0,2.3,s*a,width,length],cars,actors,fixtures,cones,setup,open:slide||out,
     far:false,corridor:slide};
 }
+// Offset approaches put the driver on the wrong side of the first steering arc.
+const entries={
+  7:[0.4256,-1.381,29.5571,1],
+  13:[-1.1401,-2.7825,28.2289,1],
+  14:[0.4083,-1.3101,19.0571,1],
+  23:[-1.4201,-3.1945,28.2289,1],
+  24:[-2.2251,-3.2937,-107.9079,1],
+  25:[-0.6316,-2.4319,57.284,1],
+  29:[-3.0522,-3.3261,-60.7479,-1],
+  30:[3.4294,-3.8599,70.8648,-1],
+  31:[1.8979,-3.9821,29.6569,1],
+  32:[-2.4954,-1.608,-104.4459,1],
+  34:[4.144,-3.3839,111.4466,-1],
+  35:[-2.0551,-4.5175,28.2289,1],
+  37:[3.7487,-2.1718,102.5777,-1],
+  40:[2.3246,-2.6006,64.5479,-1],
+  41:[0.8958,-2.1465,-62.3289,1],
+  43:[-2.8543,-3.3247,-81.6519,-1],
+  45:[-3.365,-1.4749,-105.8659,-1],
+  48:[2.0551,-4.5175,-28.2289,1],
+  50:[2.4476,-1.7928,46.5601,1],
+  53:[-4.3825,-3.1803,-115.5151,-1],
+};
+// Each row covers five levels. Leave clearance for the intended swing of
+// the bumper, but take away the spare space on the other side of the turn.
+const hazards=[
+  ['cart',-1.68,-0.75],['pole',-1.53,-0.36],['cone',1.82,-0.3],['rail',-1.51,-0.68],['cart',-1.64,1.03],
+  ['pole',2.78,5.19],['pole',1.92,-0.5],['cone',.43,-1.64],['pole',2.54,5.24],['pole',-1.5,-0.28],
+  ['pole',-4.65,-3.77],['pole',1.41,0.55],['rail',-1.38,0.41,90],['rail',2,-0.32,90],['pole',-1.53,0.33],
+  ['pole',-2.9,0.03],['pole',-2.58,5.24],['cart',4.28,-6.51],['pole',-4.55,-3.48],['pole',-1.41,-0.11],
+  ['cart',2.38,-0.54],['pole',2.54,5.24],['cone',-1.85,-0.39],['rail',-1.39,0.3,90],['pole',-2.4,0.22],
+  ['pole',-4.68,-2.62],['pole',-1.75,-0.19],['pole',-2.42,5.19],['pole',-1.65,-0.32],['pole',1.58,-0.36],
+  ['rail',1.4,-0.31,90],['pole',-4.78,0.25],['pole',2.54,5.3],['rail',1.55,-0.56,90],['pole',-1.44,-0.34],
+  ['pole',-4.68,-3.77],['pole',1.52,-0.39],['pole',-2.66,5.24],['pole',1.63,-0.51],['pole',2.45,-0.27],
+  ['rail',2.41,0.47,90],['pole',2.62,5.19],['cone',-1.58,-0.44],['cone',-1.63,-0.61],['pole',-1.38,0.3],
+  ['pole',-4.94,-3.24],['pole',-2.5,5.3],['cone',1.47,-0.47],['pole',2.03,-0.61],['pole',2.61,0.23],
+  ['rail',1.36,-0.1,90],['pole',2.62,5.3],['cone',-1.57,-0.68],['cone',-1.39,0.93],['rail',-4.54,-4.45],
+  ['rail',6.3,0.04],['pole',-2.66,5.08],['cart',-2.22,-0.88],['rail',5.49,-0.19],['rail',-4.74,-3.21],
+];
+const sizes={pole:[.28,.28],rail:[1.02,.17],cart:[.62,.84]};
 export const ROUTES=[
   {name:'周末逛街',site:'mall',actors:[walk(1.85,-1.06,7.8,-1.06),walk(-7,-2.4,-3,-2.4)],scene:'周六午后',goal:'驶入',limit:75,dir:1,start:[0,-3.82,180],bay:[0,2.28,180,2.50,5.94],
     cars:sides(2.50,'trail','mpv'),cones:[],fixtures:[['post',-4.82,.22,.6,.68,0],['hydrant',-4.82,-.24,.55,.24,0],['post',4.92,.22,.6,.68,0]]},
@@ -239,7 +280,7 @@ export const ROUTES=[
   challenge('暗处回摆','old','snake',-1,'night','突出',.16,3),
   deadEnd('终点在身后','old',5,-1,'night',0)
 ].map((r,i)=>{
-  const rad=Math.PI/180,[x,z,angle,w,l]=r.bay,[sx,sz,heading]=r.start;
+  const rad=Math.PI/180,[x,z,angle,w,l]=r.bay,[sx,sz,heading]=entries[i+1]||r.start;
   const bay={x,z,a:angle*rad,half:w/2,halfL:l/2};
   const street=r.site==='curb';
   if(street){
@@ -250,10 +291,14 @@ export const ROUTES=[
     x,z,a:a*rad,color,type,...fleet[type],wear:(j+i)%4===0?.86:(j+i)%3===0?.46:.03,plate:(i*7+j)%24+1
   }));
   const fixtures=(r.fixtures||[]).map(([kind,x,z,width,length,a])=>({kind,x,z,width,length,a:a*rad}));
-  if(r.goal!=='侧方'&&i!==9){
+  // Some sites rely on paint alone. A flush rubber chock meets the tyres
+  // inside the stall, whereas a raised kerb can meet the bumper.
+  const stopStyle=street||i===9||['出库','倒出','接力'].includes(r.scene)?'none':['high','low','none','low','high','none','low'][i%7];
+  if(stopStyle!=='none'){
+    const low=stopStyle==='low';
     for(const side of [-1,1]){
-      const u=side*.70,v=-r.dir*(l/2+.15);
-      fixtures.push({kind:'stop',x:x+Math.cos(bay.a)*u-Math.sin(bay.a)*v,
+      const u=side*.74,v=-r.dir*(low?1.86:l/2+.15);
+      fixtures.push({kind:'stop',height:low?.088:.27,low,x:x+Math.cos(bay.a)*u-Math.sin(bay.a)*v,
         z:z+Math.sin(bay.a)*u+Math.cos(bay.a)*v,width:.72,length:.19,a:bay.a});
     }
   }
@@ -262,6 +307,10 @@ export const ROUTES=[
   if(!r.uturn&&!street)posts.push([-8.01,-7.27],[8.01,-7.27]);
   if(!open)posts.push([0,-7.27]);
   const people=[...(r.actors||[])];
+  if(i===24){
+    // Cross ahead of the angled approach and keep the entry pocket open.
+    people[0]=walk(-3.61,-5.51,5.22,-5.51,false,1.49);
+  }
   if(i===59){
     // The last neighbour noses out into the turning space. The driver will
     // reverse back into the original stall when warned from within earshot.
@@ -276,7 +325,7 @@ export const ROUTES=[
   }
   if(i===25||i===59)people.push(walk(-3.78,-7.7,-3.78,-10.87,false,1.05,.3));
   if(!street&&!r.uturn){
-    const s=i%2?1:-1;
+    const s=(i%2?1:-1)*([33,49,52].includes(i)?-1:1);
     people.push({...walk(s*9.29,-6.34,s*9.29,-2.72,false,1.02+(i%4)*.11),roam:true});
   }
   const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
@@ -286,7 +335,17 @@ export const ROUTES=[
     // roadside furniture. Both ends of the walk are beyond the playable road.
     for(const z of [6.56,place.front-.73])actors.push({...walk(0,z,26,z),a:Math.PI/2,roam:true,footway:true});
   }
+  const [kind,hx,hz,ha=0]=hazards[i];
+  const cones=[...(r.cones||[]),...(open?[]:[[-.86,-7.36],[.86,-7.36]])];
+  if(kind==='cone')cones.push([hx,hz]);
+  else{
+    const [width,length]=sizes[kind];
+    fixtures.push({kind,x:hx,z:hz,width,length,a:ha*rad});
+  }
   const mark=({mall:'B',old:'A',lot:'C',curb:'L',lift:'M'})[r.site]+String(i+101);
-  return {...r,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
-    start:{x:sx,z:sz,a:heading*rad},cones:[...(r.cones||[]),...(open?[]:[[-.86,-7.36],[.86,-7.36]])]};
+  return {...r,approach:entries[i+1]?.[3]||0,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
+    start:{x:sx,z:sz,a:heading*rad},cones};
 });
+
+export const RACES=contests(fleet,sites,arrange);
+export const STAGES=[...ROUTES,...RACES];

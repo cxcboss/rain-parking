@@ -7,7 +7,8 @@ export const wrap=a=>Math.atan2(sin(a),cos(a));
 export const stepTo=(a,b,d)=>a+clip(b-a,-d,d);
 export const rnd=(seed=1331)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 export const CAR={half:0.943,halfL:2.201,arm:1.292,base:2.64,maxSteer:32*RAD};
-import {ROUTES} from './levels.js';
+import {newContest,pursue,selectBay,signal} from './contest.js';
+import {STAGES} from './levels.js';
 import {driver,pass} from './traffic.js';
 import {planWalk} from './footpaths.js';
 export const SETTLE=.6;
@@ -23,8 +24,8 @@ function layout(route){
     ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
     ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
     ...route.cones.map(([x,z])=>box(x,z,.392,.392,0,'cone')),
-    ...(route.street||route.uturn?[]:planters).map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
-    ...route.fixtures.map(({x,z,a,width,length,kind})=>box(x,z,width,length,a,kind))
+    ...(route.street||route.uturn||route.race?[]:planters).map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
+    ...route.fixtures.map(({x,z,a,width,length,kind,low})=>({...box(x,z,width,length,a,kind),low}))
   ];
   for(const b of obstacles){
     b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,b.kind==='car');
@@ -44,7 +45,7 @@ export function arc(p,ds,steer){
   return {x:p.x+d*sin(p.a+h),z:p.z-d*cos(p.a+h),a:wrap(p.a+2*h)};
 }
 export function startPose(index){
-  const {x,z,a}=ROUTES[index].start;
+  const {x,z,a}=STAGES[index].start;
   return {x:x-sin(a)*CAR.arm,z:z+cos(a)*CAR.arm,a};
 }
 // OBB SAT. For disjoint boxes, the largest separating gap is a conservative
@@ -76,7 +77,7 @@ function worldShape(x,z,c,s,hw=CAR.half,hl=CAR.halfL,car=true){
   const sx=car?hw/CAR.half:hw,sz=car?hl/CAR.halfL:hl;
   return loop.map(([u,v])=>[x+u*sx*c-v*sz*s,z+u*sx*s+v*sz*c]);
 }
-const lots=ROUTES.map(layout);
+const lots=STAGES.map(layout);
 function sideGap(a,b){
   let best=-1e6;
   for(let j=0,k=a.length-1;j<a.length;k=j++){
@@ -97,13 +98,24 @@ function tyres(q,turn){
   });
 }
 export function clearance(q,turn,obstacles){
-  let d=99,obj=null,hull,wheels;
+  let d=99,obj=null,hull,wheels,chocks;
   for(const b of obstacles){
     // Reject distant pairs by the circumradii before doing oriented SAT.
     const r=b.hw+b.hl+3.22+max(0,d);
     if(abs(q.x-b.x)>r||abs(q.z-b.z)>r)continue;
     let g=gap(q,b);
-    if(g<.62){
+    if(b.low&&g<.62){
+      // Only the lower slice of a tyre reaches an 88 mm rubber stop.
+      if(!chocks){
+        chocks=[];
+        for(const z of [-1.348,CAR.arm])for(const side of [-1,1]){
+          const [x,y]=at(q,side*.791,z),a=q.a+(z<0?turn:0);
+          chocks.push(worldShape(x,y,cos(a),sin(a),.11,.23,false));
+        }
+      }
+      g=Infinity;
+      for(const poly of chocks)g=min(g,polygonGap(poly,b.outline));
+    }else if(g<.62){
       hull??=worldShape(q.x,q.z,cos(q.a),sin(q.a));
       wheels??=tyres(q,turn);
       g=polygonGap(hull,b.outline);
@@ -167,7 +179,12 @@ function actor(spec,random){
     o.notice=(o.wait?2.75:2.9)+random()*1.36;
     o.reaction=(o.wait?.09:.24)+random()*(o.wait?.14:.22);
   }
-  if(o.type&&!o.cycle){
+  if(o.type){
+    o.roll=o.steering=0;
+    if(!o.cycle)o.pace=0;
+    o.wheelbase=2.64*o.length/4.402;
+  }
+  if(o.type&&!o.cycle&&!o.rival){
     o.speed*=.924+random()*.152;
     o.delay*=.78+random()*.44;
     o.nextBeep=1+random()*1.04;
@@ -214,8 +231,11 @@ function moveTraffic(g,dt,idle=false){
     if(o.response==='push'&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
       g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
     }
+    if(o.feint&&!o.retreat&&o.path===o.distance){
+      o.retreat=true;o.pace=0;o.delay=g.seconds+.58;continue;
+    }
     const goal=o.retreat?0:o.distance;
-    if(o.type&&goal===o.path&&!o.cycle)continue;
+    if(o.type&&goal===o.path&&!o.cycle&&!o.rival)continue;
     let path,x,z,yaw,stream;
     if(o.footway){
       const stride=dt*o.speed;
@@ -231,22 +251,36 @@ function moveTraffic(g,dt,idle=false){
       const step=min(d,dt*o.speed*max(.14,cos(turn)));
       x=o.x+step*dx/d;z=o.z+step*dz/d;
       path=o.path+step;yaw=wrap(o.a+clip(turn,-dt*6,dt*6));
+    }else if(o.rival){
+      stream=pursue(g,o,dt);
+      if(!stream)continue;
+      ({path,x,z,yaw}=stream);
     }else if(o.cycle){
       stream=pass(g,o,dt,halfX,halfZ);
       ({path,x,z,yaw}=stream);
       if(stream.pace===0){
-        o.pace=0;
+        o.pace=0;o.steering=stream.steer;
         if(g.seconds>o.nextBeep&&gap(g.car,b)<3.2){
           g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+3.5+g.random()*2;
         }
         continue;
       }
     }else{
-      path=stepTo(o.path,goal,dt*o.speed);
+      // Acceleration, braking and a full stop before a retreat.
+      const target=Math.sign(goal-o.path)*min(o.speed,Math.sqrt(5.8*abs(goal-o.path)));
+      o.slowing=abs(o.pace)>abs(target)||target*o.pace<0;
+      o.pace=stepTo(o.pace,target,dt*(o.slowing?3.26:2.74));
+      path=clip(o.path+o.pace*dt,0,o.distance);
       const t=path/o.distance;
       const turning=o.type&&o.sx!==o.toX&&o.sz!==o.toZ;
       x=mix(o.sx,o.toX,turning?t*t*(3-2*t):t);z=mix(o.sz,o.toZ,t);
       yaw=turning?-Math.atan2((o.toX-o.sx)*6*t*(1-t),o.toZ-o.sz):o.startYaw;
+      if(turning){
+        // The spline locates the rear axle when backing into an adjacent stall.
+        // Reconstruct the body centre so the front swings out naturally.
+        const arm=o.wheelbase*.4894;
+        x+=arm*sin(yaw);z+=arm*(1-cos(yaw));
+      }
     }
     // Leave a margin for a stopped driver. Cars also yield to crossing people.
     const facing=o.type?yaw:0;
@@ -254,7 +288,8 @@ function moveTraffic(g,dt,idle=false){
     const margin=gap(g.car,next);
     if(margin<(o.type?.17:.04)&&margin<gap(g.car,b)){
       if(!o.type)o.blockedFor+=dt;
-      if(o.cycle)o.pace=0;
+      if(o.type)o.pace=0;
+      if(o.cycle)o.closeWait+=dt;
       if(o.cycle&&g.seconds>o.nextBeep){g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4}
       continue;
     }
@@ -266,15 +301,24 @@ function moveTraffic(g,dt,idle=false){
       return d<(p.kind==='person'?.139:.042)&&d<gap({x:o.x,z:o.z,a:0},p,b.hw,b.hl)-1e-9;
     })){
       if(!o.type)o.blockedFor+=dt;
-      if(o.cycle)o.pace=0;
+      if(o.type)o.pace=0;
       continue;
     }
     if(stream){
+      if(o.cycle)o.closeWait=0;
+      o.slowing=abs(stream.pace)<abs(o.pace)-.001;
       o.pace=stream.pace;
       if(stream.lap)o.speed=o.cruise*(.83+g.random()*.34);
     }
     if(!o.type)o.blockedFor=0;
-    o.reversing=o.type&&((x-o.x)*sin(yaw)-(z-o.z)*cos(yaw))<0&&!o.cycle;
+    if(o.type){
+      const da=wrap(yaw-o.a),mid=o.a+da*.5;
+      const ds=stream?(o.rival?path-o.path:stream.pace*dt):(x-o.x)*sin(mid)-(z-o.z)*cos(mid);
+      o.reversing=ds<0;
+      o.roll=wrap(o.roll-ds/.345);
+      const angle=stream?.steer??(abs(ds)>1e-7?Math.atan(o.wheelbase*da/ds):0);
+      o.steering=o.cycle?angle:stepTo(o.steering,clip(angle,-.61,.61),dt*2.45);
+    }
     o.a=yaw;b.c=next.c;b.s=next.s;o.path=path;o.x=b.x=x;o.z=b.z=z;o.walking=moved=true;
     b.outline=worldShape(x,z,b.c,b.s,b.hw,b.hl,!!o.type);
   }
@@ -284,8 +328,11 @@ const stopInput={drive:0,steer:0,brake:false};
 export class Drive {
   constructor(index=0,random=Math.random){this.random=random;this.reset(index)}
   reset(index=this.index){
-    this.route=ROUTES[index];this.traffic=this.route.actors.map(o=>actor(o,this.random));
-    this.hint=0;this.lastMotion=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
+    const route=STAGES[index];
+    this.route=route.race?{...route}:route;
+    this.traffic=route.actors.map(o=>actor(o,this.random));
+    this.contest=this.route.race?newContest(this):null;
+    this.touchStop=0;this.hint=0;this.lastMotion=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
     this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
     this.index=index; this.pose=startPose(index);this.contact=null;
@@ -297,8 +344,12 @@ export class Drive {
   refresh(){
     this.car=centre(this.pose); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
   }
-  get ended(){return this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
-  locate(){if(!this.ended)this.hint=3.2}
+  get ended(){return this.state==='lost'||this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
+  locate(){
+    if(this.ended)return;
+    if(this.contest&&this.hint>0){selectBay(this,true);this.refresh()}
+    this.hint=3.2;
+  }
   shift(gear,pressure){
     if(this.ended||![0,1,-1].includes(gear)||!(pressure>0)||this.speed!==0)return false;
     if(this.lastMotion&&gear&&this.lastMotion!==gear)this.shifts++;
@@ -310,6 +361,7 @@ export class Drive {
   honk(){
     if(this.ended||this.seconds-this.honkTime<.4)return false;
     this.honkTime=this.seconds;
+    if(this.contest)signal(this);
     if(this.state==='ready')this.state='driving';
     for(const o of this.traffic){
       if(gap(this.car,o.b)>6)continue;
@@ -319,13 +371,15 @@ export class Drive {
   }
   get deductions(){
     const {dx,dz,angle,wrong}=this.fit;
-    const extra=max(0,this.shifts-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
+    const extra=max(0,this.shifts-Number(!!this.route.approach)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
     const items=[['碰擦',this.damage]];
     if(this.state==='won'){
-      items.push(['车头反向',wrong?40:0],['横向偏移',Math.round(32*dx)],['前后偏移',Math.round(18*dz)],
+      // The tyre stop is itself a valid longitudinal parking reference.
+      const depthLoss=this.blocked?.low?0:Math.round(18*dz);
+      items.push(['车头反向',wrong?40:0],['横向偏移',Math.round(32*dx)],['前后偏移',depthLoss],
         ['车身偏斜',Math.round(1.45*angle/RAD)],['多次换挡',Math.round(2.4*extra)],
         ['耗时',Math.round(.42*max(0,this.seconds-max(10,this.limit*.21)))]);
-    }else items.push([this.state==='pedestrian'?'未避让行人':this.state==='impact'?'损伤超限':'超时',100]);
+    }else items.push([this.state==='lost'?'车位被抢':this.state==='pedestrian'?'未避让行人':this.state==='impact'?'损伤超限':'超时',100]);
     let remaining=100;
     return items.map(([name,cost])=>{
       const loss=min(remaining,cost);remaining-=loss;return [name,loss];
@@ -336,6 +390,8 @@ export class Drive {
     return this.deductions.reduce((score,[,loss])=>score-loss,100);
   }
   get review(){
+    if(this.state==='lost')return '你还在找角度，人家已经锁车了。';
+    if(this.state==='won'&&this.contest&&!this.damage&&!this.fit.wrong)return this.contest.left===1?'最后一席，手慢无。':'他们在抢近路，你在选车位。';
     if(this.state==='pedestrian')return '行人先走，这把重考。';
     if(this.state==='expired')return '停车费都涨两轮了。';
     if(this.state==='impact')return '修理厂给你留了专座。';
@@ -356,6 +412,7 @@ export class Drive {
     const real=!!input.real;
     this.hint=max(0,this.hint-duration);
     if(input.drive||input.brake)this.cancelled=false;
+    if(this.contest&&this.state==='ready')this.state='driving';
     if(this.state==='ready'&&(real?this.gear:input.brake||input.drive))this.state='driving';
     // Never leap over an obstacle after a delayed compositor frame.
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
@@ -368,10 +425,16 @@ export class Drive {
       }
       if(this.state==='ready'){moveTraffic(this,dt,true);continue}
       this.seconds+=dt;
-      this.flash=max(0,this.flash-dt);
+      this.touchStop=max(0,this.touchStop-dt);this.flash=max(0,this.flash-dt);
       if(!this.flash)this.contact=null;
       if(this.seconds>=this.limit){this.state='expired';this.speed=0;this.seconds=this.limit;break}
       if(this.traffic.length)moveTraffic(this,dt);
+      if(this.contest){
+        if(this.ended)break;
+        const before=this.route.bay;
+        selectBay(this);
+        if(before!==this.route.bay)this.refresh();
+      }
       const dir=real?(this.cancelled?0:this.gear):Math.sign(input.drive||0),opposite=dir*this.speed<0;
       if(dir&&!opposite&&!real&&!input.brake&&dir!==this.gear){
         if(this.gear)this.shifts++;
@@ -397,6 +460,11 @@ export class Drive {
           this.pose=arc(this.pose,ds*lo,this.steer); this.travel+=ds*lo;
           const impact=abs(this.speed);
           this.speed=0;this.brake=true;this.hold=0;this.refresh();
+          if(nearest.obj.low){
+            this.blocked=nearest.obj;
+            this.touchStop=.85;
+            continue;
+          }
           if(this.blocked!==nearest.obj){
             this.hit=this.blocked=nearest.obj;
             this.heavy=impact>=1.08;

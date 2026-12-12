@@ -1,6 +1,6 @@
 import {homeMenu} from './home.js';
 import {garage} from './garage.js';
-import {ROUTES} from './levels.js';
+import {ROUTES,RACES,STAGES} from './levels.js';
 import {Cabin} from './cabin.js';
 import {Drive,CAR,RAD,gap,abs,min,max,clip} from './lot.js';
 import {el,Inputs,button,icon} from './controls.js';
@@ -13,7 +13,7 @@ const read=(k,fallback)=>{try{return localStorage.getItem(storeKey+k)??fallback}
 const save=(k,v)=>{try{localStorage.setItem(storeKey+k,String(v))}catch{}};
 const stages=el('stages'),cabin=new Cabin(el('cabin'));
 const saved=Number(read('stage','0'));
-const g=new Drive(Number.isInteger(saved)&&ROUTES[saved]?saved:0),sound=new Sound(read('mute','0')==='1');
+const g=new Drive(Number.isInteger(saved)&&STAGES[saved]?saved:0),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
 let atHome=true,drivingView=0,opening=0;
@@ -36,34 +36,45 @@ const homeLink=button('stageHead','homeLink','返回主页',icon('home')+'主页
   closeStages();enterHome();home.focus();
 });
 button('stageHead','resume','继续',icon('close'),'ghost',closeStages);
-const stageButtons=ROUTES.map((r,i)=>button('stageGrid','stage'+r.number,r.number+' '+r.name,
+let racing=!!g.contest;
+const series=['日常泊车','抢车位'].map((title,k)=>button('series',k?'raceTab':'dailyTab',title,title,'secondary',()=>{
+  racing=!!k;showBest();el('stageGrid').scrollTop=0;
+}));
+const stageButtons=STAGES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,r.number+' '+r.name,
   '<span class="slot">'+r.number+'</span><span class="stageName">'+r.name+'</span><small></small>',
   'secondary',()=>{closeStages();if(atHome)launch();restart(i)},'stage'));
+function showSeries(){
+  series.forEach((b,i)=>b.setAttribute('aria-pressed',String(racing===!!i)));
+  stageButtons.forEach((b,i)=>{b.hidden=!!STAGES[i].race!==racing;b.classList.toggle('stage',!b.hidden)});
+}
+showSeries();
 function stageLabel(){
   setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
 stageLabel();
-function openStages(){
+function openStages(race=!!g.contest){
   if(!prepared||dialog.open||stages.open||shop.open||g.ended)return;
   visibility(true);
   if(g.ended){visibility(background);return}
   homeLink.hidden=atHome;
   el('resume').setAttribute('aria-label',atHome?'关闭':'继续');
+  racing=race;
   showBest();
-  stages.showModal();stageButtons[g.index].focus();
+  stages.showModal();stageButtons[racing===!!g.contest?g.index:racing?ROUTES.length:0].focus();
 }
 function showBest(){
-  const count=ROUTES.filter((_,i)=>read(bestKey(i),null)!==null).length;
-  setText(el('completed'),count+' / '+ROUTES.length);
+  showSeries();
+  const count=STAGES.filter((r,i)=>!!r.race===racing&&read(bestKey(i),null)!==null).length;
+  setText(el('completed'),count+' / '+(racing?RACES:ROUTES).length);
   stageButtons.forEach((b,i)=>{
     const best=bestScore(i);
     b.setAttribute('aria-current',String(g.index===i));
-    const r=ROUTES[i];setText(b.querySelector('small'),r.place.label+' · '+(read(bestKey(i),null)!==null?best+' 分':r.limit+' s'));
+    const r=STAGES[i];setText(b.querySelector('small'),r.place.label+' · '+(read(bestKey(i),null)!==null?best+' 分':r.race?(1+r.actors.filter(o=>o.rival).length)+' 车抢 '+r.bays.length+' 位':r.limit+' s'));
   });
 }
 function closeStages(){
   stages.close();visibility(background);
-  if(atHome){refreshHome();home.focus('pick')}else stageKey.focus({preventScroll:true});
+  if(atHome){refreshHome();home.focus(racing?'rush':'pick')}else stageKey.focus({preventScroll:true});
 }
 stages.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)closeStages()});
 stages.addEventListener('click',e=>{
@@ -177,8 +188,8 @@ const home=homeMenu({
   }
 });
 function refreshHome(){
-  const count=ROUTES.filter((_,i)=>read(bestKey(i),null)!==null).length;
-  home.show(g.route,count,controls.real,workshop.config.plate,sound.muted,g.seconds>0);
+  const count=STAGES.filter((r,i)=>!!r.race===!!g.contest&&read(bestKey(i),null)!==null).length;
+  home.show(g.route,count,controls.real,workshop.config.plate,sound.muted,g.seconds>0,(g.contest?RACES:ROUTES).length);
 }
 function enterHome(){
   if(!atHome)drivingView=scene.cam.mode;
@@ -270,10 +281,14 @@ function targetArrow(){
   locator.querySelector('svg').style.transform='rotate('+Math.atan2(dx,-dy)+'rad)';
 }
 function renderDash(){
+  if(g.contest){
+    setText(el('goal'),'抢车位 · 余 '+g.contest.left);
+    setText(el('target'),g.route.mark);
+  }
   targetArrow();
-  const setup=!g.gear&&!!ROUTES[g.index].setup;
+  const setup=!g.gear&&(g.route.approach?g.route.approach>0:!!g.route.setup);
   controls.render(g.steer/CAR.maxSteer,!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
-  const forward=g.gear===1||setup||(!g.gear&&g.route.dir===1);
+  const forward=g.gear===1||setup||(!g.gear&&(g.route.approach||g.route.dir)===1);
   if(controls.nodes.forward.dataset.variant!==(forward?'primary':'secondary')){
     controls.nodes.forward.dataset.variant=forward?'primary':'secondary';
     controls.nodes.reverse.dataset.variant=forward?'secondary':'primary';
@@ -292,18 +307,21 @@ function renderDash(){
     (o.response==='push'||o.yielding));
   horn.classList.toggle('needed',!!waiting||blocking);
   if(g.flash){
-    const kind=g.hit.type==='coupe'?'跑车':({wall:'护墙',post:'立柱',car:'邻车',stop:'挡轮器',cone:'锥桶',curb:'花台',island:'安全岛',pipe:'管线',hydrant:'消防栓',rail:'护栏'})[g.hit.kind];
+    const kind=g.hit.type==='coupe'?'跑车':({wall:'护墙',post:'立柱',car:'邻车',stop:'挡轮器',pole:'路桩',cart:'购物车',cone:'锥桶',curb:'花台',island:'安全岛',pipe:'管线',hydrant:'消防栓',rail:'护栏'})[g.hit.kind];
     info=kind+(g.heavy?'重碰':'轻擦')+' −'+g.loss;tone='bad';
   }else if(controls.real&&shiftAlert&&performance.now()<alertUntil){info=shiftAlert;tone='warn'}
   else if(controls.real&&g.gear&&fit.inside&&g.entered&&!g.speed)info='踩刹车挂 P 挡';
   else if(controls.real&&!g.gear&&controls.current.drive===0&&!g.entered&&controls.down.has('KeyW'))info='踩住刹车换挡';
+  else if(g.touchStop>0)info='已抵住低挡轮器';
   else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
   else if(blocking){info='邻车挡路 · 鸣笛';tone='warn'}
+  else if(g.contest&&g.seconds-g.contest.switched<1.15)info='对手改抢 '+g.contest.changed;
   else if(g.seconds-g.honkTime<.83)info='已鸣笛';
+  else if(g.contest&&g.seconds<1.7)info='抢任意空位，停稳获胜';
   else if(!aligning&&g.seconds-g.beepTime<1.22){info='邻车催促';tone='warn'}
   else if(g.traffic.some(o=>o.walking&&!o.type&&gap(g.car,o.b)<1.9)){info='注意行人';tone='warn'}
   else if(g.traffic.some(o=>o.type&&o.walking&&gap(g.car,o.b)<1.28)){
-    info=g.route.street?'注意来车':g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?'邻车倒车':'邻车出库';tone='warn';
+    info=g.contest?'注意抢位车辆':g.route.street?'注意来车':g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?'邻车倒车':'邻车出库';tone='warn';
   }
   else if(g.hold>0)info='停稳中';
   else if(g.route.uturn&&fit.inside&&fit.wrong){info='调头后倒入';tone='warn'}
@@ -322,6 +340,11 @@ function renderDash(){
   else if(d<.78){info='间距 '+Math.ceil(d*100)+' cm';tone=d<.34?'bad':'warn'}
   else if(g.near.obj.type==='coupe'&&d<2.46){info='跑车 ×2';tone='warn'}
   else if(g.gear===-1&&fit.dx<.83&&fit.angle<8*RAD&&abs(g.steer)>.16)info='回正';
+  else if(g.contest){
+    const marked=g.contest.rivals.filter(o=>o.target?.bay===g.route.bay&&!o.parked).length;
+    info=g.route.mark+(marked?' · '+marked+' 车争抢':' · 暂无对手');
+    if(marked)tone='warn';
+  }
   else if(g.damage){info='损伤 '+g.damage+'/60';tone='warn'}
   note.hidden=!info;
   if(info){setText(note,info);if(note.dataset.tone!==tone)note.dataset.tone=tone}
@@ -333,7 +356,7 @@ function complete(){
   const best=bestScore(g.index),score=g.points;
   if(pass&&(!best||score>best))save(bestKey(g.index),score);
   dialog.dataset.result=pass?'won':'fail';
-  setText(el('headline'),pass?'入库成功':g.state==='expired'?'时间到':g.state==='pedestrian'?'未避让行人':'损伤超限');
+  setText(el('headline'),pass?(g.contest?'抢位成功':'入库成功'):g.state==='lost'?'车位被抢':g.state==='expired'?'时间到':g.state==='pedestrian'?'未避让行人':'损伤超限');
   setText(el('score'),score+' 分');
   setText(el('review'),g.review);
   const losses=el('losses');losses.replaceChildren();
@@ -346,7 +369,7 @@ function complete(){
   setText(el('details'),pass?
     g.seconds.toFixed(1)+' 秒 · 偏 '+cm+' cm / '+(g.fit.angle/RAD).toFixed(1)+'°'+' · 最佳 '+max(score,best):
     g.route.name+' · 损伤 '+g.damage+'/60');
-  const end=g.index===ROUTES.length-1;
+  const end=g.index===(g.contest?STAGES:ROUTES).length-1;
   choose.dataset.variant=pass&&end?'primary':'secondary';
   next.hidden=!pass||end;
   repeat.dataset.variant=pass?'secondary':'primary';next.dataset.variant='primary';
@@ -449,6 +472,7 @@ function firstPaint(dt){
   for(const k of ['top','controls'])el(k).removeAttribute('inert');
   box.setAttribute('aria-busy','false');el('loading').hidden=true;last=performance.now();
   if(!scene.isLite&&!scene.reduce)opening=last;
+  if(window.location?.hash==='#race')openStages(true);
 }
 function frame(){
   if(shown&&!sizePending){

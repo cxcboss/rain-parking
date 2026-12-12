@@ -43,9 +43,33 @@ export const paths=[
   mirror(diagonal),q,bend(2020,3680,2070),mirror(cut(2010,3960,2130)),zag,mirror(round[4]),mirror(r),mirror(slot),sweep,slant,
   snake,r,mirror(pull),mirror(hook),round[5],mirror(zag),mirror(q),mirror(cut(1560,4340,1900)),mirror(snake),mirror(round[5])
 ];
+// Additional moves needed to reach the turning point from the offset starts.
+const approach={
+  7:[1,1,1620],
+  13:[1,-1,1620],
+  14:[1,1,1620],
+  23:[1,-1,1620],
+  24:[1,1,1620],
+  25:[1,-1,1420],
+  29:[-1,1,1620],
+  30:[-1,-1,900],
+  31:[1,-1,1620],
+  32:[1,1,1620],
+  34:[-1,1,1420],
+  35:[1,-1,1620],
+  37:[-1,-1,1270],
+  40:[-1,-1,1620],
+  41:[1,1,1620],
+  43:[-1,1,1620],
+  45:[-1,1,1620],
+  48:[1,1,1620],
+  50:[1,1,1620],
+  53:[-1,-1,1620],
+};
 export const needsHorn=i=>[1,3,17,19,43].includes(i)||ROUTES[i].street||['出库','倒出','接力','横穿','散场','看手机','顶车'].includes(ROUTES[i].scene);
 export function sequence(index){
-  const list=paths[index],moves=[];
+  const lead=approach[index+1];
+  const list=lead?[lead,[0,0,820],...paths[index]]:paths[index],moves=[];
   const delay=({'出库':6800,'倒出':6800,'接力':10300,'横穿':5800,'散场':6700,'看手机':3700,'顶车':2300})[ROUTES[index].scene];
   if(ROUTES[index].street){
     const gap=Math.round(36100/ROUTES[index].actors.find(o=>o.cycle).speed);

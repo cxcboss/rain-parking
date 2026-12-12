@@ -80,6 +80,17 @@ class Effects{
     const q=g.car;
     const {bay,paint,dir:entry}=g.route;
     const bright=[.44,1,.87,paint*(.78+(reduce?0:.15*sin(time*2.87)))];
+    if(g.contest)for(const slot of g.contest.bays){
+      if(slot.owner)continue;
+      const b=slot.bay;
+      const fighting=g.contest.rivals.some(c=>c.target===slot);
+      const color=fighting?[1,.62,.12,.98]:[.37,1,.8,.98];
+      for(const d of [-1,1]){
+        const x=d*b.half,z=b.halfL;
+        this.stroke(at(b,x,z),at(b,x,-z),.096,color);
+        this.stroke(at(b,x,z),at(b,x-d*.53,z),.15,color);
+      }
+    }
     if(g.hint>0){
       const boost=reduce?1:.87+.13*cos(time*7);
       const w=bay.half,l=bay.halfL,amber=[1,.64,.095,boost];
@@ -87,12 +98,12 @@ class Effects{
       this.quad(...points.map(([x,z])=>[x,.041,z]),[1,.57,.035,.36*boost]);
       for(let i=0;i<4;i++)this.stroke(points[i],points[(i+1)%4],.13,amber,.049);
       for(const d of [-1,1])this.stroke(at(bay,d*.54,-.2),at(bay,0,-.88),.167,amber,.052);
-    }else if(paint)for(const side of [-1,1])for(const end of [-1,1]){
+    }else if(paint&&!g.contest)for(const side of [-1,1])for(const end of [-1,1]){
       const x=side*bay.half,z=end*bay.halfL;
       this.stroke(at(bay,x,z),at(bay,x,z-.58*end),LINE_WIDTH,bright);
       this.stroke(at(bay,x,z),at(bay,x-.47*side,z),LINE_WIDTH,bright);
     }
-    if(!g.ended){
+    if(g.index===0&&!g.ended){
       const dir=g.gear||(g.route.setup?1:entry);
       const z=-(dir*CAR.halfL+CAR.arm),w=CAR.half;
       // Reuse the prediction on the rear display and when holding still.
@@ -388,7 +399,7 @@ export class Scene{
     if(cam.inside&&!reflected)this.mesh(this.hood,[q.x,0,q.z],model(q.a));
     if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,[q.x,0,q.z],model(q.a));
-      if(!reflected||cam.preview)for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-1.348,1.292]){
+      for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-1.348,1.292]){
         const [x,z]=at(q,s*.791,zz);
         const a=q.a+(zz<0?g.steer:0);
         this.mesh(this.tyres[i],[x,.347,z],model(a,-g.travel/.346));
@@ -402,7 +413,7 @@ export class Scene{
       gl.disable(gl.BLEND);
     }
     if(cam.preview){this.endMesh();return}
-    gl.uniform1f(p.cut,cam.eye[1]>3?1:0);
+    // Occlusion cuts apply only to structures. Keep vehicles and people intact.
     gl.uniform1f(p.finish,0);
     for(const batch of this.parked)this.drawParked(batch,cam,reflected);
     const y=reflected?-1.08:1.08;
@@ -410,8 +421,9 @@ export class Scene{
       if(o.type){
         const c=abs(o.b.c),s=abs(o.b.s);
         if(!cam.sees(o.x,o.z,c*o.b.hw+s*o.b.hl,s*o.b.hw+c*o.b.hl,y))return;
+        gl.uniform4f(p.hubs,o.width/1.886,o.length/4.402,o.roll,o.steering);
         gl.uniform1f(p.reverse,Number(o.reversing&&o.walking||false));
-        gl.uniform1f(p.brake,Number(!o.walking));
+        gl.uniform1f(p.brake,Number(!o.walking||!!o.slowing));
         this.mesh(this.pool.get(o.plate),[o.x,0,o.z],model(o.a));
         return;
       }
@@ -423,6 +435,8 @@ export class Scene{
       }
       this.mesh(this.people.get(key),[o.x,o.footway?.122:0,o.z],model(o.a));
     });
+    gl.uniform1f(p.cut,cam.eye[1]>3?1:0);
+    gl.uniform1f(p.reverse,0);gl.uniform1f(p.brake,0);
     this.mesh(this.props);this.mesh(this.deck);
     if(cam.eye[1]<3.4&&this.roof.n){
       this.mesh(this.roof);
@@ -451,7 +465,7 @@ export class Scene{
       this.fxCount=data.length/7;
       gl.bindBuffer(gl.ARRAY_BUFFER,this.fxV);gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
     }
-    if(cam.preview||g.route.site==='mall'&&(this.force||this.frames%2===0))this.geometry(g,true);
+    if(cam.preview||g.route.site==='mall')this.geometry(g,true);
     this.force=false;
     this.paint(g,cam,time);
     if(cam.inside){

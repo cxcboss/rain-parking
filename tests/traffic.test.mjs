@@ -52,6 +52,20 @@ test('a close approach leaves room for the rear of the passing car to clear the 
     assert.ok(car.x>15&&Math.abs(car.z-car.sz)<.08,g.route.name);
   }
 });
+test('a driver caught too close backs up before steering around the player',()=>{
+  const g=new Drive(21,rnd(657)),car=g.traffic.find(o=>o.cycle);
+  park(g,7.5,1.03);
+  let reversed=false,turned=false;
+  for(let i=0;i<1200;i++){
+    const prev=car.x;
+    g.update(1/120,{brake:true});
+    if(car.reversing&&car.x<prev)reversed=true;
+    if(reversed&&car.pace>0&&car.steering<-.25)turned=true;
+    assert.ok(gap(g.car,car.b)>.15);
+    for(const p of g.traffic)if(p!==car)assert.ok(gap(car,p.b,car.b.hw,car.b.hl)>0);
+  }
+  assert.ok(turned&&car.x>16&&Math.abs(car.z-car.sz)<.12);
+});
 test('a blocked road queues traffic, then releases it after the player clears the lane',()=>{
   for(const i of [5,16,21,56]){
     const g=new Drive(i,()=>.22),[car,behind]=g.traffic.filter(o=>o.cycle);

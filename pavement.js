@@ -76,7 +76,17 @@ export function pavement(route){
       for(let j=-5;j<=5;j++)rect(x+.081*j-.012,z-.166,.024,.332,'#87867e');
     }
   }
-  if(!route.uturn){
+  if(route.race){
+    const x=route.start.x;
+    for(const d of [-1,1]){
+      local({x:6.8*d,z:d<0?-5.57:-5.96,a:-d*PI/2},()=>arrow(0,0,1.1,white));
+      line(d*5.54,-12.8,d*5.54,-9.15,.09,yellow);
+    }
+    local({x,z:-8.35,a:PI},()=>{arrow(0,0,1.1,white);label('入 口',0,1.25,.46)});
+    for(const o of route.parked){
+      c.strokeStyle=white;c.lineWidth=.08;c.strokeRect(o.x-1.22,-.05,2.44,5.27);
+    }
+  }else if(!route.uturn){
     for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
     if(!curb)for(let j=-3;j<=3;j++){
       const x=j*3.14;
@@ -99,7 +109,7 @@ export function pavement(route){
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;
   // Work in the stall's cross-section. An oblique row has a longer pitch
   // along X than its perpendicular width. Kerbside stalls advance by length.
-  for(const s of [-1,1]){
+  if(!route.race)for(const s of [-1,1]){
     const cross=curb?1:Math.cos(signedAngle);
     let start=curb?bay.halfL:bay.half;
     const centres=route.parked.filter(o=>o.z>0&&s*(o.x-bay.x)>0)
@@ -160,8 +170,12 @@ export function pavement(route){
       for(let k=0;k<8;k++)rect(x-.135,z+.042+k*.08,.27,.029,'#818886');
     }
   }
-  local(bay,()=>{
-    const w=bay.half,l=bay.halfL;
+  for(const target of route.bays||[bay])local(target,()=>{
+    const w=target.half,l=target.halfL;
+    if(route.race){
+      rect(-w,-l,w*2,l*2,'#206861');
+      rect(-w,l-.83,w*2,.83,'#134842');
+    }
     if(lift){
       rect(-w,-l,w*2,l*2,'#adb3b2');
       for(let i=-l;i<l;i+=.109)line(-w,i,w,i,.023,'#525860');
@@ -186,7 +200,7 @@ export function pavement(route){
       c.globalAlpha=Math.max(.52,paint);
       arrow(0,-.85,1.08,white);
       label('车头方向',0,.28,.38);
-      label(route.mark,0,route.dir*(l-.48),lift?.36:.52);
+      label(target.mark||route.mark,0,route.dir*(l-.48),lift?.36:.52);
     }else{
       for(const end of [-1,1])for(const side of [-1,1]){
         const x=side*(w-.055),z=end*(l-.055);
@@ -230,7 +244,7 @@ export function pavement(route){
       }
     }
     for(const o of [...route.parked,...route.fixtures,...route.posts.map(([x,z])=>({x,z,width:.48,length:.48}))]){
-      const h=o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?.14:1.62;
+      const h=o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?o.height:o.kind==='pole'?.8:o.kind==='cart'?1.09:1.62;
       c.fillStyle=o.type?(long?'#19173011':'#12253810'):(long?'#1917301b':'#1225381b');
       for(let k=1;k<=4;k++)local({...o,x:o.x+dx*h*k*.21,z:o.z+dz*h*k*.21},()=>{
         c.beginPath();c.roundRect(-o.width*.44,-o.length*.45,o.width*.88,o.length*.90,.21);c.fill();
@@ -252,6 +266,6 @@ export function pavement(route){
   for(const obj of [...route.parked,...route.fixtures])shadow(obj,obj.width,obj.length);
   for(const [x,z] of route.posts)shadow({x,z},.63,.79);
   for(const [x,z] of route.cones)shadow({x,z},.42,.42);
-  if(!route.street&&!route.uturn)for(const [x,z] of planters)shadow({x,z},1.3,3.97);
+  if(!route.street&&!route.uturn&&!route.race)for(const [x,z] of planters)shadow({x,z},1.3,3.97);
   return canvas;
 }

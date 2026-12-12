@@ -16,7 +16,7 @@ export function driver(spec,random){
   const speed=spec.speed*(1+(random()-.5)*(near?.074:.29));
   return {...spec,...fleet[type],type,color,speed,pace:speed,cruise:spec.speed,
     x:spec.x+offset,direction:sign(spec.toX-spec.x),
-    reaction:.14+.21*random(),observe:0,aim:spec.z,
+    reaction:.14+.21*random(),observe:0,aim:spec.z,closeWait:0,backTo:null,shiftDelay:0,
     buffer:.34+random()*.22,anticipation:5.6+random()*2.6,headway:.46+random()*.44};
 }
 
@@ -37,7 +37,7 @@ export function pass(g,o,dt,halfX,halfZ){
       const space=side<0?o.sz-g.route.place.front-o.b.hw-.16:1.18;
       const room=min(1.18,space);
       o.holdLine=separation+room<.23;
-      if(!o.holdLine)o.aim+=side*min(o.buffer-separation,room);
+      if(!o.holdLine)o.aim+=side*min(o.buffer-separation+max(0,o.length-4.5)*.105,room);
     }
   }
   const goal=o.aim,deflection=goal-o.z;
@@ -47,27 +47,48 @@ export function pass(g,o,dt,halfX,halfZ){
     // turn if the player only clears part of the lane.
     target=min(target,max(0,(along-reach-2.35)*1.45));
   }else target*=1-.26*min(1,abs(goal-o.sz));
+  let rear=Infinity;
   for(const other of g.traffic){
     if(other===o||other.sz!==o.sz||!other.cycle)continue;
     const ahead=(s*(other.x-o.x)+o.cycle)%o.cycle;
-    const space=ahead-o.b.hl-other.b.hl;
+    rear=min(rear,o.cycle-ahead-o.b.hl-other.b.hl-max(0,other.pace)*.65);
+    // Leave space for a driver who stopped too close to swing out.
+    const reserve=other.backTo==null?0:max(0,other.path-other.backTo);
+    const space=ahead-o.b.hl-other.b.hl-reserve;
     target=min(target,max(0,(space-.35)*4),
       max(0,other.pace+1.55*(space-.37-o.pace*o.headway*.42)));
   }
-  if(target<.06)target=0;
+  // Late obstruction. Back up in the same lane only if there is room,
+  // then take a fresh approach with the normal steering controller.
+  const roomNeeded=reach+2.6-along;
+  if(o.closeWait>.48&&o.backTo==null&&!o.holdLine&&along>reach-.4&&
+     roomNeeded>.15&&rear>roomNeeded+.85&&abs(deflection)>.1){
+    o.backTo=o.path-roomNeeded;
+    o.closeWait=0;
+  }
+  if(o.backTo!=null){
+    const room=min(o.path-o.backTo,rear-.56);
+    if(room<.01||o.holdLine||along>reach+3||abs(deflection)<.06){
+      o.backTo=null;o.shiftDelay=.32;
+    }else target=-min(1.38,Math.sqrt(4.6*room));
+  }
+  if(o.shiftDelay>0){o.shiftDelay-=dt;target=0}
+  if(abs(target)<.06)target=0;
   const pace=o.pace+clamp(target-o.pace,-5.2*dt,2.26*dt);
   const stride=pace*dt;
-  // Follow the tangent of a shallow S, turning the whole collision hull.
-  const bend=s*(o.a-o.startYaw);
-  const desired=clamp(deflection*.44,-.23,.23);
-  const turnRate=along<reach+2.1&&along>reach&&abs(deflection)>.36?.224:.157;
-  const angle=bend+clamp(desired-bend,-turnRate*stride,turnRate*stride);
-  let path=o.path+stride*cos(angle);
+  // Integrate a bicycle at the rear axle. Both axles follow the same arc,
+  // even during counter-steer. No translation perpendicular to the wheels.
+  const bend=s*(o.a-o.startYaw),arm=o.wheelbase*.4894;
+  const tight=along<reach+2.8&&along>reach&&abs(deflection)>.34;
+  const desired=clamp(deflection*(goal===o.sz?.62:.49),-.235,.235);
+  const k=clamp(pace<0?bend*1.43:(desired-bend)*1.43,-.205,.205);
+  const want=s*Math.atan(o.wheelbase*k);
+  const steer=tight&&o.path===0?want:o.steering+clamp(want-o.steering,-dt*(tight?3.9:2.12),dt*(tight?3.9:2.12));
+  const angle=bend+s*stride*Math.tan(steer)/o.wheelbase;
+  const mid=(angle+bend)*.5;
+  let path=o.path+stride*cos(mid)+arm*(cos(angle)-cos(bend));
   const lap=path>=o.distance;
   if(lap)path-=o.cycle;
-  // Lead the turn with the front axle. As the wheels straighten, let
-  // the rear follow the bend instead of cutting back towards the player.
-  const pivot=abs(angle)>abs(bend)?.66:0;
-  const z=o.z+stride*sin(angle)+o.b.hl*pivot*(sin(angle)-sin(bend));
-  return {x:o.sx+s*path,z,yaw:o.startYaw+s*angle,path,pace,lap};
+  const z=o.z+stride*sin(mid)+arm*(sin(angle)-sin(bend));
+  return {x:o.sx+s*path,z,yaw:o.startYaw+s*angle,path,pace,lap,steer};
 }

@@ -1,9 +1,10 @@
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
-const shortcuts={play:'Enter',pick:'L',customize:'G',music:'M',mode:'T',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
+const shortcuts={play:'Enter',rush:'B',pick:'L',customize:'G',music:'M',mode:'T',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
   feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',gearP:'1',gearR:'2',gearD:'3',pressure:'Space',gas:'W',
   repeat:'R',resume:'Esc',before:'←',after:'→'};
 const icons={
+  race:'<path d="M4 21V4m0 1c5-5 10 4 16-1v10c-6 5-11-4-16 1"/><path fill="currentColor" stroke="none" d="M4 5q2-2 4-.9v5Q6 8 4 10zm4 4 4 1.6v5L8 14zm4-3.4 4 1v5l-4-1zm4 6q2 .2 4-1.6v5q-2 1.8-4 1.6z"/>',
   play:'<path fill="currentColor" stroke="none" d="M5 4a1.5 1.5 0 0 1 2.28-1.28l13 8a1.5 1.5 0 0 1 0 2.56l-13 8A1.5 1.5 0 0 1 5 20Z"/>',
   shop:'<path d="M2 20V8l10-5 10 5v12M6 20V10h12v10M6 13h12M6 16h12"/>',
   home:'<path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/>',

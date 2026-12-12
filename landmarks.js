@@ -59,20 +59,23 @@ function cycle(m,x,z,c){
   m.block(x,.793,z+.578,.34,.204,.277,c);
   m.block(x,.896,z+.578,.303,.008,.23,black);
 }
+export function trolley(m,x=0,z=0){
+  for(const s of [-1,1]){
+    m.tube([x+s*.26,.195,z-.306],[x+s*.26,1.07,z+.363],.023,metal,M.CHROME,5);
+    m.block(x+s*.259,.205,z,.045,.049,.82,metal,M.CHROME);
+    m.block(x+s*.258,.731,z,.027,.046,.749,metal,M.CHROME);
+    for(const d of [-1,1])m.tube([x+s*.219,.1,z+.301*d],[x+s*.275,.1,z+.301*d],.081,black,M.RUBBER,7);
+  }
+  for(let k=0;k<5;k++)m.block(x+(k-2)*.118,.673,z+.351,.022,.345,.031,metal,M.CHROME);
+  m.block(x,.51,z,.54,.044,.721,metal);
+  m.block(x,.852,z,.536,.037,.74,metal,M.CHROME);
+  m.block(x,1.048,z+.368,.615,.057,.061,red);
+}
 function carts(m,w,l){
   const n=Math.max(1,Math.floor(w/.94));
   for(let i=0;i<n;i++)for(let j=0;j<3;j++){
     const x=w*((i+.5)/n-.5),z=l*.5-.62-j*.46;
-    for(const s of [-1,1]){
-      m.tube([x+s*.26,.195,z-.306],[x+s*.26,1.07,z+.363],.023,metal,M.CHROME,5);
-      m.block(x+s*.259,.205,z,.045,.049,.82,metal,M.CHROME);
-      m.block(x+s*.258,.731,z,.027,.046,.749,metal,M.CHROME);
-      for(const d of [-1,1])m.tube([x+s*.219,.1,z+.301*d],[x+s*.275,.1,z+.301*d],.081,black,M.RUBBER,7);
-    }
-    for(let k=0;k<5;k++)m.block(x+(k-2)*.118,.673,z+.351,.022,.345,.031,metal,M.CHROME);
-    m.block(x,.51,z,.54,.044,.721,metal);
-    m.block(x,.852,z,.536,.037,.74,metal,M.CHROME);
-    m.block(x,1.048,z+.368,.615,.057,.061,red);
+    trolley(m,x,z);
   }
   m.block(0,1.28,-l*.303,w*.946,2.56,.174,black);
   sign(m,54,0,1.945,-l*.303+.093,w*.912,.464);

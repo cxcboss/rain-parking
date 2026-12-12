@@ -8,10 +8,35 @@ uniform mat4 vp;
 uniform mat3 model;
 uniform vec3 origin,eye,bodyPaint,seatTint,wheelTint,decalTint;
 uniform float pass;
+uniform vec4 hubs; // track scale, wheelbase scale, roll, steering
 varying vec3 P,N,C,K;
 void main(){
-  vec3 p=model*aPos+origin;
-  P=p; N=model*aN; C=aColor; K=aKind;
+  vec3 pos=aPos,normal=aN;
+  C=aColor; K=aKind;
+  if(abs(aKind.y)>=3.5 && aKind.x<4.5){
+    float side=sign(aKind.y),sx=hubs.x,sz=hubs.y;
+    bool front=abs(aKind.y)<4.5;
+    vec3 hub=vec3(side*.791*sx,.347,(front?-1.348:1.292)*sz);
+    vec3 local=pos-hub;
+    // Undo the model length scale before rolling, then restore the arch fit.
+    float t=hubs.z,ct=cos(t),st=sin(t);
+    mat2 roll=mat2(ct,st,-st,ct);
+    local.z/=sz;
+    local.yz=roll*local.yz;
+    local.z*=sz;
+    normal.yz=roll*normal.yz;
+    if(front){
+      float tanA=tan(hubs.w);
+      float a=atan(tanA/(1.-side*.791*sx*tanA/(2.64*sz)));
+      mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+      local.xz=turn*local.xz;
+      normal.xz=turn*normal.xz;
+    }
+    pos=hub+local;
+    K.y=0.;
+  }
+  vec3 p=model*pos+origin;
+  P=p; N=model*normal;
   // Only custom body panels use the live colour. Keep trim and mirrors intact.
   if(aKind.x==15.){C=bodyPaint;K.x=1.;}
   if(aKind.x==16.){K.x=2.;K.z=2.;}
@@ -19,6 +44,8 @@ void main(){
   if(aKind.x==18.){C=wheelTint;K.x=0.;}
   if(aKind.x==19.){C=decalTint;K.x=0.;}
   gl_Position=vp*vec4(p.x,pass*p.y,p.z,1.0);
+  // Reserve a couple of depth-buffer steps for thin painted sign faces.
+  if(aKind.x==11.)gl_Position.z-=gl_Position.w*.00000038;
 }`;
 // Local practical lighting shared by car paint, pedestrians and asphalt.
 const practical=`
@@ -74,9 +101,9 @@ void main(){
        (indoor>.5&&abs(eye.x)>11.5&&P.x*sign(eye.x)>11.14)))discard;
     vec2 land=eye.xz+(P.xz-eye.xz)*(eye.y/max(.05,eye.y-P.y));
     vec2 f=abs(bodyFrame(land));
-    if(f.x<1.08 && f.y<2.34)discard;
+    if(P.y>1.86 && f.x<1.08 && f.y<2.34)discard;
   }
-  vec3 n=normalize(N),vv=camera-P;
+  vec3 n=N*inversesqrt(max(dot(N,N),.000001)),vv=camera-P;
   if(K.x>13.5){
     gl_FragColor=vec4(sunset(normalize(-vv)),1.);return;
   }
@@ -106,7 +133,7 @@ void main(){
     float pearl=step(.5,finish)-satin;
     // Two ceiling softboxes and one long side window reflected by the
     // clear coat. Keep the same horizon as the camera circles the vehicle.
-    float blur=(kind>1.5?.004:.012)+.061*satin;
+    float blur=(kind>1.5?.004:.012)+.061*satin+.026*smoothstep(5.,20.,d);
     vec3 box=abs(r);
     float keyPanel=(1.-smoothstep(.116,.141+blur,abs(box.x-.49)))*smoothstep(.26,.4,r.y);
     float panelEnd=(1.-smoothstep(.68,.75,box.z));
@@ -213,7 +240,7 @@ void main(){
       col=mix(col,vec3(.58,.48,.383)*shade,wear*(.31+.58*(1.-smoothstep(.18,1.06,P.y)))*min(1.,dust*1.5));
     }
     vec2 local=bodyFrame(P.xz);
-    float beam=(1.-smoothstep(1.,7.,length(local)))*(1.-smoothstep(.95,3.25,abs(local.x)))*step(local.y,-1.8);
+    float beam=(1.-smoothstep(1.,7.,length(local)))*(1.-smoothstep(.95,3.25,abs(local.x)))*(1.-smoothstep(-2.05,-1.69,local.y));
     col*=ambient+night*beam*.5;
   }
   float fog=.47*smoothstep(12.,52.,d);
@@ -231,7 +258,7 @@ void main(){
       col*=.32+.68*shadow;
     }
   }
-  if(P.y<.135) col*=.76;
+  col*=.76+.24*smoothstep(.11,.16,P.y);
   float alpha=opacity;
   if(K.z>1.5&&kind>1.5&&kind<2.5){
     if(dot(n,v)>0.)alpha=.68+.30*rim;

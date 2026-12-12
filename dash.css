@@ -270,8 +270,10 @@ button,input{font:inherit;color:inherit}
 #pressure i{background:var(--color-alert)}
 .slider b,.slider span{position:relative;flex:none}
 #stageHead,#shopHead{align-items:center;justify-content:space-between}
-#modes{margin-bottom:var(--s4)}
-#modes button{flex:1}
+#modes{margin-bottom:var(--s2)}
+#series{display:flex;gap:var(--s2);flex:none;margin-bottom:var(--s2)}
+#series .control[aria-pressed=true]{background:var(--stage-on)}
+#series button,#modes button{flex:1}
 .stageName{font-weight:600}
 #stages #stageGrid{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr))}
 #stages[open]{display:flex;flex-direction:column;overflow:hidden}
@@ -599,7 +601,7 @@ button,input{font:inherit;color:inherit}
   :root{--home-x:clamp(var(--s4),6vw,52px);--home-y:var(--s6);--word-width:clamp(196px,60vw,328px);--entry-width:min(100%,420px);--entry-height:clamp(var(--lg),6.6dvh,60px)}
   #homeMain{height:100%;justify-content:space-between;align-items:center;padding:clamp(var(--s6),5dvh,68px) 0 var(--s6);gap:var(--s2)}
   #mainMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #mainMenu #play{grid-column:1/-1}
+  #mainMenu #play{height:var(--entry-height)}
   #mainMenu .control{justify-content:center;padding:0 var(--s3);gap:var(--s2);letter-spacing:normal}
   #home .control[data-key]::after{display:none}
   #homeTools{gap:var(--s2)}
@@ -627,6 +629,9 @@ button,input{font:inherit;color:inherit}
 }
 @media (max-height:360px){
   #homeMain{gap:var(--s2)}
+  #mainMenu{grid-template-columns:repeat(2,minmax(0,1fr));display:grid;width:min(52vw,320px)}
+  #mainMenu .control{justify-content:center;padding:0 var(--s1)}
+  #mainMenu .control svg{display:none}
   .progress,.homeBottom{display:none}
   .homeTop{position:absolute;top:var(--safe-t);right:var(--safe-r)}
   #game.atHome:not(.shopping)[aria-busy="false"] #home{grid-template-rows:1fr}
@@ -644,4 +649,14 @@ button,input{font:inherit;color:inherit}
 @media(max-height:360px) and (max-width:479px){
   #homeTools #mode svg{display:none}
   #homeTools{gap:var(--s1)}
+}
+
+@media(max-height:440px){
+  #series,#modes{margin-bottom:var(--s1)}
+  #stages{padding:var(--s2)}
+}
+@media(max-height:580px) and (min-aspect-ratio:108/100){
+  #homeMain{gap:var(--s2)}
+  #mainMenu{gap:var(--s2)}
+  #mainMenu .control,#mainMenu #play{height:var(--lg)}
 }

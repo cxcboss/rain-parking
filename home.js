@@ -4,7 +4,8 @@ import {button,icon,el} from './controls.js';
 // explicit navigation changes the active level. Visiting the garage is safe.
 export function homeMenu({launch,levels,garage,volume,mode,rotate}){
   const play=button('mainMenu','play','开始游戏',icon('play')+'<span id="playLabel"></span>','primary',launch);
-  const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',levels);
+  const rush=button('mainMenu','rush','抢车位',icon('race')+'抢车位','secondary',()=>levels(true));
+  const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',()=>levels(false));
   const car=button('mainMenu','customize','我的车库',icon('shop')+'我的车库','secondary',garage);
   const toggle=button('homeTools','mode','切换驾驶模式',icon('seat')+'<span id="modeLabel"></span>'+icon('switch'),'secondary',mode);
   const audio=button('homeTools','music','静音',icon('sound'),'ghost',volume);
@@ -31,13 +32,13 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
     drag.x=e.clientX;
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
-  const menu=[play,pick,car];
+  const menu=[play,rush,pick,car];
   return {
-    show(route,count,real,plate,muted,started){
+    show(route,count,real,plate,muted,started,total){
       const label=started?'继续游戏':count?'继续挑战':'开始游戏';
       el('playLabel').textContent=label;play.setAttribute('aria-label',label);
-      el('wins').textContent=count;
-      el('homeNumber').textContent='第 '+route.number+' 关';
+      el('wins').textContent=count;el('total').textContent='/ '+total;
+      el('homeNumber').textContent=(route.race?'抢车位 ':'第 ')+route.number+' 关';
       el('homePlace').textContent=route.place.label+' · '+route.name;
       el('homePlate').textContent=plate.length>2?plate.slice(0,2)+'·'+plate.slice(2):plate;
       el('modeLabel').textContent=real?'真实模式':'简易模式';
@@ -49,14 +50,14 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
     key(e){
       if(e.code==='ArrowUp'||e.code==='ArrowDown'){
         const i=menu.indexOf(document.activeElement);
-        menu[i<0?0:(i+(e.code==='ArrowUp'?2:1))%3].focus();
+        menu[i<0?0:(i+(e.code==='ArrowUp'?menu.length-1:1))%menu.length].focus();
       }else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
         rotate(e.code==='ArrowLeft'?.18:-.18);
       }else if(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space'){
         if(document.activeElement?.matches?.('#home button'))return;
         play.click();
       }else{
-        const key={KeyL:pick,KeyG:car,KeyM:audio,KeyT:toggle,KeyF:screen}[e.code];
+        const key={KeyB:rush,KeyL:pick,KeyG:car,KeyM:audio,KeyT:toggle,KeyF:screen}[e.code];
         if(!key||key.hidden)return;
         key.click();
       }
