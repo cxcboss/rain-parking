@@ -243,7 +243,9 @@ function renderDash(){
   const d=g.near.d,fit=g.fit;
   if(g.ended)return;
   const waiting=g.traffic.find(o=>o.wait&&o.response==='phone'&&gap(g.car,o.b)<6);
-  const blocking=g.traffic.some(o=>o.push&&!o.retreat&&gap(g.car,o.b)<2.9&&
+  // A driver queuing in the aisle no longer blocks the final alignment.
+  const aligning=fit.dx<.95&&fit.dz<1.12;
+  const blocking=!aligning&&g.traffic.some(o=>o.push&&!o.retreat&&gap(g.car,o.b)<2.9&&
     (o.response==='push'||o.yielding));
   horn.classList.toggle('needed',!!waiting||blocking);
   if(g.flash){
@@ -255,7 +257,7 @@ function renderDash(){
   else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
   else if(blocking){info='邻车挡路 · 鸣笛';tone='warn'}
   else if(g.seconds-g.honkTime<.83)info='已鸣笛';
-  else if(g.seconds-g.beepTime<1.22){info='邻车催促';tone='warn'}
+  else if(!aligning&&g.seconds-g.beepTime<1.22){info='邻车催促';tone='warn'}
   else if(g.traffic.some(o=>o.walking&&!o.type&&gap(g.car,o.b)<1.9)){info='注意行人';tone='warn'}
   else if(g.traffic.some(o=>o.type&&o.walking&&gap(g.car,o.b)<1.28)){
     info=g.route.street?'注意来车':g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?'邻车倒车':'邻车出库';tone='warn';
@@ -265,7 +267,7 @@ function renderDash(){
   else if(fit.inside&&fit.wrong){info='车头反向 −40';tone='warn'}
   else if(fit.inside&&g.entered)info='刹车';
   else if(fit.inside)info=g.route.dir>0?'车头驶入':'倒车入位';
-  else if(fit.dx<.95&&fit.dz<1.12){
+  else if(aligning){
     if(fit.angle>8*RAD)info='偏转 '+Math.round(fit.angle/RAD)+'°';
     else info=g.route.paint?'车身压线':'车身越界';
     tone='warn';

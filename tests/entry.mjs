@@ -28,8 +28,10 @@ async function open(){
   let frame,now=1;
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
   const warnings=[];
+  let response=.99;
   runInNewContext(document.querySelector('script').textContent,{
     window,document,localStorage,Image,devicePixelRatio:1,performance:{now:()=>now},
+    Math:Object.assign(Object.create(Math),{random:()=>response}),
     requestAnimationFrame:f=>{frame=f},console:{warn:(...msg)=>warnings.push(msg.join(' '))}
   });
   for(let i=0;!frame&&i<500;i++)await new Promise(ok=>setTimeout(ok,10));
@@ -53,9 +55,9 @@ async function open(){
     id('brakeSlot').getBoundingClientRect=()=>({left:152,right:216,top:470,bottom:532});
     event(node,type,{pointerType:'touch',pointerId,button:0,clientX:x,clientY:y});
   };
-  return {id,click,tick,key,hold,choose,pointer,event,window};
+  return {id,click,tick,key,hold,choose,pointer,event,window,behaviour:value=>{response=value}};
 }
-let {id,click,tick,key,hold,choose,pointer,event,window}=await open();
+let {id,click,tick,key,hold,choose,pointer,event,window,behaviour}=await open();
 for(let i=0;i<60;i++){
   choose(i);
   assert.equal(id('number').textContent,String(i+1).padStart(2,'0'));
@@ -83,9 +85,12 @@ pointer('wheel','pointerup',120,440,2);tick(1580);pointer('reverse','pointerup')
 assert.ok(id('results').open);assert.equal(id('headline').textContent,'入库成功');
 choose(0);hold('KeyW',3140);tick(1500);
 assert.ok(!id('results').open);assert.equal(id('note').textContent,'车身压线');
-choose(2);hold('KeyD',540);key('KeyD',true);key('KeyS',true);tick(2110);
-key('KeyD',false);tick(1580);key('KeyS',false);tick(1400);
-assert.ok(!id('results').open);assert.match(id('note').textContent,/偏转/);
+// A late horn prompt must not mask the parking angle, even for a pushy driver.
+for(const roll of [.02,.5,.99]){
+  behaviour(roll);choose(2);hold('KeyD',540);key('KeyD',true);key('KeyS',true);tick(2110);
+  key('KeyD',false);tick(1580);key('KeyS',false);tick(1400);
+  assert.ok(!id('results').open);assert.match(id('note').textContent,/偏转/);
+}
 choose(4);
 hold('ArrowDown',2190);tick(700);hold('ArrowDown',700);
 assert.equal(id('note').textContent,'跑车轻擦 −12');
