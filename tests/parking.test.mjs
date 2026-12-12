@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Drive,CAR,LOT,RAD,at,bodyWidth,inspect,polygonGap} from '../lot.js';
+import {Drive,CAR,LOT,LINE_WIDTH,RAD,at,bodyWidth,inspect,polygonGap} from '../lot.js';
 import {ROUTES,fleet} from '../levels.js';
 import {Camera} from '../camera.js';
-import {coach,fixedCar} from '../mesh.js';
+import {M,coach,fixedCar} from '../mesh.js';
 import {sequence,needsHorn} from './routes.mjs';
 import {Sound} from '../sound.js';
 
@@ -156,4 +156,47 @@ test('sound dispatch for repeated contact, reverse ping, master mute and pause',
   sound.setMute(true);assert.equal(levels.at(-1),0);
   sound.setMute(false);sound.suspend(true);assert.equal(levels.at(-1),0);
   sound.suspend(false);assert.ok(levels.at(-1)>0);
+});
+
+test('paint clearance uses the driver’s left, right, front and rear for both headings',()=>{
+  assert.deepEqual(ROUTES.slice(0,3).map(r=>r.bay.half*2),[2.5,2.45,2.4]);
+  for(const [i,{bay:b}] of ROUTES.entries()){
+    if(i>=2)assert.ok(b.half>=1.14&&b.half<=1.2);
+    const slack=b.half-CAR.half-LINE_WIDTH/2;
+    const depth=b.halfL-CAR.halfL-LINE_WIDTH/2;
+    for(const s of [1,-1]){
+      const a=b.a+(s<0?Math.PI:0);
+      for(const [edge,x,z] of [['left',-slack-.032,0],['right',slack+.032,0],['front',0,-depth-.032],['rear',0,depth+.032]]){
+        const [px,pz]=at(b,x*s,z*s);
+        const fit=inspect({x:px,z:pz,a},0,b);
+        assert.equal(fit.inside,false);
+        assert.ok(Math.abs(fit[edge]+.032)<1e-6,edge+' in '+(i+1));
+      }
+    }
+  }
+});
+
+test('rounded bumper clears the paint, turned tyre can still cross it',()=>{
+  const b=ROUTES[2].bay;
+  const fit=inspect({...b,x:.06,a:5*RAD},0,b);
+  assert.ok(fit.inside&&fit.right>.02);
+  const q={...b,x:.10};
+  assert.ok(inspect(q,0,b).inside);
+  assert.ok(inspect(q,CAR.maxSteer,b).right<0);
+});
+
+test('tail lamps curve back around both shoulders, traffic has working stop and reverse lamps',()=>{
+  const {data}=coach();
+  const lights=[];
+  for(let i=0;i<data.length;i+=12)if(data[i+9]===M.STOP)lights.push(data.slice(i,i+3));
+  const bar=lights.filter(([x,y])=>y<.9);
+  const center=bar.find(([x])=>Math.abs(x)<.001);
+  assert.ok(lights.some(([x,y])=>y>.95&&Math.abs(x)<.2));
+  for(const s of [-1,1])assert.ok(bar.some(([x,y,z])=>s*x>.77&&z<center[2]-.11&&y>center[1]));
+  for(const type in fleet){
+    const car=fixedCar({type,color:0x222222,speed:1});
+    const materials=new Set();
+    for(let i=9;i<car.data.length;i+=12)materials.add(car.data[i]);
+    assert.ok(materials.has(M.STOP)&&materials.has(M.REV)&&!materials.has(M.BODY),type);
+  }
 });

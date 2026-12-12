@@ -1,7 +1,7 @@
 import {sculpt,hood} from './bodywork.js';
 import {fleet} from './levels.js';
 import {bodyWidth,CAR,PI,TAU,abs,sin,cos,hypot,clip,mix} from './lot.js';
-export const M={MAT:0,PAINT:1,GLASS:2,CHROME:3,RUBBER:4,LIT:5,HEAD:6,REV:7,STOP:8,CITY:9,CONCRETE:10,PRISM:11,TRIM:12,WATER:13,SKY:14};
+export const M={MAT:0,PAINT:1,GLASS:2,CHROME:3,RUBBER:4,LIT:5,HEAD:6,REV:7,STOP:8,CITY:9,CONCRETE:10,PRISM:11,TRIM:12,WATER:13,SKY:14,BODY:15};
 export const plus=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 export const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 export const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];

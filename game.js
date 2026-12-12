@@ -312,7 +312,11 @@ function renderDash(){
   else if(fit.inside)info=g.route.dir>0?'车头驶入':'倒车入位';
   else if(aligning){
     if(fit.angle>8*RAD)info='偏转 '+Math.round(fit.angle/RAD)+'°';
-    else info=g.route.paint?'车身压线':'车身越界';
+    else{
+      const side=fit.edgeX<fit.edgeZ?(fit.left<fit.right?'左侧':'右侧'):(fit.front<fit.rear?'车头':'车尾');
+      const cm=Math.ceil(-100*min(fit.edgeX,fit.edgeZ));
+      info=side+(g.route.paint?'压线':'越界')+' '+cm+' cm';
+    }
     tone='warn';
   }else if(g.route.uturn&&fit.wrong&&fit.dz<4.2)info='调头后倒入';
   else if(d<.78){info='间距 '+Math.ceil(d*100)+' cm';tone=d<.34?'bad':'warn'}

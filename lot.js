@@ -9,6 +9,7 @@ export const rnd=(seed=1331)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>
 export const CAR={half:0.943,halfL:2.201,arm:1.292,base:2.64,maxSteer:32*RAD};
 import {ROUTES} from './levels.js';
 export const SETTLE=.6;
+export const LINE_WIDTH=.09;
 export const LOT={x:11.5,rear:5.82,front:-12.85};
 
 export const planters=[[-10.85,-4.1],[10.85,-4.1]];
@@ -127,16 +128,23 @@ function contact(q,turn,obstacle){
 }
 export function inspect(q,turn,bay){
   const x=q.x-bay.x,z=q.z-bay.z,cs=cos(bay.a),sn=sin(bay.a);
-  const dx=abs(x*cs+z*sn),dz=abs(z*cs-x*sn),heading=abs(wrap(q.a-bay.a));
-  const wrong=heading>PI/2,angle=wrong?PI-heading:heading;
-  const c=abs(cos(angle)),s=abs(sin(angle));
-  let edgeX=bay.half-.042-dx-CAR.half*c-CAR.halfL*s;
-  let edgeZ=bay.halfL-.042-dz-CAR.halfL*c-CAR.half*s;
-  for(const poly of tyres(q,turn))for(const [px,pz] of poly){
-    edgeX=min(edgeX,bay.half-.042-abs((px-bay.x)*cs+(pz-bay.z)*sn));
-    edgeZ=min(edgeZ,bay.halfL-.042-abs((pz-bay.z)*cs-(px-bay.x)*sn));
+  const u=x*cs+z*sn,v=z*cs-x*sn,da=wrap(q.a-bay.a);
+  const heading=abs(da),wrong=heading>PI/2,angle=wrong?PI-heading:heading;
+  const c=cos(da),s=sin(da),w=bay.half-LINE_WIDTH/2,l=bay.halfL-LINE_WIDTH/2;
+  // Project the collision outline, including the steered front tyres, onto
+  // both stall axes. The empty corners of a bounding box cannot touch paint.
+  let left=Infinity,right=Infinity,front=Infinity,rear=Infinity;
+  function include(px,pz){
+    left=min(left,w+px);right=min(right,w-px);
+    front=min(front,l+pz);rear=min(rear,l-pz);
   }
-  return {dx,dz,angle,wrong,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
+  for(const [px,pz] of coachOutline)include(u+px*c-pz*s,v+px*s+pz*c);
+  for(const poly of tyres(q,turn))for(const [px,pz] of poly){
+    include((px-bay.x)*cs+(pz-bay.z)*sn,(pz-bay.z)*cs-(px-bay.x)*sn);
+  }
+  if(wrong){[left,right]=[right,left];[front,rear]=[rear,front]}
+  const edgeX=min(left,right),edgeZ=min(front,rear);
+  return {dx:abs(u),dz:abs(v),angle,wrong,left,right,front,rear,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
 }
 function actor(spec,random){
   const b=box(spec.x,spec.z,spec.width||.46,spec.length||.44,spec.a,spec.type?'car':'person');

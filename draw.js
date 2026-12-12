@@ -1,12 +1,12 @@
 import {atlas,plateTexture} from './signs.js';
 import {lenses} from './cabin.js';
 import * as shaders from './shaders.js';
-import {Mesh,bonnet,player,tyre,caliper,fixedCar,walker} from './mesh.js';
+import {Mesh,rgb,bonnet,player,tyre,caliper,fixedCar,walker} from './mesh.js';
 import {surroundings,overhead,furniture} from './district.js';
 import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
 import {pavement} from './pavement.js';
-import {CAR,abs,min,max,sin,cos,arc,centre,at,clip} from './lot.js';
+import {CAR,LINE_WIDTH,abs,min,max,sin,cos,arc,centre,at,clip} from './lot.js';
 const I=[1,0,0,0,1,0,0,0,1];
 const ZERO=[0,0,0];
 const model=(yaw,spin=0)=>{
@@ -88,8 +88,8 @@ class Effects{
       for(const d of [-1,1])this.stroke(at(bay,d*.54,-.2),at(bay,0,-.88),.167,amber,.052);
     }else if(paint)for(const side of [-1,1])for(const end of [-1,1]){
       const x=side*bay.half,z=end*bay.halfL;
-      this.stroke(at(bay,x,z),at(bay,x,z-.58*end),.112,bright);
-      this.stroke(at(bay,x,z),at(bay,x-.47*side,z),.112,bright);
+      this.stroke(at(bay,x,z),at(bay,x,z-.58*end),LINE_WIDTH,bright);
+      this.stroke(at(bay,x,z),at(bay,x-.47*side,z),LINE_WIDTH,bright);
     }
     if(!g.ended){
       const dir=g.gear||(g.route.setup?1:entry);
@@ -174,9 +174,15 @@ export class Scene{
   }
   tune(custom){
     const gl=this.gl;
-    if(this.custom?.paint!==custom.paint||this.custom?.kit!==custom.kit||this.custom?.sticker!==custom.sticker){
-      this.dispose(this.hero);this.dispose(this.hood);
-      this.hero=upload(gl,player(custom));this.hood=upload(gl,bonnet(custom.paint,custom.sticker));
+    if(this.custom?.paint!==custom.paint){
+      gl.useProgram(this.solid.prog);
+      gl.uniform3fv(this.solid.bodyPaint,rgb(custom.paint));
+    }
+    if(!this.hero||this.custom.kit!==custom.kit||this.custom.sticker!==custom.sticker){
+      this.dispose(this.hero);this.hero=upload(gl,player(custom));
+    }
+    if(!this.hood||this.custom.sticker!==custom.sticker){
+      this.dispose(this.hood);this.hood=upload(gl,bonnet(custom.paint,custom.sticker));
     }
     if(this.custom?.rim!==custom.rim){
       this.tyres?.forEach(m=>this.dispose(m));this.tyres=[-1,1].map(s=>upload(gl,tyre(s,true,custom.rim)));

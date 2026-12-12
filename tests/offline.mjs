@@ -21,7 +21,9 @@ include('./game.js');
 const images=Object.fromEntries(['ripple','studio'].map(k=>[k,'data:image/webp;base64,'+readFileSync(k+'.webp').toString('base64')]));
 const sounds=Object.fromEntries(['horn','scrape','crash'].map(k=>[k,'data:audio/mpeg;base64,'+readFileSync(k+'.mp3').toString('base64')]));
 const body='const sounds='+JSON.stringify(sounds)+';const images='+JSON.stringify(images)+';\n'+[...modules.values()].map(m=>m.code).join('\n');
-const html=read('index.html').replace(/<link rel="(?:modulepreload|preload)".*>/g,'')
+const html=read('index.html').replace(/<script type="importmap">[\s\S]*?<\/script>/,'')
+  .replace(/\?v=[a-f0-9]+(?=">)/g,'')
+  .replace(/<link rel="(?:modulepreload|preload)".*>/g,'')
   .replace('<link rel="stylesheet" href="./dash.css">',()=>'<style>'+read('dash.css')+'</style>')
   .replace('<script type="module" src="./game.js"></script>',()=>'<script type="module">'+body+'</script>');
 mkdirSync('output/playwright',{recursive:true});

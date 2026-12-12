@@ -1,4 +1,4 @@
-import {PI,planters,rnd} from './lot.js';
+import {LINE_WIDTH,PI,planters,rnd} from './lot.js';
 
 // Shared metres-to-texels transform for the ground shader and Canvas recovery.
 export function pavement(route){
@@ -60,8 +60,15 @@ export function pavement(route){
   }
   if(!route.uturn){
     for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
-    if(!curb)for(let x=-11.1;x<12;x+=3.18){
-      line(x,-12.8,x,-7.48,.084,white);line(x-.22,-7.48,x+.22,-7.48,.084,white);
+    if(!curb)for(let j=-3;j<=3;j++){
+      const x=j*3.14;
+      for(const side of [-1,1]){
+        const edge=x+side*1.22;
+        line(edge,-12.8,edge,-7.48,LINE_WIDTH,white);
+        line(edge-.18,-7.48,edge+.18,-7.48,LINE_WIDTH,white);
+      }
+      // Clearance strips between pairs of columns in the opposite row.
+      if(j<3)for(let z=-12.64;z< -7.89;z+=.56)line(x+1.26,z,x+1.88,z+.36,.072,white);
     }
   }else{
     for(const s of [-1,1])for(let i=0;i<5;i++){
@@ -72,24 +79,48 @@ export function pavement(route){
     local({x:0,z:-6,a:PI},()=>arrow(0,0,1.44,white));
   }
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;
-  const pitch=route.goal.startsWith('斜')?3.42:route.uturn?2.6:Math.min(3.18,bay.half*2+.26);
-  for(let i=-5;i<=5;i++)if(i){
-    const x=bay.x+i*(curb?6:pitch);
-    if(Math.abs(x)>12.8)continue;
-    if(route.fixtures.some(o=>o.feature&&o.z>0&&Math.abs(x-o.x)<o.width/2+1.01))continue;
-    local({x,z:bay.z,a:signedAngle},()=>{
-      c.globalAlpha=old?.48:curb?.63:.9;
-      const w=curb?1.2:pitch*.5,l=curb?3:2.68;
-      const edge=w*Math.sign(i);
-      if(!curb){
-        line(edge,-l,edge,l,.09,white);line(edge-.22,-l,edge+.22,-l,.09,white);
-        line(-w,l,w,l,.07,white);
-      }else if(paint)c.strokeStyle=white,c.lineWidth=.09,c.strokeRect(-w,-l,w*2,l*2);
-      if(!curb||paint){
-        c.rotate(route.dir===1?PI:0);
-        label(route.mark[0]+String(100+Number(route.number)+i).padStart(3,'0'),0,route.dir*(l-.4),.44);
+  // Work in the stall's cross-section. An oblique row has a longer pitch
+  // along X than its perpendicular width. Kerbside stalls advance by length.
+  for(const s of [-1,1]){
+    const cross=curb?1:Math.cos(signedAngle);
+    let start=curb?bay.halfL:bay.half;
+    const centres=route.parked.filter(o=>o.z>0&&s*(o.x-bay.x)>0)
+      .map(o=>Math.abs(o.x-bay.x)*cross);
+    for(let j=1;j<=5;j++){
+      const w=curb?bay.half:lift?1.21:1.23,l=curb?2.72:2.65;
+      const half=curb?l:w;
+      let centre=start+half;
+      if(lift)centre=j*2.68;
+      else{
+        const car=centres.find(d=>d>centre+.18&&d<centre+1.68);
+        if(car)centre=car;
       }
-    })
+      const gap=centre-half-start;
+      start=centre+half;
+      const x=bay.x+s*centre/cross;
+      if(Math.abs(x)>12.8)break;
+      if(route.fixtures.some(o=>o.feature&&o.z>0&&Math.abs(x-o.x)<o.width/2+1.01))continue;
+      local({x,z:bay.z,a:signedAngle},()=>{
+        c.globalAlpha=old?.48:curb?.63:.9;
+        if(!curb){
+          for(const side of gap>.05?[-s,s]:[s]){
+            const edge=w*side;
+            line(edge,-l,edge,l,LINE_WIDTH,white);
+            line(edge-.2,-l,edge+.2,-l,LINE_WIDTH,white);
+          }
+          if(gap>.4&&signedAngle===0)for(let z=-l+.14;z<l-.4;z+=.54){
+            line(-s*(w+.06),z,-s*(w+gap-.06),z+.36,.064,white);
+          }
+          line(-w,l,w,l,.07,white);
+        }else if(paint){
+          c.strokeStyle=white;c.lineWidth=LINE_WIDTH;c.strokeRect(-w,-l,w*2,l*2);
+        }
+        if(!curb||paint){
+          c.rotate(route.dir===1?PI:0);
+          label(route.mark[0]+String(100+Number(route.number)+s*j).padStart(3,'0'),0,route.dir*(l-.4),.44);
+        }
+      });
+    }
   }
   for(const car of route.parked)if(car.parallel){
     const x=car.x-3.03,z=car.z-1.264;
@@ -127,12 +158,12 @@ export function pavement(route){
         for(let j=0;j<24;j++){
           if(paint<1&&random()>paint+.37)continue;
           const a=j/24,b=(j+1.02)/24;
-          line(x1+(x2-x1)*a,z1+(z2-z1)*a,x1+(x2-x1)*b,z1+(z2-z1)*b,.095,lift?yellow:white);
+          line(x1+(x2-x1)*a,z1+(z2-z1)*a,x1+(x2-x1)*b,z1+(z2-z1)*b,LINE_WIDTH,lift?yellow:white);
         }
       };
       for(const s of [-1,1]){
         stripe(s*w,-l,s*w,l);stripe(-w,s*l,w,s*l);
-        line(s*w-.26,route.dir*l,s*w+.26,route.dir*l,.096,white);
+        line(s*w-.26,route.dir*l,s*w+.26,route.dir*l,LINE_WIDTH,white);
       }
       c.globalAlpha=Math.max(.52,paint);
       arrow(0,-.85,1.08,white);

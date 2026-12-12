@@ -27,7 +27,7 @@ async function run(name){
       await page.route('**/*',route=>{
         const url=route.request().url();
         if(!url.startsWith(origin))return route.abort();
-        const file=url.slice(origin.length)||'index.html';
+        const file=url.slice(origin.length).split('?')[0]||'index.html';
         if(!/^[a-z]+\.(js|html|css|webp|mp3)$/.test(file))return route.abort();
         return route.fulfill({path:resolve(file)});
       });
@@ -123,7 +123,7 @@ async function run(name){
     assert.equal(await read('seconds'),left);await p.clock.fastForward(55000);await tick(300);
     assert.equal(await read('headline'),'时间到');await shot(p,'timeout');
     await click('repeat');assert.equal(await read('seconds'),'53');
-    await choose(0);await press('w',3140);await tick(1500);assert.equal(await read('note'),'车身压线');
+    await choose(0);await press('w',3140);await tick(1500);assert.match(await read('note'),/^车尾压线 [1-9]\d* cm$/);
     await choose(2);await p.keyboard.down('d');await tick(540);await p.keyboard.down('s');await tick(2110);
     await p.keyboard.up('d');await tick(1580);await p.keyboard.up('s');await tick(1420);
     assert.match(await read('note'),/偏转/);

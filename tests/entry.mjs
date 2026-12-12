@@ -88,7 +88,7 @@ pointer('wheel','pointerdown',120,440,2);tick(540);pointer('reverse','pointerdow
 pointer('wheel','pointerup',120,440,2);tick(1580);pointer('reverse','pointerup');tick(1400);
 assert.ok(id('results').open);assert.equal(id('headline').textContent,'入库成功');
 choose(0);hold('KeyW',3140);tick(1500);
-assert.ok(!id('results').open);assert.equal(id('note').textContent,'车身压线');
+assert.ok(!id('results').open);assert.match(id('note').textContent,/^车尾压线 [1-9]\d* cm$/);
 // A late horn prompt must not mask the parking angle, even for a pushy driver.
 for(const roll of [.02,.5,.99]){
   behaviour(roll);choose(2);hold('KeyD',540);key('KeyD',true);key('KeyS',true);tick(2110);

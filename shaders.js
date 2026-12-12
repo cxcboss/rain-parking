@@ -6,12 +6,14 @@ attribute vec3 aPos, aN, aColor;
 attribute vec3 aKind;
 uniform mat4 vp;
 uniform mat3 model;
-uniform vec3 origin,eye;
+uniform vec3 origin,eye,bodyPaint;
 uniform float pass;
 varying vec3 P,N,C,K;
 void main(){
   vec3 p=model*aPos+origin;
   P=p; N=model*aN; C=aColor; K=aKind;
+  // Only custom body panels use the live colour. Keep trim and mirrors intact.
+  if(aKind.x==15.){C=bodyPaint;K.x=1.;}
   gl_Position=vp*vec4(p.x,pass*p.y,p.z,1.0);
 }`;
 // Local practical lighting shared by car paint, pedestrians and asphalt.
@@ -111,8 +113,11 @@ void main(){
     vec3 lamp=vec3(1.,.94,.80)*glint+vec3(.56,.79,1.)*band;
     if(home>.5){
       float sunlight=smoothstep(-.078,.056,r.y)*(1.-smoothstep(.15,.28,r.y));
-      env+=vec3(1.,.53,.24)*sunlight*(.4+.55*smoothstep(-.1,.8,r.x));
-      env+=vec3(1.,.57,.28)*pow(max(0.,dot(r,normalize(vec3(.13,.137,-1.)))),46.);
+      // The low parapet shields the bumper from the sunset. Retain the
+      // rim on the shoulder without a second pair of lights by the plate.
+      float opening=smoothstep(.46,.83,P.y);
+      env+=opening*vec3(1.,.53,.24)*sunlight*(.4+.55*smoothstep(-.1,.8,r.x));
+      env+=opening*vec3(1.,.57,.28)*pow(max(0.,dot(r,normalize(vec3(.13,.137,-1.)))),46.);
       if(kind>1.5&&kind<2.5){
         float canopy=1.-smoothstep(.0,.044,abs(r.x-.18-.28*r.z));
         env+=vec3(.48,.55,.64)*canopy*smoothstep(.17,.62,r.y);
@@ -122,6 +127,11 @@ void main(){
     if(kind<1.5){
       float fresnel=.04+.96*rim*rim*(1.-facing);
       float rough=1.-satin*.69;
+      if(showroom>.5){
+        float occluded=1.-smoothstep(.35,.79,P.y);
+        env*=1.-.33*occluded;
+        lamp*=1.-.62*occluded;
+      }
       float sun=clamp(.48+.47*n.y+.22*dot(n,key),.12,1.);
       vec3 pigment=C*(.37+.49*sun+.14*rim)+pearl*rim*vec3(.02,.085,.14);
       col=pigment*occlusion*(.77+.46*backdrop);
@@ -139,7 +149,7 @@ void main(){
     if(kind<5.5)col=C*1.08;
     else if(kind<6.5)col=C*1.34;
     else if(kind<7.5)col=C*mix(.33,1.32,reverse);
-    else col=mix(vec3(1.0,.095,.132),vec3(1.45,.38,.31),brake);
+    else col=mix(C,vec3(1.45,.38,.31),brake);
   }else if(kind>8.5 && kind<9.5){
     col=C;
   }else if(kind>9.5 && kind<10.5){

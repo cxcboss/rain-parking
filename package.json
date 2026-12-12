@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8719 --bind 127.0.0.1",
+    "live": "node tests/live.mjs",
+    "stamp": "node tests/stamp.mjs",
     "offline": "node tests/offline.mjs",
     "test": "node --test tests/*.test.mjs",
     "browser": "node tests/browser.mjs",
