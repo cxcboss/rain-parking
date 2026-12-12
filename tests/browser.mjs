@@ -51,6 +51,7 @@ async function run(name){
       await page.goto(origin);
       await page.locator('#game[aria-busy="false"]').waitFor();
       assert.equal(await page.locator('#camera').isEnabled(),true,'WebGL required');
+      await page.locator('#play').click();
       return page;
     }
     const p=await open(1120,700);
@@ -77,7 +78,7 @@ async function run(name){
     assert.equal(report.audio.state,'running');assert.ok(report.audio.peak>0);
     await click('volume');await p.waitForTimeout(170);
     assert.equal(await p.evaluate(()=>window.readAudio().level),0);
-    await p.reload();await p.locator('#game[aria-busy="false"]').waitFor();
+    await p.reload();await p.locator('#game[aria-busy="false"]').waitFor();await click('play');
     assert.equal(await p.locator('#volume').getAttribute('aria-label'),'打开声音');
     await click('volume');
     report.frames=await p.evaluate(async()=>{
@@ -127,7 +128,7 @@ async function run(name){
     await p.keyboard.up('d');await tick(1580);await p.keyboard.up('s');await tick(1420);
     assert.match(await read('note'),/偏转/);
     await p.clock.resume();await p.reload();await p.locator('#game[aria-busy="false"]').waitFor();
-    assert.equal(await read('number'),'03');await click('levels');assert.match(await read('stage10'),/分/);
+    await click('play');assert.equal(await read('number'),'03');await click('levels');assert.match(await read('stage10'),/分/);
     await p.close();
     const phone=await open(320,568,true);
     for(const [width,height] of [[320,568],[375,667],[390,844],[568,320],[844,390]]){

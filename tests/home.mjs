@@ -1,0 +1,58 @@
+// Exercise the same home screen in the served game and the offline bundle.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+
+const browser=await chromium.launch({channel:'chrome'});
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',msg=>{if(msg.type()==='error'||msg.text().includes('切换至俯视'))errors.push(msg.text())});
+  const id=k=>page.locator('#'+k),click=k=>id(k).click(),press=k=>page.keyboard.press(k);
+  page.setDefaultTimeout(6000);
+  await page.goto(process.env.BASE||'http://127.0.0.1:8719/');
+  await id('play').waitFor();
+  assert.equal(await id('controls').isVisible(),false);
+  assert.equal(await id('playLabel').textContent(),'开始游戏');
+  for(const [width,height] of [[320,568],[375,667],[390,844],[500,280],[568,320],[844,390],[768,1024],[1024,768],[1440,900],[1280,720]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const invalid=await page.evaluate(()=>{
+      const items=[...document.querySelectorAll('#home button, .wordmark, .homeBottom, .progress')].filter(b=>b.getClientRects().length);
+      const errors=[];
+      items.forEach((b,i)=>{
+        const r=b.getBoundingClientRect(),name=b.id||b.className;
+        if(r.x<-.1||r.y<-.1||r.right>innerWidth+.1||r.bottom>innerHeight+.1||b.tagName==='BUTTON'&&(r.width<43.9||r.height<43.9))errors.push(name+' bounds');
+        for(const o of items.slice(i+1)){
+          const a=o.getBoundingClientRect();
+          if(Math.min(r.bottom,a.bottom)>Math.max(r.top,a.top)+.1&&Math.min(r.right,a.right)>Math.max(r.left,a.left)+.1)errors.push(name+' overlaps '+(o.id||o.className));
+        }
+      });
+      return errors;
+    });
+    assert.deepEqual(invalid,[],width+'x'+height+' '+invalid.join(', '));
+  }
+  await press('w');await press('c');await press('h');
+  assert.equal(await id('home').isVisible(),true);
+  await press('t');assert.equal(await id('modeLabel').textContent(),'真实模式');
+  await press('t');await press('m');assert.equal(await id('music').getAttribute('aria-label'),'打开声音');
+  await press('m');await press('g');await click('tabplate');
+  await id('customPlate').fill('粤B96528');await press('Escape');
+  assert.equal(await id('homePlate').textContent(),'粤B·96528');
+  await press('l');await click('stage09');await id('controls').waitFor();
+  assert.equal(await id('number').textContent(),'09');
+  await press('Escape');await click('homeLink');await id('home').waitFor();
+  assert.equal(await id('homeNumber').textContent(),'第 09 关');
+  await click('pick');await click('stage01');
+  await page.keyboard.down('w');await page.waitForTimeout(1220);await page.keyboard.up('w');
+  await press('c');await press('Escape');await click('homeLink');
+  const seconds=await id('seconds').textContent();
+  assert.equal(await id('playLabel').textContent(),'继续游戏');
+  await page.waitForTimeout(1350);await press('Enter');await id('controls').waitFor();
+  assert.equal(await id('cabin').isVisible(),true);
+  assert.equal(await id('seconds').textContent(),seconds);
+  await page.reload();await id('home').waitFor();
+  assert.equal(await id('homePlate').textContent(),'粤B·96528');
+  assert.deepEqual(errors,[]);
+  console.log('PASS title, 10 viewports, shortcuts, garage, resume, reload');
+}finally{await browser.close()}

@@ -1,8 +1,9 @@
 import {atlas,plateTexture} from './signs.js';
 import {lenses} from './cabin.js';
 import * as shaders from './shaders.js';
-import {Mesh,bonnet,player,tyre,fixedCar,walker} from './mesh.js';
+import {Mesh,bonnet,player,tyre,caliper,fixedCar,walker} from './mesh.js';
 import {surroundings,overhead,furniture} from './district.js';
+import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
 import {pavement} from './pavement.js';
 import {CAR,abs,min,max,sin,cos,arc,centre,at,clip} from './lot.js';
@@ -144,6 +145,7 @@ export class Scene{
     this.effect=program(gl,shaders.effectVert,shaders.effectFrag);
     this.textures=[null,...art.map((im,i)=>baseTexture(gl,im,i+1,true))];
     this.people=new Map();
+    this.calipers=[-1,1].map(s=>upload(gl,caliper(s)));
     // Small tiles avoid precision loss when the near plane cuts through
     // the road directly under the driver and the rear camera.
     const tiles=[];
@@ -286,6 +288,13 @@ export class Scene{
     gl.uniform4f(p.car,q.x,q.z,cos(q.a),sin(q.a));gl.uniform3fv(p.eye,cam.eye);
     gl.uniform1f(p.reverse,g.gear===-1?1:0);gl.uniform1f(p.brake,g.brake?1:0);
     gl.uniform1i(p.ripple,1);
+    gl.uniform1f(p.home,Number(!!cam.home));
+    const shop=g.route.place.prop;
+    const glow=cam.preview||g.route.place.indoor?0:g.route.light==='night'?1:g.route.light==='dusk'?.46:.14;
+    if(shop==='stall')gl.uniform3f(p.shopLight,glow*1.72,glow*.641,glow*.172);
+    else if(shop==='bus'||shop==='shop')gl.uniform3f(p.shopLight,glow*.313,glow*.79,glow*.84);
+    else gl.uniform3f(p.shopLight,glow*.312,glow*.213,glow*.101);
+    gl.uniform1f(p.frontLimit,g.route.place.front??-12.85);
     gl.uniform1f(p.indoor,Number(cam.preview||!!g.route.place.indoor));
     gl.uniform1f(p.night,Number(!cam.preview&&g.route.light==='night'));
     gl.uniform1f(p.evening,Number(!cam.preview&&g.route.light==='dusk'));
@@ -295,18 +304,21 @@ export class Scene{
     gl.bindFramebuffer(gl.FRAMEBUFFER,reflected?this.fb:null);
     const viewport=reflected?[0,0,this.rw,this.rh]:cam.inset?this.inset:[0,0,this.W,this.H];
     gl.viewport(...viewport);gl.scissor(...viewport);
-    gl.clearColor(...(cam.preview?[.157,.178,.207]:g.route.place.indoor?[.11,.131,.154]:g.route.light==='night'?[.075,.112,.187]:g.route.light==='dusk'?[1,.72,.51]:[.609,.809,.955]),1);
+    gl.clearColor(...(cam.preview?[.314,.359,.406]:g.route.place.indoor?[.11,.131,.154]:g.route.light==='night'?[.075,.112,.187]:g.route.light==='dusk'?[1,.72,.51]:[.609,.809,.955]),1);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.common(p,g,cam);gl.uniform1i(p.studio,2);gl.uniform1i(p.signs,3);
-    gl.uniform1f(p.pass,reflected?-1:1);gl.uniform1f(p.cut,0);gl.uniform1f(p.opacity,1);gl.uniform1f(p.finish,this.custom.finish||0);
+    gl.uniform1f(p.showroom,Number(!!cam.preview));gl.uniform1f(p.pass,reflected?-1:1);gl.uniform1f(p.cut,0);gl.uniform1f(p.opacity,1);gl.uniform1f(p.finish,this.custom.finish||0);
     if(cam.inside&&!reflected)this.mesh(this.hood,[q.x,0,q.z],model(q.a));
     if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,[q.x,0,q.z],model(q.a));
-      if(!reflected)for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-1.348,1.292]){
+      if(!reflected||cam.preview)for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-1.348,1.292]){
         const [x,z]=at(q,s*.791,zz);
-        this.mesh(this.tyres[i],[x,.347,z],model(q.a+(zz<0?g.steer:0),-g.travel/.346));
+        const a=q.a+(zz<0?g.steer:0);
+        this.mesh(this.tyres[i],[x,.347,z],model(a,-g.travel/.346));
+        this.mesh(this.calipers[i],[x,.347,z],model(a));
       }
     }
+    if(cam.home)this.mesh(this.showroom);
     if(cam.preview){this.endMesh();return}
     gl.uniform1f(p.cut,cam.eye[1]>3?1:0);
     gl.uniform1f(p.finish,0);
@@ -322,7 +334,7 @@ export class Scene{
         return;
       }
       if(!cam.sees(o.x,o.z,.55,.55,y))return;
-      const frame=o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0,v=(i+g.index)%4,key=v*20+frame;
+      const frame=o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0,v=(i+g.index)%7,key=v*20+frame;
       if(!this.people.has(key)){
         // Uploading an element buffer changes the active VAO's binding.
         this.endMesh();this.people.set(key,upload(gl,walker(frame,v)));
@@ -341,6 +353,10 @@ export class Scene{
   draw(g,dt,time){
     const gl=this.gl,cam=this.cam;
     this.frames++;
+    if(cam.home){
+      if(!this.showroom)this.showroom=upload(gl,showroom());
+      g={...g,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};
+    }
     this.layout(g.route);
     if(cam.inside){
       const blend=this.reduce?1:1-Math.exp(-dt*17);
@@ -352,7 +368,7 @@ export class Scene{
       this.fxCount=data.length/7;
       gl.bindBuffer(gl.ARRAY_BUFFER,this.fxV);gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
     }
-    if(!cam.preview&&g.route.site==='mall'&&(this.force||this.frames%2===0))this.geometry(g,true);
+    if(cam.preview||g.route.site==='mall'&&(this.force||this.frames%2===0))this.geometry(g,true);
     this.force=false;
     this.paint(g,cam,time);
     if(cam.inside){
@@ -372,7 +388,7 @@ export class Scene{
     const gl=this.gl;
     this.geometry(g,false,cam);
     const p=this.road;this.common(p,g,cam);gl.uniform1i(p.deck,0);gl.uniform1i(p.mirror,4);
-    gl.uniform2f(p.resolution,this.W,this.H);gl.uniform1f(p.shine,Number(g.route.site==='mall'));
+    gl.uniform2f(p.resolution,this.W,this.H);gl.uniform1f(p.shine,Number(cam.preview||g.route.site==='mall'));
     gl.uniform1f(p.rear,cam.inset?1:0);gl.uniform1f(p.street,Number(g.route.street));
     const bay=g.route.bay;
     gl.uniform4f(p.bay,bay.x,bay.z,cos(bay.a),sin(bay.a));

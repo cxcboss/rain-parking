@@ -14,10 +14,29 @@ void main(){
   P=p; N=model*aN; C=aColor; K=aKind;
   gl_Position=vp*vec4(p.x,pass*p.y,p.z,1.0);
 }`;
+// Local practical lighting shared by car paint, pedestrians and asphalt.
+const practical=`
+uniform vec3 shopLight;
+uniform float frontLimit,home;
+vec3 sunset(vec3 dir){
+  float h=clamp(dir.y*2.47,0.,1.);
+  vec3 sky=mix(vec3(1.,.53,.281),vec3(.243,.339,.47),pow(h,.78));
+  float dist=length(dir.xy-vec2(.15,.137));
+  sky+=vec3(.535,.266,.044)*exp(-7.41*dist);
+  sky+=vec3(.96,.62,.425)*(1.-smoothstep(.03,.031,dist));
+  return sky;
+}
+vec3 streetLight(vec2 p){
+  float lamp=clamp(1.-.268*min(abs(p.y-6.82),abs(p.y-frontLimit+1.24)),0.,1.);
+  float foot=.63+.37*cos(p.x*1.864-.99);
+  return shopLight*lamp*lamp*foot;
+}
+`;
 export const solidFrag=`
 precision highp float;
 uniform sampler2D studio,signs,ripple;
-uniform float finish,indoor,evening,night;
+${practical}
+uniform float showroom,finish,indoor,evening,night;
 uniform vec3 eye;
 uniform vec4 car;
 uniform float pass,cut,brake,reverse,opacity;
@@ -34,14 +53,17 @@ void main(){
   // remains enabled: the full side of an approaching obstacle stays visible.
   if(cut>.5 && pass>.5 && P.y>.09){
     // Trim the wall on the camera side when looking into a garage from outside.
-    if(indoor>.5&&eye.y>3.45&&P.y>.36&&(
-       (eye.z< -12.85&&P.z< -12.48)||(eye.z>5.82&&P.z>5.46)||
-       (abs(eye.x)>11.5&&P.x*sign(eye.x)>11.14)))discard;
+    if(eye.y>3.45&&P.y>.36&&(
+       (eye.z<frontLimit&&P.z<frontLimit+.37)||(eye.z>5.82&&P.z>5.46)||
+       (indoor>.5&&abs(eye.x)>11.5&&P.x*sign(eye.x)>11.14)))discard;
     vec2 land=eye.xz+(P.xz-eye.xz)*(eye.y/max(.05,eye.y-P.y));
     vec2 f=abs(bodyFrame(land));
     if(f.x<1.08 && f.y<2.34)discard;
   }
   vec3 n=normalize(N),vv=camera-P;
+  if(K.x>13.5){
+    gl_FragColor=vec4(sunset(normalize(-vv)),1.);return;
+  }
   float d=length(vv);vec3 v=vv/max(d,.001);
   vec3 r=reflect(-v,n);
   float kind=K.x, facing=clamp(dot(n,v),0.,1.);
@@ -57,36 +79,60 @@ void main(){
   vec3 dusk=mix(vec3(1.),vec3(1.12,.817,.64),evening);
   vec3 ambient=mix(dusk,vec3(.45,.54,.69),night);
   float pool=pow(max(0.,.5+.25*cos(P.x*1.37)+.25*cos(P.z*1.57)),3.);
-  ambient+=pool*(night*.33+indoor*.12);
+  vec3 spill=streetLight(P.xz);
+  ambient+=pool*(night*.33+indoor*.12)+spill;
+  if(indoor>.5&&showroom<.5)ambient*=.83+.15*smoothstep(.0,2.,P.y)+.08*pool;
   if(kind>.5 && kind<3.5){
     float satin=step(1.5,finish);
     float pearl=step(.5,finish)-satin;
-    vec3 env=reflections(r,kind>1.5?.38:.72+satin*2.6);
-    float lampLine=abs(fract((r.z+.22*r.x)*2.2)-.5);
-    env+=indoor*vec3(.55,.59,.61)*(1.-smoothstep(.015,.052,lampLine))*smoothstep(.18,.75,r.y);
-    env+=vec3(.11,.142,.167)*max(0.,r.y)*(1.-indoor);
-    float glint=pow(max(0.,dot(r,key)),72.);
-    float band=pow(max(0.,dot(r,normalize(vec3(-.26,.67,.72)))),32.);
+    // Two ceiling softboxes and one long side window reflected by the
+    // clear coat. Keep the same horizon as the camera circles the vehicle.
+    float blur=(kind>1.5?.004:.012)+.061*satin;
+    vec3 box=abs(r);
+    float keyPanel=(1.-smoothstep(.116,.141+blur,abs(box.x-.49)))*smoothstep(.26,.4,r.y);
+    float panelEnd=(1.-smoothstep(.68,.75,box.z));
+    float sash=(1.-smoothstep(.021,.045+blur,abs(r.y-.175-.074*r.z)))*smoothstep(.3,.68,box.x);
+    float edgeLight=(1.-smoothstep(.013,.032+blur,abs(box.x-.74)))*smoothstep(.09,.25,r.y);
+    float backdrop=smoothstep(-.18,.36,r.y);
+    vec3 env=mix(vec3(.088,.11,.144),vec3(.50,.604,.714),backdrop);
+    env*=.50+.39*smoothstep(.32,.9,r.y)+.25*smoothstep(.1,.58,box.z);
+    env+=vec3(.64,.67,.72)*(keyPanel*panelEnd+.79*sash+.58*edgeLight);
+    env+=vec3(.69,.62,.5)*pow(max(0.,dot(r,normalize(vec3(-.15,.47,-.96)))),17.);
+    env+=vec3(.24,.268,.31)*(1.-smoothstep(-.52,-.08,r.y));
+    if(showroom<.5){
+      vec3 real=reflections(r,3.2+1.6*satin);
+      env=mix(env,min(real,vec3(.59)),.26);
+      float line=abs(fract((r.z+.24*r.x)*1.88)-.5);
+      env+=indoor*vec3(.535,.61,.68)*(1.-smoothstep(.016,.046+blur,line))*smoothstep(.23,.76,r.y);
+      env+=vec3(.112,.142,.165)*max(0.,r.y)*(1.-indoor);
+    }
+    float glint=pow(max(0.,dot(r,key)),120.);
+    float band=pow(max(0.,dot(r,normalize(vec3(-.26,.67,.72)))),42.);
     vec3 lamp=vec3(1.,.94,.80)*glint+vec3(.56,.79,1.)*band;
+    if(home>.5){
+      float sunlight=smoothstep(-.078,.056,r.y)*(1.-smoothstep(.15,.28,r.y));
+      env+=vec3(1.,.53,.24)*sunlight*(.4+.55*smoothstep(-.1,.8,r.x));
+      env+=vec3(1.,.57,.28)*pow(max(0.,dot(r,normalize(vec3(.13,.137,-1.)))),46.);
+      if(kind>1.5&&kind<2.5){
+        float canopy=1.-smoothstep(.0,.044,abs(r.x-.18-.28*r.z));
+        env+=vec3(.48,.55,.64)*canopy*smoothstep(.17,.62,r.y);
+      }
+    }
+    env+=spill*(.35+.35*rim);
     if(kind<1.5){
-      // A thin clearcoat over pigmented metal. No baked camera-facing highlight.
-      float fresnel=.042+.958*rim*rim*(1.-facing);
-      float stripe=abs(dot(r,vec3(.165,.883,-.44))-.24);
-      float softbox=(1.-smoothstep(.018,.065+.21*satin,stripe))*smoothstep(-.1,.24,r.y);
-      float rough=1.-satin*.68;
-      vec3 pigment=C*(.66+.18*max(0.,dot(n,key)))+pearl*rim*vec3(.02,.085,.14);
-      col=pigment*min(shade,vec3(1.08))*occlusion;
-      col+=env*(.098+.32*fresnel+.078*rim)*rough+lamp*(.34-.17*satin);
-      col+=vec3(.87,.94,1.)*softbox*(.075+.185*fresnel)*rough;
-      col+=max(env-.56,vec3(0.))*(.39+.24*pearl)*rough;
-      col+=C*pow(max(0.,dot(r,key)),9.)*(.22+.17*pearl);
-      col=col/(1.+max(col-.77,vec3(0.))*.78);
+      float fresnel=.04+.96*rim*rim*(1.-facing);
+      float rough=1.-satin*.69;
+      float sun=clamp(.48+.47*n.y+.22*dot(n,key),.12,1.);
+      vec3 pigment=C*(.37+.49*sun+.14*rim)+pearl*rim*vec3(.02,.085,.14);
+      col=pigment*occlusion*(.77+.46*backdrop);
+      col+=env*(.12+.36*fresnel+.11*rim)*rough+lamp*(.32-.16*satin);
+      col+=max(env-.51,vec3(0.))*(.37+.25*pearl)*rough;
+      col+=C*pow(max(0.,dot(r,key)),9.)*(.18+.17*pearl);
+      col=col/(1.+max(col-.79,vec3(0.))*.83);
     }else if(kind<2.5){
-      float canopy=smoothstep(.58,.99,r.y);
-      float strip=exp(-pow(abs((r.x+.27*r.z+.09)*6.8),2.));
-      col=C*.32+env*(.42+.26*rim)+lamp*.22;
-      col+=max(env-.62,vec3(0.))*.47+vec3(.11,.162,.211)*canopy*strip;
-    }else col=C*(.126+.12*sky)+env*.74+lamp*.63;
+      col=C*.27+env*(.272+.23*rim)+lamp*(.18-.126*showroom);
+      col+=max(env-.54,vec3(0.))*.26;
+    }else col=C*(.31+.18*sky)+env*.63+lamp*.53;
   }else if(kind>3.5 && kind<4.5){
     col+=vec3(.038,.051,.066)*rim;
   }else if(kind>4.5 && kind<8.5){
@@ -97,12 +143,21 @@ void main(){
   }else if(kind>8.5 && kind<9.5){
     col=C;
   }else if(kind>9.5 && kind<10.5){
-    vec2 uv=vec2(P.x+P.z,P.y+P.z*.08);
+    vec2 uv=abs(n.y)>.56?P.xz:vec2(P.x+P.z,P.y);
     vec3 t=texture2D(ripple,uv*.12).rgb;
     col*=.78+.29*t.z+.24*(t.x-.5);
     col+=vec3(.032,.05,.072)*rim;
+    if(indoor<.5&&n.y>.8&&P.y<.185){
+      vec2 tile=abs(fract(P.xz*vec2(1.57,2.41))-.5);
+      col*=.76+.21*smoothstep(.004,.028,.5-max(tile.x,tile.y));
+      col*=.66+.28*smoothstep(.0,1.86,min(abs(P.z-7.5),abs(P.z-frontLimit+1.7)));
+    }
   }else if(kind>10.5&&kind<11.5){
     col=texture2D(signs,K.yz).rgb;
+  }else if(kind>12.5){
+    vec3 wave=texture2D(ripple,P.xz*vec2(.071,.96)).rgb;
+    col=C*(.62+.63*wave.z)+vec3(.185,.227,.273)*rim;
+    col+=vec3(.84,.684,.38)*smoothstep(.681,.85,wave.x)*(.14+.86*evening);
   }else if(kind>11.5){
     col+=reflections(r,1.7)*.147+vec3(.05)*rim;
   }
@@ -117,6 +172,20 @@ void main(){
     col*=ambient+night*beam*.5;
   }
   float fog=.47*smoothstep(12.,52.,d);
+  if(home>.5){
+    fog=0.;
+    if(abs(kind-9.)<.1){
+      float haze=.43*smoothstep(18.,69.,d);
+      col=mix(col,sunset(normalize(-vv)),haze);
+    }else if(kind<4.5){
+      col*=vec3(1.06,1.01,.972);
+      col+=vec3(.885,.411,.084)*pow(max(0.,dot(n,normalize(vec3(.4,.63,-.72)))),3.)*(.159+.432*rim);
+    }
+    if(P.x< -2.1||P.z< -3.){
+      float shadow=smoothstep(-6.,1.,P.x);
+      col*=.32+.68*shadow;
+    }
+  }
   if(P.y<.135) col*=.76;
   gl_FragColor=vec4(mix(col,vec3(.102,.188,.277),fog),opacity);
 }`;
@@ -135,16 +204,23 @@ uniform sampler2D deck,ripple,mirror;
 uniform vec3 eye;
 uniform vec4 car;
 uniform vec2 resolution;
+${practical}
 uniform float street,reverse,brake,settled,rear,night,indoor,evening,shine,preview;
 uniform vec4 bay;
 uniform vec2 bounds;
 vec2 bodyFrame(vec2 p){vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)));}
 float sq(float x){return x*x;}
 void main(){
-  if(preview<.5&&(world.y< -12.85||world.y>5.82||(street<.5&&abs(world.x)>11.5)))discard;
+  if(preview<.5&&(world.y<frontLimit||world.y>5.82||(street<.5&&abs(world.x)>11.5)))discard;
   vec2 uv=(world+vec2(12.8,14.))/25.6;
   if(street>.5&&abs(world.x)>11.5)uv.x=(mod(world.x,3.52)+5.76+12.8)/25.6;
   vec3 base=texture2D(deck,uv).rgb;
+  // Repeating the whole parking deck also tiled each parked car's shadow.
+  if(street>.5&&abs(world.x)>11.5){
+    float dash=step(mod(world.x,3.52),1.97)*step(abs(world.y+5.13),.05);
+    base=mix(vec3(.394,.399,.408),vec3(.95),dash);
+    if(abs(abs(world.y+2.15)-.08)<.043||abs(world.y-5.55)<.046)base=vec3(.95,.72,.22);
+  }
   vec3 tex=texture2D(ripple,world*.124).rgb;
   vec3 grain=texture2D(ripple,world*.637+vec2(.12,.11)).rgb;
   vec3 view=normalize(eye-vec3(world.x,0.,world.y));
@@ -158,6 +234,11 @@ void main(){
   road*=mix(vec3(1.),vec3(.385,.454,.56),night);
   float pool=pow(max(0.,.5+.25*cos(world.x*1.37)+.25*cos(world.y*1.57)),3.);
   road+=base*pool*(night*.4+indoor*.14);
+  road+=streetLight(world)*(.458+.22*tex.z);
+  if(indoor>.5){
+    float edge=min(11.5-abs(world.x),min(world.y-frontLimit,5.82-world.y));
+    road*=.60+.37*smoothstep(.0,1.51,edge);
+  }
   road=mix(road,ref,(.085+.15*(1.-view.y))*polished*(1.-paint*.8));
   road+=max(ref-.57,vec3(0.))*.15*polished;
   vec2 off=world-bay.xy;
@@ -169,11 +250,47 @@ void main(){
   vec2 edge=max(abs(loc)-vec2(.78,1.89),vec2(0.));
   float ao=exp(-dot(edge,edge)*4.4);
   float wheel=exp(-27.*sq(abs(loc.x)-.797)-11.*sq(abs(loc.y+.025)-1.32));
+  if(home>.5){
+    vec2 line=abs(fract((world+vec2(1.75,.31))/3.6)-.5);
+    float lit=smoothstep(-2.,2.,world.x-.33*world.y);
+    float shinePath=exp(-sq((world.x-1.12+.108*world.y)/1.74));
+    vec3 epoxy=mix(vec3(.104,.129,.15),vec3(.418,.332,.275),lit);
+    epoxy+=vec3(.36,.156,.057)*shinePath;
+    epoxy*=.73+.24*tex.z+.19*grain.z;
+    epoxy+=vec3(.05)*(grain.y-.42);
+    if(min(line.x,line.y)<.0016)epoxy*=.58;
+    float stripe=abs(abs(loc.x)-1.493);
+    if(stripe<.051&&abs(loc.y)<2.86)epoxy+=vec3(.215,.163,.112);
+    if(abs(loc.y+2.86)<.048&&abs(loc.x)<1.77)epoxy+=vec3(.215,.163,.112);
+    vec2 pos=gl_FragCoord.xy/resolution+noise*.014;
+    vec3 reflected=texture2D(mirror,pos).rgb*.2;
+    for(int i=1;i<=5;i++){
+      vec2 delta=vec2(.0008,.0027)*float(i);
+      reflected+=(texture2D(mirror,pos+delta).rgb+texture2D(mirror,pos-delta).rgb)*.08;
+    }
+    road=mix(epoxy,reflected,.37+.19*lit);
+    road*=.66+.34*lit;
+    road*=1.-.91*ao;
+    road*=1.-.68*wheel;
+    gl_FragColor=vec4(road,1.);return;
+  }
   if(preview>.5){
     float d=length(loc);
-    road=vec3(.157,.178,.207);
-    if(d<3.25)road=vec3(.37,.405,.43);
-    if(abs(d-3.22)<.026||abs(d-3.14)<.009)road=vec3(.87,.73,.49);
+    float cyc=smoothstep(3.2,14.5,d);
+    float back=.72+.20*exp(-sq((d-3.8)*.42));
+    vec3 stage=vec3(.64,.676,.706)*back;
+    stage+=vec3(.145,.137,.117)*exp(-.10*sq(loc.x-2.9)-.03*sq(loc.y+1.));
+    stage+=(grain.z-.5)*.018+(tex.z-.5)*.031;
+    road=mix(stage,vec3(.314,.359,.406),cyc);
+    float fall=exp(-1.4*sq(max(0.,d-1.75)));
+    vec2 pos=gl_FragCoord.xy/resolution+noise*.005;
+    vec3 reflected=texture2D(mirror,pos).rgb*.24;
+    for(int i=1;i<=4;i++){
+      vec2 delta=vec2(.00084,.0023)*float(i);
+      reflected+=(texture2D(mirror,pos+delta).rgb+texture2D(mirror,pos-delta).rgb)*.095;
+    }
+    road+=(reflected-vec3(.314,.359,.406))*(.29*fall);
+    ao*=.92;
   }
   road*=1.-.87*ao;
   road*=1.-.70*wheel;

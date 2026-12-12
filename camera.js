@@ -28,6 +28,17 @@ export class Camera{
   frame(g,w,h,dt){
     this.w=w;this.h=h;
     const q=g.car, r=w/h, wide=r>1.05;
+    if(this.home){
+      // Keep the centre of the car on the open side of the menu.
+      const portrait=r<1.08,p=.052,b=Math.sqrt(1-p*p);
+      this.right=[1,0,0];this.up=[0,b,-p];this.front=[0,-p,-b];
+      this.u=portrait?.377:Math.max(.507,r*.25);
+      this.v=this.u/r;
+      this.offset=portrait?.063:-.087;
+      const distance=7+(this.dolly||0);
+      this.eye=[0,.678+distance*p,distance*b];
+      this.projection();return;
+    }
     const BAY=g.route.bay,dx=BAY.x-q.x,dz=BAY.z-q.z;
     const range=hypot(dx,dz),near=1-clip((g.near.d-.15)/1.05);
     const reverse=g.route.dir===-1;
@@ -40,10 +51,10 @@ export class Camera{
     if(this.inside||this.preview){
       const look=this.look||0;
       if(this.preview){
-        const a=q.a+this.orbit,s=sin(a),c=cos(a),p=.318,b=Math.sqrt(1-p*p);
+        const a=q.a+this.orbit,s=sin(a),c=cos(a),p=.203,b=Math.sqrt(1-p*p);
         this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
-        this.v=.49;this.u=this.v*r;this.offset=0;
-        this.eye=sub([q.x,.79,q.z],mul(this.front,max(5.55,2.96/this.u)));
+        this.v=.244;this.u=this.v*r;this.offset=0;
+        this.eye=sub([q.x,.654,q.z],mul(this.front,max(6.66,2.85/this.u)));
       }else{
         const [x,z]=at(q,-.335+look*.106,.095);
         const a=q.a+look*1.17,s=sin(a),c=cos(a),p=.148,b=Math.sqrt(1-p*p);
@@ -74,7 +85,8 @@ export class Camera{
     const p=sin(this.tilt),b=cos(this.tilt);
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
     const locating=g.hint>0;
-    const centring=locating?.48:(reverse?.33:.31)*attn;
+    const ahead=g.route.uturn?clip((range-6)/7)*.185:0;
+    const centring=locating?.48:Math.max(ahead,(reverse?.33:.31)*attn);
     const target=[mix(q.x,BAY.x,centring),.36,mix(q.z,BAY.z,centring)];
     const tv=wide?.59:.65, th=max(.311,tv*r);
     this.v=tv; this.u=th;
@@ -104,9 +116,10 @@ export class Camera{
     const tv=this.v,th=this.rear?-this.u:this.u,offset=this.offset;
     const m=this.matrix,nearClip=.16,farClip=97,A=(farClip+nearClip)/(farClip-nearClip),B=-2*farClip*nearClip/(farClip-nearClip);
     for(let i=0;i<4;i++){
-      const vx=i===3?-dot(this.eye,this.right):this.right[i];
+      let vx=i===3?-dot(this.eye,this.right):this.right[i];
       const vy=i===3?-dot(this.eye,this.up):this.up[i];
       const vz=i===3?-dot(this.eye,this.front):this.front[i];
+      if(this.home)vx+=vz*th*(this.w/this.h>=1.08?.314:.046);
       m[i*4]=vx/th;m[i*4+1]=vy/tv+vz*offset;m[i*4+2]=vz*A+(i===3?B:0);m[i*4+3]=vz;
     }
     // Six unnormalised clip planes. Test vehicle bounds, including roof and

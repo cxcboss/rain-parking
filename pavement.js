@@ -4,10 +4,10 @@ import {PI,planters,rnd} from './lot.js';
 export function pavement(route){
   const canvas=document.createElement('canvas'),size=2048,k=size/25.6;
   canvas.width=canvas.height=size;
-  const c=canvas.getContext('2d',{alpha:false}),random=rnd(662);
+  const c=canvas.getContext('2d',{alpha:false}),random=rnd(662+Number(route.number)*193);
   c.setTransform(k,0,0,k,12.8*k,14*k);
-  const {site,bay,paint}=route,mall=site==='mall',old=site==='old',lift=site==='lift',curb=site==='curb';
-  const white=old?'#e0d9ba':'#fffdf0',yellow='#f4b939',asphalt='#68696a';
+  const {site,bay,paint,place}=route,mall=site==='mall',old=site==='old',lift=site==='lift',curb=site==='curb';
+  const white=old?'#e0d9ba':'#fffdf0',yellow='#f4b939',asphalt=place.key==='garden'?'#817f75':place.key==='quay'?'#72787b':'#65666a';
   const rect=(x,z,w,l,color)=>{c.fillStyle=color;c.fillRect(x,z,w,l)};
   const local=(q,draw)=>{c.save();c.translate(q.x,q.z);c.rotate(q.a||0);draw();c.restore()};
   function line(x,z,u,v,w,color){
@@ -25,14 +25,38 @@ export function pavement(route){
   }
   rect(-13,-14,26,26,mall?'#959fa0':old?'#96928a':lift?'#797f81':asphalt);
   if(mall&&!route.uturn){
-    rect(-12,-.52,24,6.5,'#327770');rect(-12,-13,24,5.62,'#327770');
+    rect(-12,-.52,24,6.5,place.floor);rect(-12,-13,24,5.62,place.floor);
     for(const z of [-7.19,-.77])line(-12,z,12,z,.11,yellow);
     for(const x of [-9.6,8.13])for(let i=0;i<10;i++)rect(x,-6.84+i*.59,1.57,.29,white);
+  }
+  if(lift){
+    rect(-12,-.5,24,6.43,place.floor);
+    for(let i=-4;i<=4;i++){
+      const x=i*2.68;
+      rect(x-1.26,-.31,2.52,5.72,'#979d9b');
+      for(const s of [-1,1])rect(x+s*.792-.215,-.28,.43,5.69,'#474f52');
+      for(let j=0;j<23;j++)line(x-1.26,j*.24,x+1.26,j*.24,.037,'#46556183');
+    }
+  }
+  if(site==='lot'){
+    for(let j=-5;j<=5;j++){
+      line(-12,2*j,12,2*j,.013,'#28251850');
+      line(2*j,-13,2*j,6,.014,'#28251850');
+    }
+    if(place.prop==='garden')for(let j=0;j<450;j++){
+      const x=(random()-.5)*22,z=(random()-.5)*17-3.5;
+      if(Math.abs(x)>8||z< -8||z>3)line(x,z,x+random()*.13,z+random()*.08,.049,j%2?'#b6a541':'#746332');
+    }
   }
   if(curb){
     for(const z of [-2.23,-2.07])line(-12,z,12,z,.086,yellow);
     for(let x=-11;x<12;x+=3.52)rect(x,-5.18,1.97,.1,white);
     rect(-12,5.52,24,.09,yellow);
+    line(-12,place.front+.12,12,place.front+.12,.054,'#353c46');
+    for(let i=0;i<15;i++){
+      const x=route.bay.a<0?8.28:-8.28;
+      if(place.prop==='bus'||place.key==='block')rect(x,place.front+.46+i*.532,2.39,.263,white);
+    }
   }
   if(!route.uturn){
     for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
@@ -52,6 +76,7 @@ export function pavement(route){
   for(let i=-5;i<=5;i++)if(i){
     const x=bay.x+i*(curb?6:pitch);
     if(Math.abs(x)>12.8)continue;
+    if(route.fixtures.some(o=>o.feature&&o.z>0&&Math.abs(x-o.x)<o.width/2+1.01))continue;
     local({x,z:bay.z,a:signedAngle},()=>{
       c.globalAlpha=old?.48:curb?.63:.9;
       const w=curb?1.2:pitch*.5,l=curb?3:2.68;
@@ -65,6 +90,26 @@ export function pavement(route){
         label(route.mark[0]+String(100+Number(route.number)+i).padStart(3,'0'),0,route.dir*(l-.4),.44);
       }
     })
+  }
+  for(const car of route.parked)if(car.parallel){
+    const x=car.x-3.03,z=car.z-1.264;
+    rect(x-.18,-12.8,6.427,5.44,place.floor);
+    c.lineWidth=.08;c.strokeStyle=white;c.strokeRect(x,z,6.03,2.557);
+    for(let j=0;j<13;j++)line(x+.405*j,-9.738,x+.405*j+.762,-8.83,.106,yellow);
+    label('装 卸 区',car.x,-8.24,.471,white);
+  }
+  for(const o of route.fixtures)if(o.feature)local(o,()=>{
+    const w=o.width/2+.14,l=o.length/2;
+    rect(-w,-l,2*w,2*l+.32,'#495154');
+    for(let i=-w;i<w-.25;i+=.334)line(i,l,i+.219,l+.302,.117,yellow);
+    if(o.feature==='cart')label('还 车 区',0,l+.581,.268,yellow);
+  });
+  if(!curb&&!route.uturn&&place.prop!=='garden'){
+    for(const x of [-9.72,9.72])for(let j=0;j<8;j++){
+      const z=-6.58+j*.68;
+      rect(x-.138,z,.276,.66,'#333b3f');
+      for(let k=0;k<8;k++)rect(x-.135,z+.042+k*.08,.27,.029,'#818886');
+    }
   }
   local(bay,()=>{
     const w=bay.half,l=bay.halfL;
@@ -118,6 +163,18 @@ export function pavement(route){
     }
   }
   for(let i=0;i<(old?9600:2800);i++)rect(random()*24-12,random()*19-13,random()*.08,random()*.046,i%2?'#13171132':'#f3eed02c');
+  // Directional shadows of static objects are baked once with the markings.
+  if(!route.place.indoor&&route.light!=='night'){
+    const long=route.light==='dusk';
+    const dx=long?-1.63:-.67,dz=long?.953:.38;
+    for(const o of [...route.parked,...route.fixtures,...route.posts.map(([x,z])=>({x,z,width:.48,length:.48}))]){
+      const h=o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?.14:1.62;
+      c.fillStyle=long?'#1917301b':'#1225381b';
+      for(let k=1;k<=4;k++)local({...o,x:o.x+dx*h*k*.21,z:o.z+dz*h*k*.21},()=>{
+        c.beginPath();c.roundRect(-o.width*.44,-o.length*.45,o.width*.88,o.length*.90,.21);c.fill();
+      });
+    }
+  }
   function shadow(q,w,l){
     local(q,()=>{
       for(const [inflate,alpha] of [[.58,.09],[.32,.19],[.08,.41],[-.16,.62]]){

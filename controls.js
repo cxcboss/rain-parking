@@ -1,9 +1,15 @@
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
-const shortcuts={levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
+const shortcuts={play:'Enter',pick:'L',customize:'G',music:'M',mode:'T',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
   feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',gearP:'1',gearR:'2',gearD:'3',pressure:'Space',gas:'W',
   repeat:'R',resume:'Esc',before:'←',after:'→'};
 const icons={
+  play:'<path fill="currentColor" stroke="none" d="M5 4a1.5 1.5 0 0 1 2.28-1.28l13 8a1.5 1.5 0 0 1 0 2.56l-13 8A1.5 1.5 0 0 1 5 20Z"/>',
+  shop:'<path d="M2 20V8l10-5 10 5v12M6 20V10h12v10M6 13h12M6 16h12"/>',
+  home:'<path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/>',
+  switch:'<path d="m15 3 4 4-4 4M4 7h15m-10 6-4 4 4 4m11-4H5"/>',
+  expand:'<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
+  shrink:'<path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6"/>',
   locate:'<path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0ZM11 13V7h2a2 2 0 0 1 0 4h-2"/>',
   horn:'<path d="M4 9h5l7-5v16l-7-5H4zM4 9v6m5 0 1 5H7l-2-5m14-6a5 5 0 010 6m2-9a9 9 0 010 12"/>',
   paint:'<path d="M3 14v-3l3-6h12l3 6v7h-3v-2H6v2H3zm1-4h16M6 13h2m8 0h2"/>',

@@ -55,6 +55,10 @@ async function open(){
     id('brakeSlot').getBoundingClientRect=()=>({left:152,right:216,top:470,bottom:532});
     event(node,type,{pointerType:'touch',pointerId,button:0,clientX:x,clientY:y});
   };
+  assert.equal(id('playLabel').textContent,store.size&&id('wins').textContent!=='0'?'继续挑战':'开始游戏');
+  assert.ok(id('game').classList.contains('atHome'));
+  click('play');tick(16);
+  assert.ok(!id('game').classList.contains('atHome'));
   return {id,click,tick,key,hold,choose,pointer,event,window,behaviour:value=>{response=value}};
 }
 let {id,click,tick,key,hold,choose,pointer,event,window,behaviour}=await open();

@@ -13,9 +13,46 @@
 <link rel="modulepreload" href="./draw.js">
 </head>
 <body>
-<main id="game" aria-label="泊车日常" aria-busy="true">
+<main id="game" class="atHome" aria-label="泊车日常" aria-busy="true">
   <canvas id="street" aria-label="城市停车场"></canvas>
   <canvas id="cabin" aria-hidden="true" hidden></canvas>
+  <section id="home" aria-label="主菜单">
+    <header class="homeTop">
+      <div class="progress">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6c0 4-2.5 7-6 7s-6-3-6-7V3Zm0 2H2v2c0 4 2 6 5 6m11-8h4v2c0 4-2 6-5 6m-5 3v4m-5 1h10"/></svg>
+        <span>已通关</span><b id="wins">0</b><span>/ 60</span>
+      </div>
+      <nav id="homeTools" aria-label="游戏设置"></nav>
+    </header>
+    <div id="homeMain">
+      <h1 class="wordmark">
+        <svg viewBox="0 0 298 89" role="img" aria-label="泊车日常">
+          <g transform="translate(15 0) skewX(-12)" fill="currentColor" fill-rule="evenodd">
+            <path d="M2 4h11l6 12H8ZM0 21h11l6 12H6ZM10 38h11L12 63H0ZM22 10h13l3-9h13l-4 9h17v53H22Zm11 10v11h20V20Zm0 20v13h20V40Z"/>
+            <path transform="translate(70)" d="M1 9h15l4-8h14l-4 8h33v10H25l-7 13h12v-9h12v9h18v10H42v5h22v10H42v7H30v-7H0V47h30v-5H3v-9l8-14H1Z"/>
+            <path transform="translate(141)" d="M3 4h57v59H3Zm12 11v13h33V15Zm0 23v14h33V38Z"/>
+            <path transform="translate(209)" d="M2 11h8L5 2h12l5 9h5V0h11v11h5l5-9h12l-5 9h8v16H53v-7H12v7H2ZM13 23h39v15H38v3h22v20H46v-7h3v-5H38v15H27V49H15v12H4V41h23v-3H13Zm10 6v3h19v-3Z"/>
+          </g>
+          <g fill="var(--color-accent)" transform="translate(2 76) skewX(-25)">
+            <path d="M4 0h27v10H4zm31 0h10v10H35zm14 0h6v10h-6z"/>
+            <path d="M216 0h58v10h-58z"/>
+          </g>
+          <text x="66" y="86" fill="currentColor" textLength="139" lengthAdjust="spacingAndGlyphs">PARKING DAYS</text>
+        </svg>
+      </h1>
+      <nav id="mainMenu" aria-label="游戏入口"></nav>
+    </div>
+    <footer class="homeBottom">
+      <div class="destination">
+        <span id="homeNumber"></span>
+        <span id="homePlace"></span>
+      </div>
+      <div class="signature">
+        <svg viewBox="0 0 32 16" aria-hidden="true"><path fill="currentColor" d="M0 1l15 6v8L6 9zm32 0L17 7v8l9-6z"/></svg>
+        <b>LING GT</b><span id="homePlate"></span>
+      </div>
+    </footer>
+  </section>
   <header id="top">
     <div id="routeSlot"></div>
     <div class="clock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.4"/><path d="M9 1h6m-3 0v3m7 2 1-1m-8 3v5l3 2"/></svg><span id="seconds">75</span></div>
@@ -40,7 +77,7 @@
   <div id="loading" role="status"><span class="spinner"></span></div>
 </main>
 <dialog id="stages" aria-labelledby="menuTitle">
-  <div id="stageHead"><h1 id="menuTitle">泊车日常</h1><span id="completed"></span></div>
+  <div id="stageHead"><h1 id="menuTitle">选择关卡</h1><span id="completed"></span></div>
   <div id="modes"></div>
   <div id="stageGrid"></div>
 </dialog>

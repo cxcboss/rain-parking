@@ -10,6 +10,7 @@ try{
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto(base);
   await p.waitForSelector('#game[aria-busy=false]');
+  await p.locator('#play').click();
   const entries=await p.locator('.stage').count();
   const data=await p.evaluate(()=>{
     const canvas=document.getElementById('street');

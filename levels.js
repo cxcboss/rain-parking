@@ -1,3 +1,4 @@
+import {arrange} from './places.js';
 // World positions in metres, authored headings in degrees. Starts are body centres.
 export const fleet={
   sedan:{width:1.886,length:4.402},
@@ -277,7 +278,8 @@ export const ROUTES=[
     people.push({...walk(s*9.29,-6.34,s*9.29,-2.72,false,1.02+(i%4)*.11),roam:true});
   }
   const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
+  const place=arrange(i,r,parked,fixtures,site);
   const mark=({mall:'B',old:'A',lot:'C',curb:'L',lift:'M'})[r.site]+String(i+101);
-  return {...r,street,posts,actors,mark,place:site,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
+  return {...r,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
     start:{x:sx,z:sz,a:heading*rad},cones:[...(r.cones||[]),...(open?[]:[[-.86,-7.36],[.86,-7.36]])]};
 });

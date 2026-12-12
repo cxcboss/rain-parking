@@ -1,3 +1,4 @@
+import {island,facade,sidewalk,waterfront} from './landmarks.js';
 import {sign} from './signs.js';
 import {Mesh,M} from './mesh.js';
 import {PI,TAU,sin,cos,rnd,LOT,planters} from './lot.js';
@@ -33,7 +34,7 @@ function pier(x,z,i,route){
     }
     m.block(x,2.40,z+s*.32,.46,.69,.055,0x194554,M.TRIM);
     for(const [dx,dy,w,h] of [[-.097,0,.048,.392],[0,.173,.20,.046],[0,0,.20,.047],[.092,.081,.044,.18]]){
-      m.block(x+dx,2.38+dy,z+s*.355,w,h,.024,0xe0f4f8,M.LIT);
+      m.block(x+dx*s,2.38+dy,z+s*.355,w,h,.024,0xe0f4f8,M.LIT);
     }
   }
   m.block(x,3.52,z,.584,.17,.677,trim,M.TRIM);
@@ -46,10 +47,12 @@ function pier(x,z,i,route){
 // Every solid below uses the same position, angle and footprint as the solver.
 export function furniture(route){
   const m=new Mesh();
+  if(!route.place.indoor)for(const side of [-1,1])sidewalk(m,route,side,side===1?5.98:(route.place.front??LOT.front)-.15);
   for(const [x,z] of route.cones)barricade(m,x,z);
   for(const o of route.fixtures){
     const {width:w,length:l,kind}=o;
     const b=new Mesh(),long=l>w,len=long?l:w,depth=long?w:l;
+    if(o.feature){island(m,o,route);continue}
     if(kind==='post'){m.join(pier(o.x,o.z,0,route));continue}
     if(kind==='island'){
       b.block(0,.165,0,len,.33,depth,0xcec7b2,M.CONCRETE);
@@ -118,12 +121,17 @@ function outdoors(m,r){
   // Sidewalk, shopfronts and apartment windows beyond the kerb.
   m.block(0,-.2,-3.5,61,.29,51,0x85857d,M.CONCRETE);
   for(const s of [-1,1]){
-    const z=s===1?5.98:-13;
-    for(let j=-12;j<12;j++)m.block(j+.5,.076,z,.985,.16,.3,j%2||curb?0xb9b6a9:0xeeb839,M.CONCRETE);
-    m.block(0,.025,z+1.72*s,30,.19,3.12,0xbbaea2,M.CONCRETE);
+    const z=s===1?5.98:(r.place.front??LOT.front)-.15;
+
+    for(let j=curb?-39:-12;j<(curb?39:12);j++)m.block(j+.5,.076,z,.985,.16,.3,j%2||curb?0xb9b6a9:0xeeb839,M.CONCRETE);
+    m.block(0,.025,z+1.72*s,curb?78:30,.19,3.12,0xbbaea2,M.CONCRETE);
+    if(r.place.prop==='quay'&&s===1){
+      waterfront(m,z);
+      continue;
+    }
     for(let i=0;i<6;i++){
       building(m,(i-2.5)*6,z+s*(curb?3.7:8),s>0?PI:0,i,curb,r.light==='night');
-      if(i%2===0||!curb)tree(m,(i-2.5)*4.9,z+s*1.46,random);
+      if(!curb&&r.place.key==='garden'||i===0||i===5)tree(m,(i-2.5)*4.9,z+s*(curb?2.51:3.41),random);
     }
     for(const x of [-8,8]){
       m.tube([x,0,z],[x,4.6,z],.067,trim);
@@ -134,7 +142,6 @@ function outdoors(m,r){
       for(const x of [20.7,26.6,32.5]){
         building(m,s*x,z+s*3.7,s>0?PI:0,Math.floor(x/6)+1,true,r.light==='night');
       }
-      m.block(s*26.5,.025,z+1.72*s,23,.19,3.12,0xbbaea2,M.CONCRETE);
       for(let j=0;j<6;j++)building(m,s*38,j*6-18,s*PI/2,j+2,true,r.light==='night');
       for(const x of [15,27]){
         m.tube([s*x,.05,z],[s*x,5.82,z],.091,trim);
@@ -145,14 +152,16 @@ function outdoors(m,r){
     }
     for(let i=0;i<4;i++)building(m,s*18.5,i*6-12,s*PI/2,i,curb,r.light==='night');
     m.block(11.68*s,.13,-3.5,.36,.26,19.5,0xa6a098,M.CONCRETE);
-    if(!curb)m.block(11.97*s,.65,-3.5,.43,.79,19.5,0x457139);
+    m.block(11.97*s,.65,-3.5,.43,.79,19.5,0x457139);
   }
+  if(['stall','bus','quay'].includes(r.place.prop))return;
   m.block(0,1.15,6.19,.095,2.3,.095,trim);
   sign(m,curb?30:41,0,2.18,6.11,2.58,.68,PI);
   if(curb)sign(m,35,0,1.6,6.1,1.75,.42,PI);
 }
 function garage(m,r){
   const old=r.site==='old',accent=r.place.accent;
+  for(const d of [-1,1])if(!(d===1&&r.uturn))facade(m,r,d>0?5.781:-12.813,d>0?PI:0);
   // Each wall uses a common local frame, facing inward.
   for(const [x,z,a,w] of [[0,6.02,PI,23.8],[0,-13.05,0,23.8],[11.7,-3.5,PI/2,19],[-11.7,-3.5,-PI/2,19]]){
     const b=new Mesh();
@@ -162,7 +171,8 @@ function garage(m,r){
     b.block(0,.15,.22,w,.3,.045,0x373f43);
     for(let i=-1;i<=1;i++){
       const u=i*6.34;
-      sign(b,i===0&&r.uturn&&z>0?47:i===0?26:i>0?25:old?37:r.site==='lift'?39:38,u,2.24,.23,3.3,.83);
+      if(i||x||r.uturn&&z>0)sign(b,i===0&&r.uturn&&z>0?47:i===0?26:i>0?25:old?37:r.site==='lift'?39:38,u,2.24,.23,3.3,.83);
+      if(!i&&!x&&!(r.uturn&&z>0))continue;
       b.block(u,3.05,.29,2.6,.11,.23,trim);
       b.block(u,3.02,.42,2.41,.065,.055,old?0xffdb9c:0xe6ffff,M.LIT);
       if(old){
@@ -183,7 +193,7 @@ export function surroundings(r){
     else{
       m.block(x,1.72,z,1.24,3.44,3.9,0xc8c9c3,M.CONCRETE);
       m.block(x,.61,z,1.25,1.22,3.91,r.place.accent);
-      sign(m,28,x-Math.sign(x)*.636,2.04,z,2.42,.6,Math.sign(x)*PI/2);
+      sign(m,53,x-Math.sign(x)*.636,2.04,z,2.42,.6,Math.sign(x)*PI/2);
     }
   }
   for(const [i,[x,z]] of r.posts.entries()){

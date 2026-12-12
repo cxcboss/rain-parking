@@ -15,7 +15,7 @@ export const planters=[[-10.85,-4.1],[10.85,-4.1]];
 export const box=(x,z,w,h,a=0,kind='wall')=>({x,z,hw:w*.5,hl:h*.5,c:cos(a),s:sin(a),kind});
 function layout(route){
   const obstacles=[
-    box(0,LOT.rear+.24,25,.48),box(0,LOT.front-.24,25,.48),
+    box(0,LOT.rear+.24,25,.48),box(0,(route.place.front??LOT.front)-.24,25,.48),
     ...[-1,1].map(d=>box(d*(LOT.x+.23),-3.55,.46,20)),
     ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
     ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),

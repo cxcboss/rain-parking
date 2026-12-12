@@ -1,7 +1,7 @@
 import {button,el,icon,input} from './controls.js';
 
-const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a'];
-const names=['落日橙','珍珠白','曜石黑','朱砂红','海湾蓝','松石绿','樱花粉','雾紫','柠檬黄','钛灰'];
+const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a','#13969a'];
+const names=['落日橙','珍珠白','曜石黑','朱砂红','海湾蓝','松石绿','樱花粉','雾紫','柠檬黄','钛灰','海湾青'];
 const panels=[
   ['paint','车漆',colors],['rim','轮毂',['切削十辐','熏黑五辐','古铜密辐','白色六辐']],
   ['sticker','贴纸',['无','赛道 07','城市俱乐部','临时停车']],['kit','套件',['原厂','前铲 · 尾翼']],
@@ -9,7 +9,7 @@ const panels=[
   ['trim','内饰',colors],['wheel','方向盘',colors],['charm','挂件',['无','福字结','招财猫']]
 ];
 const plateValue=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9\u3400-\u9fff]/g,'').slice(0,8);
-const defaults={finish:0,plate:'沪AD52186',paint:0xf3891a,rim:0,sticker:1,kit:0,trim:'#948071',wheel:'#171d25',charm:1};
+const defaults={finish:0,plate:'沪AD52186',paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1};
 export function garage(read,save,onPreview,close){
   const config={...defaults};
   try{
@@ -20,7 +20,7 @@ export function garage(read,save,onPreview,close){
       if(items===colors?(key==='paint'?Number.isInteger(value)&&value>=0&&value<=0xffffff:/^#[a-f0-9]{6}$/i.test(value)):Number.isInteger(value)&&items[value])config[key]=value;
     }
   }catch{}
-  let tab=0,orbit=-.7,drag=null;
+  let tab=0,orbit=2.37,drag=null;
   const shop=el('shop');
   button('shopHead','finish','完成','完成','primary',close);
   const tabs=panels.map(([key,title],i)=>button('tabs','tab'+key,title,title,'secondary',()=>select(i)));

@@ -2,6 +2,12 @@
 
 [在线试玩](https://cxcboss.github.io/rain-parking/) · 60 关全开放，支持键盘、鼠标和手机触控。左上角打开选关和驾驶模式，右上角的小汽车打开车库。
 
+## 主页
+
+从主页按 Enter 开始或继续游戏，L 选关，G 改装，T 切换驾驶模式，M 开关声音，支持全屏的浏览器还可以按 F。拖动展示车或按左右键旋转。驾驶中按 Esc 打开暂停菜单，点“主页”会保留本局位置。切换驾驶模式会重新开始本关，刷新页面只保留关号和存档。
+
+本地预览中，60 关分布在 19 个地点主题。`places.js` 分配场地和实际占用车位的设施，`landmarks.js` 生成地标，`bodywork.js` 生成玩家车与周边车型，`showroom.js` 负责主页场景。主页、车库和驾驶视角共用同一辆车和改装存档。
+
 ## 驾驶
 
 | 操作 | 触控或鼠标 | 键盘 |
@@ -71,7 +77,8 @@ npm run entry
 node tests/browser.mjs chrome
 npx playwright install webkit
 node tests/browser.mjs webkit
-# 下面两个测试需要另开终端先运行 npm start
+# 以下测试需要另开终端先运行 npm start
+node tests/home.mjs
 node tests/drive.mjs
 node tests/drive.mjs webkit
 node tests/inputs.mjs

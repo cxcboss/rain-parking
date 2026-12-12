@@ -1,3 +1,4 @@
+import {homeMenu} from './home.js';
 import {garage} from './garage.js';
 import {ROUTES} from './levels.js';
 import {Cabin} from './cabin.js';
@@ -15,6 +16,7 @@ const saved=Number(read('stage','0'));
 const g=new Drive(Number.isInteger(saved)&&ROUTES[saved]?saved:0),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
+let atHome=true,drivingView=0,opening=0;
 let background=false,shiftAlert='',alertUntil=0;
 const bestKey=i=>(controls.real?'real':'classic')+'.best.'+i;
 const bestScore=i=>clip(Number(read(bestKey(i),'0'))||0,0,100);
@@ -27,13 +29,16 @@ const controls=new Inputs({
     alertUntil=performance.now()+1300;
     return ok;
   },
-  available:()=>prepared&&!g.ended&&!paused
+  available:()=>prepared&&!atHome&&!g.ended&&!paused
 });
 const stageKey=button('routeSlot','levels','暂停与选关',icon('levels')+'<span class="slot" id="number"></span><span id="goal"></span><span id="place"></span>','secondary',openStages,'goal');
+const homeLink=button('stageHead','homeLink','返回主页',icon('home')+'主页','secondary',()=>{
+  closeStages();enterHome();home.focus();
+});
 button('stageHead','resume','继续',icon('close'),'ghost',closeStages);
 const stageButtons=ROUTES.map((r,i)=>button('stageGrid','stage'+r.number,r.number+' '+r.name,
   '<span class="slot">'+r.number+'</span><span class="stageName">'+r.name+'</span><small></small>',
-  'secondary',()=>{closeStages();restart(i)},'stage'));
+  'secondary',()=>{closeStages();if(atHome)launch();restart(i)},'stage'));
 function stageLabel(){
   setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
@@ -42,6 +47,8 @@ function openStages(){
   if(!prepared||dialog.open||stages.open||shop.open||g.ended)return;
   visibility(true);
   if(g.ended){visibility(background);return}
+  homeLink.hidden=atHome;
+  el('resume').setAttribute('aria-label',atHome?'关闭':'继续');
   showBest();
   stages.showModal();stageButtons[g.index].focus();
 }
@@ -55,7 +62,8 @@ function showBest(){
   });
 }
 function closeStages(){
-  stages.close();visibility(background);stageKey.focus({preventScroll:true});
+  stages.close();visibility(background);
+  if(atHome){refreshHome();home.focus('pick')}else stageKey.focus({preventScroll:true});
 }
 stages.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)closeStages()});
 stages.addEventListener('click',e=>{
@@ -75,6 +83,7 @@ const shop=el('shop');
 let returnMode=0;
 function preview(config,inside,orbit,dragging=false){
   if(!scene)return;
+  scene.cam.home=false;
   if(dragging){scene.cam.orbit=orbit;scene.force=true;return}
   scene.tune(config);applyFinish(config);
   if(!scene.isLite){
@@ -89,7 +98,8 @@ function applyFinish(config){
 function closeShop(){
   shop.close();box.classList.remove('shopping');scene.cam.workshop=false;scene.cam.preview=false;
   if(!scene.isLite)setView(returnMode);
-  resize();visibility(background);shopKey.focus({preventScroll:true});
+  if(atHome){enterHome();home.focus('customize')}else shopKey.focus({preventScroll:true});
+  resize();visibility(background);
 }
 const workshop=garage(read,save,preview,closeShop);
 applyFinish(workshop.config);
@@ -155,6 +165,39 @@ const feed=button('look','feed','切换前后影像','自动','secondary',()=>{
   const cam=scene.cam;cam.feed=cam.feed==='auto'?'back':cam.feed==='back'?'front':'auto';
   feed.textContent=({auto:'自动',back:'后视',front:'前视'})[cam.feed];
 });
+const home=homeMenu({
+  launch,levels:openStages,garage:()=>shopKey.click(),
+  volume:()=>{soundKey.click();refreshHome()},
+  mode:()=>{
+    setMode(!controls.real);restart();refreshHome();
+  },
+  rotate:delta=>{
+    if(!atHome||!prepared||shop.open||stages.open)return;
+    scene.cam.turn=((scene.cam.turn||0)+delta)%(Math.PI*2);scene.force=true;
+  }
+});
+function refreshHome(){
+  const count=ROUTES.filter((_,i)=>read(bestKey(i),null)!==null).length;
+  home.show(g.route,count,controls.real,workshop.config.plate,sound.muted,g.seconds>0);
+}
+function enterHome(){
+  if(!atHome)drivingView=scene.cam.mode;
+  atHome=true;controls.clear(true);releaseHorn();
+  box.classList.add('atHome');
+  if(!scene.isLite){
+    setView(0);scene.cam.home=true;scene.cam.preview=true;
+    scene.cam.dolly=!prepared&&!scene.reduce?.52:0;
+  }
+  scene.force=true;refreshHome();
+}
+function launch(){
+  if(!atHome||!prepared)return;
+  atHome=false;opening=scene.cam.dolly=0;box.classList.remove('atHome');
+  scene.cam.home=scene.cam.preview=false;
+  if(!scene.isLite)setView(drivingView);
+  controls.clear(true);last=lastDraw=performance.now();
+  playSound();stageLabel();renderDash();
+}
 const street=el('street');
 street.addEventListener('pointerdown',e=>{
   if(!scene?.cam.inside||!controls.available())return;
@@ -189,7 +232,7 @@ function restart(index=g.index){
 function advance(){
   const now=performance.now(),dt=last?(now-last)/1000:0;
   last=now;
-  if(!prepared||paused||g.ended)return;
+  if(!prepared||atHome||paused||g.ended)return;
   // A stalled foreground tab cannot safely replay stale controls. Release
   // the pedals before catching up the clock; a new touch can resume.
   if(dt>.55&&(g.speed||controls.current.drive)){controls.clear();g.interrupt()}
@@ -358,6 +401,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(e.target?.matches?.('input,textarea,[contenteditable]'))return;
+  if(atHome){if(prepared)home.key(e);return}
   if(e.code==='KeyH')pressHorn('key');
   if(e.code==='KeyF')findKey.click();
   if(controls.real){
@@ -375,7 +419,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{if(e.code==='KeyH')releaseHorn('key');if(['KeyQ','KeyE'].includes(e.code))look(0)});
 function recover(){
-  controls.cancel();
+  controls.cancel();box.classList.add('lite');
   const canvas=el('street'),fresh=canvas.cloneNode(false);
   fresh.style.removeProperty('transform');
   canvas.replaceWith(fresh);scene=new Plan(fresh);scene.tune(workshop.config);controls.inside=false;
@@ -384,8 +428,7 @@ function recover(){
 }
 function firstPaint(dt){
   // The first WebGL submission is not the first composited browser frame.
-  // Show the real lot and controls behind the loader; wait for presentation
-  // to settle before accepting a drive or starting the countdown.
+  // Wait for the title scene to settle before enabling menu actions.
   const now=performance.now();
   if(!primedAt){
     primedAt=now;box.classList.add('priming');
@@ -401,13 +444,26 @@ function firstPaint(dt){
   loaded=true;prepared=true;box.classList.remove('priming');
   for(const k of ['top','controls'])el(k).removeAttribute('inert');
   box.setAttribute('aria-busy','false');el('loading').hidden=true;last=performance.now();
+  if(!scene.isLite&&!scene.reduce)opening=last;
 }
 function frame(){
   if(shown&&!sizePending){
     // Leave the final frame composited while the result is open.
     requestAnimationFrame(frame);return;
   }
-  if(shop.open){if(sizePending||scene.force){submit(performance.now(),0);scene.force=false}}else if(!paused){
+  if(shop.open||atHome&&loaded){
+    const now=performance.now();
+    if(opening&&!shop.open){
+      const t=clip((now-opening)/920);
+      scene.cam.dolly=.52*(1-t)**3;
+      if(t===1)opening=0;
+      scene.force=true;
+    }
+    // An idle title or garage should not run the driving render loop.
+    if(!background&&(sizePending||scene.force)){
+      submit(now,0);scene.force=false;
+    }
+  }else if(!paused){
     advance();
     const now=performance.now(),dt=lastDraw?(now-lastDraw)/1000:0;
     lastDraw=now;
@@ -415,7 +471,7 @@ function frame(){
       if(scene.isLite)throw error;
       console.warn('切换至俯视',error);recover();submit(now,0);
     }
-    renderDash();
+    if(!atHome)renderDash();
     if(!loaded)firstPaint(dt);
     if(g.ended&&!shown)complete();
   }
@@ -428,6 +484,7 @@ async function init(){
     scene=new Scene(el('street'),art);scene.tune(workshop.config);resize();
     scene.canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();recover()},{once:true});
   }catch(error){console.warn('WebGL 初始化失败',error);recover()}
+  enterHome();
   requestAnimationFrame(frame)
 }
 init().catch(error=>{

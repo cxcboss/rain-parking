@@ -16,7 +16,7 @@ try{
   p.setDefaultTimeout(12500);
   const id=k=>p.locator('#'+k),click=k=>id(k).click(),read=k=>id(k).textContent();
   const snap=k=>p.screenshot({path:dir+'/'+name+'-'+k+'.jpg',quality:91});
-  const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled())};
+  const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled());await click('play')};
   await p.clock.install();await p.goto(origin);await ready();
   assert.equal(await p.locator('.stage').count(),60);
   assert.ok(await id('forward').isVisible());assert.ok(!await id('gas').isVisible());
