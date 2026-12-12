@@ -54,7 +54,7 @@ export class Plan{
     }
     function car(x,z,a,col,active=false,type,width=1.886,length=4.402){
       c.save();c.translate(x,z);c.rotate(a);c.scale(width/1.886,length/4.402);
-      rect(.09,.11,2.03,4.5,.38,'#0b0e139c');
+      rect(.09,.11,2.03,4.5,.38,'#0b0e1352');
       rect(0,0,1.844,4.39,.36,col);
       rect(0,.025,1.64,4.05,.35,'#ffffff1b');
       rect(0,.206,1.62,2.85,.28,'#162635');

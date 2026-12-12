@@ -62,7 +62,7 @@ function streetFlow(i,s){
     return {...motor(type,[blue,pearl,cream,wine,ink,mint,silver][j%7],side*offset,z,side*90,side*(cycle*.5),z,v),cycle};
   };
   return [
-    ...[-4,-14.86,-22.46,-30.06].map((x,j)=>lane(s,-.566,speed,period,x,j+i%3)),
+    ...[-4,-14.97,-21.42,-27.88].map((x,j)=>lane(s,-.566,speed,period,x,j+i%3)),
     ...[8,0,-8.67,-18].map((x,j)=>lane(-s,-3.92,4.35+(i%3)*.38,40+i%4,x,j+3))
   ];
 }
@@ -281,6 +281,11 @@ export const ROUTES=[
   }
   const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
   const place=arrange(i,r,parked,fixtures,site);
+  if(street){
+    // Keep strolling shoppers on the two raised pavements, clear of the
+    // roadside furniture. Both ends of the walk are beyond the playable road.
+    for(const z of [6.56,place.front-.73])actors.push({...walk(0,z,26,z),a:Math.PI/2,roam:true,footway:true});
+  }
   const mark=({mall:'B',old:'A',lot:'C',curb:'L',lift:'M'})[r.site]+String(i+101);
   return {...r,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
     start:{x:sx,z:sz,a:heading*rad},cones:[...(r.cones||[]),...(open?[]:[[-.86,-7.36],[.86,-7.36]])]};

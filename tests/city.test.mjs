@@ -97,7 +97,9 @@ test('all kerbside starts have moving platoons, conflicting turns and a safe gap
   const streets=ROUTES.filter(r=>r.street);
   assert.equal(streets.length,11);
   for(const route of streets){
-    const i=ROUTES.indexOf(route),g=new Drive(i),moving=g.traffic.filter(o=>o.cycle);
+    // A short headway puts the lead car alongside before the driver turns.
+    // With a longer headway the same turn can now be avoided.
+    const i=ROUTES.indexOf(route),g=new Drive(i,()=>.67),moving=g.traffic.filter(o=>o.cycle);
     assert.ok(moving.length>=8&&moving.some(o=>o.toX>o.x)&&moving.some(o=>o.toX<o.x));
     const start=moving.map(o=>o.x);
     g.update(.7);assert.equal(g.seconds,0);assert.ok(moving.every((o,j)=>o.x!==start[j]));

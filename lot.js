@@ -8,6 +8,8 @@ export const stepTo=(a,b,d)=>a+clip(b-a,-d,d);
 export const rnd=(seed=1331)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 export const CAR={half:0.943,halfL:2.201,arm:1.292,base:2.64,maxSteer:32*RAD};
 import {ROUTES} from './levels.js';
+import {driver,pass} from './traffic.js';
+import {planWalk} from './footpaths.js';
 export const SETTLE=.6;
 export const LINE_WIDTH=.09;
 export const LOT={x:11.5,rear:5.82,front:-12.85};
@@ -147,7 +149,14 @@ export function inspect(q,turn,bay){
   return {dx:abs(u),dz:abs(v),angle,wrong,left,right,front,rear,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
 }
 function actor(spec,random){
-  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.44,spec.a,spec.type?'car':'person');
+  if(spec.cycle)spec=driver(spec,random);
+  if(spec.footway){
+    const dir=random()<.5?1:-1;
+    spec={...spec,x:random()*18-9,toX:26*dir,a:dir*PI/2};
+  }
+  // A person's footprint follows the feet. Turning the head or shoulders
+  // in a tight space must not wedge two neighbours together.
+  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.46,spec.type?spec.a:0,spec.type?'car':'person');
   const o={...spec,b,sx:spec.x,sz:spec.z,distance:hypot(spec.toX-spec.x,spec.toZ-spec.z),
     path:0,walking:false,retreat:false,nextBeep:1.25,startYaw:spec.a};
   // Roll once per encounter. The same person never changes their mind
@@ -158,7 +167,18 @@ function actor(spec,random){
     o.notice=(o.wait?2.75:2.9)+random()*1.36;
     o.reaction=(o.wait?.09:.24)+random()*(o.wait?.14:.22);
   }
-  if(o.roam)o.speed*=.84+random()*.32;
+  if(o.type&&!o.cycle){
+    o.speed*=.924+random()*.152;
+    o.delay*=.78+random()*.44;
+    o.nextBeep=1+random()*1.04;
+  }
+  if(!o.type){
+    o.variant=Math.floor(random()*7);
+    o.stride=1.04+random()*.59;
+    o.speed*=o.roam?.77+random()*.5:.943+random()*.171;
+    if(!o.wait)o.delay*=.93+random()*.14;
+    o.goal={x:o.toX,z:o.toZ};o.waypoints=[o.goal];o.pause=o.blockedFor=0;
+  }
   b.type=o.type;
   b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,!!o.type);
   return o;
@@ -166,7 +186,7 @@ function actor(spec,random){
 function giveWay(o,now,automatic){
   if(o.wait){
     o.wait=false;
-    o.delay=now+(automatic?o.reaction:.32);
+    o.delay=now+(automatic?o.reaction:.28+o.reaction*.39);
     if(automatic)o.speed=max(o.speed,1.79);
   }
   if(o.push){
@@ -184,6 +204,8 @@ function react(g,o){
 }
 function moveTraffic(g,dt,idle=false){
   let moved=false;
+  const c=abs(cos(g.car.a)),s=abs(sin(g.car.a));
+  const halfX=c*CAR.half+s*CAR.halfL,halfZ=s*CAR.half+c*CAR.halfL;
   for(const o of g.traffic){
     o.walking=false;
     if(!idle&&o.response)react(g,o);
@@ -192,26 +214,66 @@ function moveTraffic(g,dt,idle=false){
     if(o.response==='push'&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
       g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
     }
-    if(o.roam&&(o.retreat?o.path===0:o.path===o.distance)){
-      o.retreat=!o.retreat;o.startYaw=wrap(o.startYaw+PI);
-    }
     const goal=o.retreat?0:o.distance;
-    if(goal===o.path&&!o.cycle)continue;
-    let path=stepTo(o.path,goal,dt*o.speed);
-    if(o.cycle&&path===goal)path-=o.cycle;
-    const t=path/o.distance;
-    const turning=o.type&&o.sx!==o.toX&&o.sz!==o.toZ;
-    const x=mix(o.sx,o.toX,turning?t*t*(3-2*t):t),z=mix(o.sz,o.toZ,t);
-    const yaw=turning?-Math.atan2((o.toX-o.sx)*6*t*(1-t),o.toZ-o.sz):o.startYaw;
+    if(o.type&&goal===o.path&&!o.cycle)continue;
+    let path,x,z,yaw,stream;
+    if(o.footway){
+      const stride=dt*o.speed;
+      x=o.x+Math.sign(o.toX)*stride;z=o.z;yaw=o.a;path=o.path+stride;
+      if(abs(x)>26){x-=Math.sign(x)*52;o.speed=1+g.random()*.69}
+    }else if(!o.type){
+      if(o.pause>0){o.pause-=dt;continue}
+      if(!o.waypoints.length||o.blockedFor>.48)planWalk(g,o,o.blockedFor>0);
+      if(o.pause>0||!o.waypoints.length)continue;
+      const next=o.waypoints[0],dx=next.x-o.x,dz=next.z-o.z,d=hypot(dx,dz);
+      if(d<.012){o.waypoints.shift();continue}
+      const angle=Math.atan2(dx,-dz),turn=wrap(angle-o.a);
+      const step=min(d,dt*o.speed*max(.14,cos(turn)));
+      x=o.x+step*dx/d;z=o.z+step*dz/d;
+      path=o.path+step;yaw=wrap(o.a+clip(turn,-dt*6,dt*6));
+    }else if(o.cycle){
+      stream=pass(g,o,dt,halfX,halfZ);
+      ({path,x,z,yaw}=stream);
+      if(stream.pace===0){
+        o.pace=0;
+        if(g.seconds>o.nextBeep&&gap(g.car,b)<3.2){
+          g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+3.5+g.random()*2;
+        }
+        continue;
+      }
+    }else{
+      path=stepTo(o.path,goal,dt*o.speed);
+      const t=path/o.distance;
+      const turning=o.type&&o.sx!==o.toX&&o.sz!==o.toZ;
+      x=mix(o.sx,o.toX,turning?t*t*(3-2*t):t);z=mix(o.sz,o.toZ,t);
+      yaw=turning?-Math.atan2((o.toX-o.sx)*6*t*(1-t),o.toZ-o.sz):o.startYaw;
+    }
     // Leave a margin for a stopped driver. Cars also yield to crossing people.
-    const next={...b,x,z,c:cos(yaw),s:sin(yaw)};
+    const facing=o.type?yaw:0;
+    const next={...b,x,z,c:cos(facing),s:sin(facing)};
     const margin=gap(g.car,next);
     if(margin<(o.type?.17:.04)&&margin<gap(g.car,b)){
+      if(!o.type)o.blockedFor+=dt;
+      if(o.cycle)o.pace=0;
       if(o.cycle&&g.seconds>o.nextBeep){g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4}
       continue;
     }
-    const probe={x,z,a:yaw};
-    if(g.obstacles.some(p=>p!==b&&!(o.cycle&&p.kind==='wall')&&abs(x-p.x)<6&&abs(z-p.z)<6&&gap(probe,p,b.hw,b.hl)<.015))continue;
+    const probe={x,z,a:facing};
+    if(g.obstacles.some(p=>{
+      if(p===b||(o.cycle||o.footway)&&p.kind==='wall'||abs(x-p.x)>=6||abs(z-p.z)>=6)return false;
+      const d=gap(probe,p,b.hw,b.hl);
+      if(o.type)return d<(o.cycle?.078:.015);
+      return d<(p.kind==='person'?.139:.042)&&d<gap({x:o.x,z:o.z,a:0},p,b.hw,b.hl)-1e-9;
+    })){
+      if(!o.type)o.blockedFor+=dt;
+      if(o.cycle)o.pace=0;
+      continue;
+    }
+    if(stream){
+      o.pace=stream.pace;
+      if(stream.lap)o.speed=o.cruise*(.83+g.random()*.34);
+    }
+    if(!o.type)o.blockedFor=0;
     o.reversing=o.type&&((x-o.x)*sin(yaw)-(z-o.z)*cos(yaw))<0&&!o.cycle;
     o.a=yaw;b.c=next.c;b.s=next.s;o.path=path;o.x=b.x=x;o.z=b.z=z;o.walking=moved=true;
     b.outline=worldShape(x,z,b.c,b.s,b.hw,b.hl,!!o.type);

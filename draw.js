@@ -131,9 +131,9 @@ class Effects{
           const dx=f(cos(a))*(w+edge),dz=f(sin(a))*(l+edge);
           const [x,z]=at(o,dx,dz);
           const scale=shift*(1-(x-o.x)/(o.type?3:.49));
-          return [x-scale,.018,z+.58*scale];
+          return [x-scale,o.footway?.137:.018,z+.58*scale];
         };
-        const centre=[o.x-shift,.018,o.z+shift*.58];
+        const centre=[o.x-shift,o.footway?.137:.018,o.z+shift*.58];
         let prev=point(0,0),outer=point(0,.292);
         for(let i=1;i<=16;i++){
           const a=i*Math.PI/8,next=point(a,0),b=point(a,.292);
@@ -142,8 +142,8 @@ class Effects{
           prev=next;outer=b;
         }
       };
-      if(sun)patch(sun*.51,.244);
-      patch(0,o.type?.694:.445);
+      if(sun)patch(sun*.51,o.type?.158:.244);
+      patch(0,o.type?(g.route.light==='night'?.39:.475):.445);
     }
     return this.f.subarray(0,this.n);
   }
@@ -213,7 +213,16 @@ export class Scene{
     }
     this.custom={...custom};this.force=true;
   }
-  layout(route){
+  layout(route,traffic){
+    // Street drivers can change model and paint on restart. Rebuild only
+    // those meshes, retaining the street, baked deck and parked-car batches.
+    if(route.street&&this.route===route&&this.drivers!==traffic){
+      for(const o of traffic)if(o.cycle){
+        this.dispose(this.pool.get(o.plate));
+        this.pool.set(o.plate,upload(this.gl,fixedCar(o)));
+      }
+    }
+    this.drivers=traffic;
     if(this.route===route)return;
     const gl=this.gl;
     this.route=route;
@@ -242,7 +251,7 @@ export class Scene{
       ranges.push({x:o.x,z:o.z,w:(o.width*c+o.length*s)*.5+.02,l:(o.length*c+o.width*s)*.5+.02,start,end:batch.index.length});
     }
     flush();
-    for(const o of route.actors)if(o.type)this.pool.set(o.plate,upload(gl,fixedCar(o)));
+    for(const o of traffic)if(o.type)this.pool.set(o.plate,upload(gl,fixedCar(o)));
     for(const m of [this.props,this.deck,this.roof])this.dispose(m);
     this.props=upload(gl,furniture(route));this.deck=upload(gl,surroundings(route));this.roof=upload(gl,overhead(route));
     for(const [unit,source] of [[0,pavement(route)],[3,atlas(route,this.custom.plate)]]){
@@ -407,12 +416,12 @@ export class Scene{
         return;
       }
       if(!cam.sees(o.x,o.z,.55,.55,y))return;
-      const frame=o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0,v=(i+g.index)%7,key=v*20+frame;
+      const frame=o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0,v=o.variant,key=v*20+frame;
       if(!this.people.has(key)){
         // Uploading an element buffer changes the active VAO's binding.
         this.endMesh();this.people.set(key,upload(gl,walker(frame,v)));
       }
-      this.mesh(this.people.get(key),[o.x,0,o.z],model(o.a));
+      this.mesh(this.people.get(key),[o.x,o.footway?.122:0,o.z],model(o.a));
     });
     this.mesh(this.props);this.mesh(this.deck);
     if(cam.eye[1]<3.4&&this.roof.n){
@@ -430,7 +439,7 @@ export class Scene{
       if(!this.showroom)this.showroom=upload(gl,showroom());
       g={...g,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};
     }
-    this.layout(g.route);
+    this.layout(g.route,g.traffic);
     if(this.probed!==g.route)this.capture(g);
     if(cam.inside){
       const blend=this.reduce?1:1-Math.exp(-dt*17);

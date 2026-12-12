@@ -90,7 +90,7 @@ void main(){
   shade+=vec3(.33,.21,.095)*max(0.,dot(n,key));
   float soffit=1.-smoothstep(.0,5.,abs(P.z+7.4));
   shade+=vec3(.32,.22,.096)*soffit*clamp(n.y+.66,0.,1.);
-  float occlusion=.48+.52*smoothstep(-.075,.54,P.y);
+  float occlusion=.57+.43*smoothstep(-.075,.51,P.y);
   vec3 col=C*shade*occlusion;
   vec3 dusk=mix(vec3(1.),vec3(1.12,.817,.64),evening);
   vec3 ambient=mix(dusk,vec3(.45,.54,.69),night);
@@ -305,8 +305,10 @@ void main(){
   vec2 loc=bodyFrame(world);
   // Vehicle contact shadow, tyre occlusion and moving light pools.
   vec2 edge=max(abs(loc)-vec2(.78,1.89),vec2(0.));
-  float ao=exp(-dot(edge,edge)*4.4);
-  float wheel=exp(-27.*sq(abs(loc.x)-.797)-11.*sq(abs(loc.y+.025)-1.32));
+  // A soft body shadow with a much smaller tyre contact core. Keep the
+  // floor material legible when the low sun overlaps the contact patch.
+  float ao=exp(-dot(edge,edge)*5.1);
+  float wheel=exp(-38.*sq(abs(loc.x)-.797)-14.*sq(abs(loc.y+.025)-1.32));
   if(home>.5){
     vec2 line=abs(fract((world+vec2(1.75,.31))/3.6)-.5);
     float lit=smoothstep(-2.,2.,world.x-.33*world.y);
@@ -327,8 +329,8 @@ void main(){
     }
     road=mix(epoxy,reflected,.37+.19*lit);
     road*=.66+.34*lit;
-    road*=1.-.91*ao;
-    road*=1.-.68*wheel;
+    road*=1.-.65*ao;
+    road*=1.-.49*wheel;
     gl_FragColor=vec4(road,1.);return;
   }
   if(preview>.5){
@@ -347,15 +349,15 @@ void main(){
       reflected+=(texture2D(mirror,pos+delta).rgb+texture2D(mirror,pos-delta).rgb)*.095;
     }
     road+=(reflected-vec3(.314,.359,.406))*(.29*fall);
-    ao*=.92;
+    ao*=.90;
   }
   if(preview<.5&&indoor<.5&&night<.5){
     vec2 shifted=bodyFrame(world+vec2(.52,-.30)*(1.+1.43*evening));
     vec2 ext=max(abs(shifted)-vec2(.68,1.67),vec2(0.));
-    road*=1.-.34*exp(-dot(ext,ext)*4.7);
+    road*=1.-.21*exp(-dot(ext,ext)*4.7);
   }
-  road*=1.-.87*ao;
-  road*=1.-.70*wheel;
+  road*=1.-(.59-.09*night)*ao;
+  road*=1.-.46*wheel;
   if(preview>.5){gl_FragColor=vec4(road,1.);return;}
   float f=-loc.y-1.96;
   float frontGate=smoothstep(-.18,.42,f)*(1.-smoothstep(2.,8.95,f));

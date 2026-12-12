@@ -1,0 +1,90 @@
+// People keep their authored first crossing. After that they head towards
+// a nearby entrance, a service island or another end of the same aisle.
+const {abs,hypot,cos,sin,sign,min,max}=Math;
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
+
+function destination(g,o){
+  const random=g.random,side=sign(o.toX)||sign(o.x)||1;
+  if(g.route.uturn){
+    // Continue across the head of the dead end, or between cars on the
+    // same side of the entrance. Keep the turning circle clear afterwards.
+    if(o.sx*o.toX<0)return {x:side*(abs(o.x)<7?8.9+random():5.1+random()),z:-.75-random()*.18};
+    return {x:side*(3.84+random()*.42),z:o.z< -9?-6.94-random()*.85:-11.95+random()*.78};
+  }
+  if(abs(o.x)<5.75)return {x:side*(8.34+random()*.93),z:min(-1.05,o.z)-.35+random()*.7};
+  const places=g.route.fixtures.filter(p=>p.feature&&p.x*side>6.15)
+    .map(p=>({x:p.x,z:p.z-sign(p.z)*(p.length/2+.82)}))
+    .filter(p=>distance(p,o)>3.45);
+  if(places.length&&random()<.52)return places[Math.floor(random()*places.length)];
+  const x=side*(abs(o.x)>8.25?7.24+random()*.81:8.56+random()*.98);
+  return {x,z:o.z< -3.62?-1.04-random()*1.65:-6.32+random()*1.55};
+}
+
+// Clip a line segment against oriented obstacles expanded for the walker's
+// shoulders. If already inside a comfort margin, allow a step back out.
+function clear(a,b,blocks){
+  for(const p of blocks){
+    const dx=a.x-p.x,dz=a.z-p.z;
+    const x=dx*p.c+dz*p.s,z=dz*p.c-dx*p.s;
+    const u=(b.x-a.x)*p.c+(b.z-a.z)*p.s,v=(b.z-a.z)*p.c-(b.x-a.x)*p.s;
+    const w=p.hw+.398,l=p.hl+.398;
+    if(abs(x)<w&&abs(z)<l){
+      // Do not aim straight through a blocker to a goal beyond it.
+      if(abs(x)-w>abs(z)-l?x*u<0:z*v<0)return false;
+      continue;
+    }
+    if(abs(u)<1e-8&&abs(x)>=w||abs(v)<1e-8&&abs(z)>=l)continue;
+    const x1=abs(u)<1e-8?-Infinity:(-w-x)/u,x2=abs(u)<1e-8?Infinity:(w-x)/u;
+    const z1=abs(v)<1e-8?-Infinity:(-l-z)/v,z2=abs(v)<1e-8?Infinity:(l-z)/v;
+    if(max(0,min(x1,x2),min(z1,z2))<=min(1,max(x1,x2),max(z1,z2)))return false;
+  }
+  return true;
+}
+
+// Only search when a trip starts or becomes blocked. The grid follows the
+// person's position so the first edge never snaps them to a centre point.
+function detour(o,goal,blocks){
+  const pitch=.51,N=49,mid=(N-1)/2,origin=(N*N-1)/2;
+  const prev=new Int16Array(N*N),queue=new Uint16Array(N*N);
+  const point=k=>({x:o.x+(k%N-mid)*pitch,z:o.z+(Math.floor(k/N)-mid)*pitch});
+  queue[0]=origin;prev.fill(-1);prev[origin]=origin;
+  let head=0,tail=1,best=origin,cost=Infinity;
+  while(head<tail){
+    const k=queue[head++],a=point(k),d=distance(a,goal);
+    if(d<cost&&distance(o,a)>.86){best=k;cost=d}
+    if(d<.39)break;
+    for(const n of [k+1,k-1,k+N,k-N]){
+      if(n<0||n>=prev.length||prev[n]!==-1||abs(n%N-k%N)>1)continue;
+      const b=point(n);
+      if(abs(b.x)>10.19||b.z< -12.3||b.z>5.3||!clear(a,b,blocks))continue;
+      prev[n]=k;queue[tail++]=n;
+    }
+  }
+  const path=[];
+  while(best!==origin){
+    const end=point(best);
+    path.unshift(end);
+    best=prev[best];
+    while(best!==origin&&clear(point(prev[best]),end,blocks))best=prev[best];
+  }
+  return path;
+}
+
+export function planWalk(g,o,blocked){
+  const q=g.car;
+  const blocks=g.obstacles.filter(p=>p!==o.b);
+  blocks.push({x:q.x,z:q.z,hw:1.19,hl:2.45,c:cos(q.a),s:sin(q.a)});
+  const goal=blocked&&distance(o,o.goal)>1.1?o.goal:destination(g,o);
+  // Avoid a detour back across the active manoeuvre just to get around a
+  // briefly blocked footpath. The next leg can use the cleared space again.
+  if(o.x*goal.x>0){
+    const keep=min(abs(o.x)-.54,abs(goal.x)-.54,g.route.uturn?3.02:6.83);
+    if(keep>.3)blocks.push({x:0,z:-4,hw:keep,hl:11,c:1,s:0});
+  }
+  o.goal=goal;
+  o.waypoints=clear(o,goal,blocks)?[goal]:detour(o,goal,blocks);
+  o.blockedFor=0;
+  o.speed=o.stride*(.83+g.random()*.38);
+  // A short glance at a destination, never a permanent stop at the end.
+  o.pause=o.waypoints.length?(blocked?0:g.random()*.32):.55;
+}

@@ -231,7 +231,7 @@ export function pavement(route){
     }
     for(const o of [...route.parked,...route.fixtures,...route.posts.map(([x,z])=>({x,z,width:.48,length:.48}))]){
       const h=o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?.14:1.62;
-      c.fillStyle=long?'#1917301b':'#1225381b';
+      c.fillStyle=o.type?(long?'#19173011':'#12253810'):(long?'#1917301b':'#1225381b');
       for(let k=1;k<=4;k++)local({...o,x:o.x+dx*h*k*.21,z:o.z+dz*h*k*.21},()=>{
         c.beginPath();c.roundRect(-o.width*.44,-o.length*.45,o.width*.88,o.length*.90,.21);c.fill();
       });
@@ -239,7 +239,8 @@ export function pavement(route){
   }
   function shadow(q,w,l){
     local(q,()=>{
-      for(const [inflate,alpha] of [[.58,.09],[.32,.19],[.08,.41],[-.16,.62]]){
+      const layers=q.type?[[.56,.055],[.31,.105],[.08,.205],[-.16,.33]]:[[.58,.09],[.32,.19],[.08,.41],[-.16,.62]];
+      for(const [inflate,alpha] of layers){
         c.fillStyle='rgba(9,14,20,'+alpha+')';c.beginPath();
         const a=w+inflate,b=l+inflate;
         if(a<=0||b<=0)continue;
