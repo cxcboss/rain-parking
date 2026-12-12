@@ -217,7 +217,7 @@ button,input{font:inherit;color:inherit}
 :root{
   --night:#15191e;--ink:#171b1d;--panel:#191d21ed;--panel-faint:#171b20e6;--face:#272d32;
   --bay:#ffbd5e;--stage-on:#403427;--glass:#171b20fa;--menu-shade:#06090e8c;
-  --control-width:1320px;--menu-width:624px;--panel-width:min(344px,36vw);--sheet:clamp(216px,30dvh,260px);
+  --control-width:1320px;--menu-width:670px;--panel-width:clamp(312px,34vw,408px);--sheet:clamp(316px,47dvh,452px);
   --column:clamp(44px,12vw,72px);--stroke-strong:2px;--soft-shade:#0c1013bf;--scrim:#080a0e54;
   --seat-wheel:clamp(108px,min(34vw,40dvh),352px);--seat-x:23%;--seat-note:calc(var(--safe-t) + var(--lg) + var(--s2));
   --color-alert:#ba4338;--color-power:#267860;
@@ -269,7 +269,6 @@ button,input{font:inherit;color:inherit}
 .slider i{position:absolute;inset:0;z-index:var(--z-base);transform-origin:bottom;transform:scaleY(0);background:var(--color-power)}
 #pressure i{background:var(--color-alert)}
 .slider b,.slider span{position:relative;flex:none}
-#stageHead,#shopHead{align-items:center;justify-content:space-between}
 #modes{margin-bottom:var(--s2)}
 #series{display:flex;gap:var(--s2);flex:none;margin-bottom:var(--s2)}
 #series .control[aria-pressed=true]{background:var(--stage-on)}
@@ -660,3 +659,219 @@ button,input{font:inherit;color:inherit}
   #mainMenu{gap:var(--s2)}
   #mainMenu .control,#mainMenu #play{height:var(--lg)}
 }
+
+#remark{
+  position:absolute;top:0;left:0;z-index:var(--z-sticky);pointer-events:none;max-width:min(80%,var(--sheet));
+  padding:var(--s2) var(--s3);background:var(--color-surface);color:var(--ink);font-weight:600;
+  border-radius:var(--r-md);font-size:var(--body);line-height:1.4;overflow-wrap:anywhere;box-shadow:0 var(--s1) var(--s3) var(--shadow)
+}
+#remark::after{content:"";position:absolute;top:100%;left:clamp(var(--s4),calc(50% + var(--tip)),100% - var(--s4));transform:translateX(-50%);border:var(--s2) solid transparent;border-top-color:var(--color-surface)}
+#game:is(.atHome,.done,.shopping) #remark{display:none}
+
+/* A shared instrument panel for setup, pause, stage selection and results. */
+dialog{
+  --surface:#181d22;--plate:#242b32;--separator:#37424a;--secondary:#b3c1ca;
+  --display:clamp(32px,6vmin,48px);--compact:420px;--accent-width:4px;
+  --panel-pad:clamp(var(--s3),3vmin,var(--s6));--row-gap:var(--s3);
+  --face:var(--plate);--line:var(--separator);--text-dim:var(--secondary);
+  --select:#ffd08a;--tint:#3b3024;--button:#f6a63d;
+  font-variant-numeric:tabular-nums;
+}
+#results,#stages,#shop{background:var(--surface);color:var(--text);border-color:var(--separator)}
+#results::backdrop,#stages::backdrop{background:var(--soft-shade)}
+dialog .control{border-radius:var(--r-md)}
+dialog .control[data-variant=primary]{border-color:var(--button);background:var(--button)}
+dialog .control[data-variant=ghost]{border:0;background:transparent;color:var(--secondary)}
+dialog .control[aria-pressed=true],#stages .stage[aria-current=true]{color:var(--select);border-color:var(--bay);background:var(--tint)}
+dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-select:text;-webkit-user-select:text}
+#stageHead,#shopHead{display:flex;align-items:center;justify-content:flex-start;margin:0;gap:var(--s3);flex:none}
+#menuTitle,#shopTitle{display:flex;align-items:center;gap:var(--s3);letter-spacing:0}
+#menuTitle::before,#shopTitle::before{content:"";background:var(--bay);width:var(--accent-width);height:var(--s5);border-radius:var(--r-sm)}
+#carCount,#progressCount{font-size:var(--caption);color:var(--secondary);white-space:nowrap}
+#progressCount b{font-weight:600;color:var(--text);margin-left:var(--s1)}
+#backMenu,#carCount{margin-left:auto}
+#stages[open]{gap:var(--row-gap);padding:var(--panel-pad);overflow:auto}
+#stages:not([data-view=browse]),#results{width:min(var(--compact),calc(100% - var(--s6)))}
+#stages[data-view=browse]{overflow:hidden}
+#pauseBody,#layoutBody{display:grid;gap:var(--row-gap);flex:none}
+#pauseInfo{display:grid;gap:var(--s1);padding-bottom:var(--s2)}
+#roundName{font-size:var(--label);font-weight:600}
+#roundState,#modeTip,#layoutTip,#roundTitle{font-size:var(--body);color:var(--secondary);margin:0}
+#roundTitle{font-size:var(--caption)}
+#pauseActions,#pauseLinks,#layouts,#angles,#shopActions{display:flex;gap:var(--s2)}
+#pauseActions button,#pauseLinks button,#layouts button,#tabs button,#shopActions button{flex:1;min-width:0;padding:0 var(--s1)}
+#pauseLinks .control{border:0;background:transparent}
+#pauseLinks .control svg,#pauseActions .control svg{width:var(--s5);color:var(--secondary)}
+#modeTip{font-size:var(--caption);margin-top:calc(-1 * var(--s2));min-height:1.5em}
+#series,#tabs,#modes{margin:0;flex-wrap:nowrap;background:var(--night);padding:var(--s1);gap:var(--s1);border-radius:var(--r-md);flex:none}
+:is(#series,#tabs,#modes) .control{border:none;background:transparent;color:var(--secondary);border-radius:var(--r-sm);padding:0 var(--s1)}
+:is(#series,#tabs,#modes) .control[aria-pressed=true]{background:var(--separator);color:var(--select)}
+#chapters,#subtabs{display:flex;gap:var(--s1);overflow:auto;overscroll-behavior:contain;flex:none}
+:is(#chapters,#subtabs) .control{flex:1 0 auto;border:0;border-radius:var(--r-sm);padding:0 var(--s2);color:var(--secondary);background:transparent;font-weight:500}
+:is(#chapters,#subtabs) .control[aria-pressed=true]{color:var(--bay);background:var(--tint);font-weight:600}
+:is(#chapters,#subtabs,#choices,#stageGrid) .control:focus-visible{outline-offset:calc(-2 * var(--stroke-strong))}
+#stages #stageGrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;scroll-padding:0;align-content:start}
+#stages #stageGrid .stage{grid-template-columns:auto minmax(0,1fr) auto;gap:0 var(--s3);padding:var(--s3);border-color:transparent}
+#stages #stageGrid .stage[aria-current=true]{border-color:var(--bay)}
+.stage .slot{font-size:var(--label);background:transparent;color:var(--secondary)}
+.stage b{color:var(--good);font-size:var(--caption);grid-row:1/3;grid-column:3}
+.stage small{grid-column:2;white-space:nowrap}
+#menuBottom{flex:none}
+#resume,#vibration{width:100%}
+#resume{font-size:var(--label)}
+#stages[data-view=browse] #menuBottom{display:none}
+#layouts .control{flex-direction:column;gap:var(--s3);padding:var(--s5) 0}
+#layouts .control>svg{width:var(--lg);height:var(--lg);stroke-width:1.5}
+#layouts span{display:flex;align-items:center;gap:var(--s1);height:var(--lg)}
+#layouts span svg{width:var(--sm);height:var(--md);padding:var(--s1);border:var(--stroke) solid currentColor;border-radius:var(--r-sm)}
+#vibration.control{background:transparent;border:0;color:var(--text);padding:0;justify-content:space-between}
+#vibration b{color:var(--secondary)}
+#vibration[aria-pressed=true] b{color:var(--bay)}
+#results[open]{display:flex;flex-direction:column;overflow:hidden}
+#recap{padding:var(--panel-pad);gap:var(--s3);overflow:auto}
+#score{font-size:var(--display);line-height:1.1;font-weight:700;letter-spacing:-.04em}
+#stats{align-items:baseline}
+#headline{font-size:var(--title)}
+#review{font-size:var(--label);font-weight:500}
+#actions{margin:0;padding:0 var(--panel-pad) var(--panel-pad);flex:none}
+#actions button[data-variant=primary]{order:1;flex-grow:1.5}
+#actions #choose[data-variant=secondary]{order:-1}
+
+/* The rendered car remains interactive outside the side sheet. */
+#shop[open]{display:flex;flex-direction:column;gap:var(--row-gap);padding:var(--panel-pad);padding-bottom:max(var(--panel-pad),env(safe-area-inset-bottom));overflow:hidden}
+#shopHead{min-height:var(--sm)}
+#specs{display:grid;gap:var(--s1);flex:none}
+#modelName{font-size:var(--title);font-weight:600;line-height:1.3;margin-right:var(--s2);color:var(--select)}
+#bodyType,#figures,#choices small,#swapNotice{font-size:var(--caption);color:var(--secondary)}
+#choices{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);align-content:start;overflow:auto;overscroll-behavior:contain;flex:1}
+#choices .control{padding:var(--s2);min-width:0}
+#choices .model{justify-content:flex-start;text-align:left;gap:var(--s2);padding:var(--s3) var(--s2)}
+#choices .model span{display:grid;min-width:0}
+#choices .model strong,#choices .model small{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#choices .model strong{font-size:var(--body)}
+#choices .model small{font-weight:400}
+#choices .profile{width:38%;height:auto;stroke:none}
+#choices.palette{grid-template-columns:repeat(4,minmax(0,1fr))}
+#choices .swatch{flex-direction:column;height:auto;gap:var(--s1);padding:var(--s1)}
+#choices .swatch i{height:var(--md)}
+#customColor{width:100%;height:100%;min-height:var(--lg)}
+#customPlate{grid-column:1/-1}
+#angles{margin:0;flex:none;align-items:center;flex-wrap:nowrap;padding:0}
+#angles .control{background:var(--plate);border-radius:var(--r-md);border:0;gap:var(--s1)}
+#listen{margin-left:auto}
+#shopBottom{flex:none;display:grid;gap:var(--s2)}
+#swapNotice{color:var(--warn)}
+#shopActions #finish{flex:2}
+@media(hover:hover) and (pointer:fine){
+  dialog .control[data-key]::after{position:static;background:transparent;border-color:currentColor;color:inherit}
+  #backMenu[data-key]::after{display:grid}
+  #angles .control{padding:0 var(--s2)}
+  dialog .control:not(:disabled):hover{border-color:var(--secondary);opacity:.9}
+}
+@media(max-width:620px){
+  #stages #stageGrid{grid-template-columns:minmax(0,1fr)}
+  #stages #stageGrid .stage{padding:var(--s2)}
+  #stageHead{gap:var(--s2)}
+  #menuTitle,#shopHead #shopTitle{font-size:var(--label)}
+  #score{font-size:var(--s8)}
+  #headline{font-size:var(--s5)}
+  #actions .control[data-key]::after{display:none}
+}
+@media(max-aspect-ratio:114/100){
+  #shop[open]{--row-gap:var(--s2);border-radius:var(--r-lg) var(--r-lg) 0 0;padding-top:var(--s3)}
+  #shopHead{display:none}
+  #specs{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--s2);justify-content:space-between}
+  #modelName{font-size:var(--label)}
+  #choices.fleet{grid-template-columns:repeat(6,minmax(136px,1fr));grid-template-rows:repeat(2,auto);grid-auto-flow:column}
+  #choices .model{padding:var(--s2)}
+  #choices.palette{grid-template-columns:repeat(12,minmax(68px,1fr))}
+  #angles{order:-1}
+  #shop:has(#subtabs:not([hidden])) #figures{display:none}
+  #swapNotice{display:none}
+}
+@media(max-height:540px){
+  dialog{--row-gap:var(--s2);--panel-pad:var(--s3)}
+  #menuTitle,#modelName{font-size:var(--label)}
+  #stages:not([data-view=browse]) #menuBottom{position:sticky;bottom:0;background:var(--surface)}
+  #stages[data-view=browse]{display:grid;grid-template-columns:35% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #stageHead{grid-column:1/3}
+  #stages #stageGrid{grid-column:2;grid-row:2;grid-template-columns:minmax(0,1fr)}
+  #series{padding:0;background:transparent}
+  #stages #series{grid-column:1;grid-row:2;flex-direction:column;align-self:start;gap:0}
+  #chapters{grid-row:2;grid-column:1;align-self:stretch;margin-top:calc(2 * var(--lg) + var(--s2));flex-wrap:wrap;align-content:start}
+  #chapters .control{font-size:var(--caption);padding:0 var(--s1)}
+  #shopHead,#figures,#swapNotice{display:none}
+  #shop[open]{gap:var(--s1);padding:var(--s2)}
+  #choices .model{padding:var(--s1)}
+  #shopActions,#angles{gap:var(--s1)}
+  #angles .control{padding:0 var(--s1)}
+  #layouts .control{flex-direction:row;padding:var(--s1)}
+  #layoutTip{font-size:var(--caption)}
+}
+
+/* Button steering. Preserve the turning wheel and centre horn in the cabin. */
+#arrows,.buttons:not(.inside) #steer{display:none}
+#game.buttons:not(.shopping) #arrows{
+  --turn-btn:clamp(48px,15vw,80px);
+  display:grid;grid-template-columns:repeat(2,var(--turn-btn));gap:var(--s2);flex:none;position:relative;pointer-events:auto;
+}
+#arrows .control{touch-action:none;padding:0;height:clamp(60px,11dvh,80px);background:var(--panel)}
+#arrows .control svg{width:var(--s7);height:var(--s7)}
+#arrows .control.held{background:var(--bay);color:var(--ink)}
+#lockScale{grid-column:span 2;position:relative;height:var(--s2);background:var(--soft-shade);border-radius:var(--r-sm);pointer-events:none}
+#lockScale::before{content:"";position:absolute;left:50%;height:100%;width:var(--stroke-strong);background:var(--thread)}
+#direction{display:block;width:10%;height:100%;margin:auto;background:var(--bay);border-radius:var(--r-sm)}
+#game.buttons:not(.inside) #hornSlot{bottom:calc(100% + var(--s3));left:0}
+#game.buttons.inside:not(.shopping) #controls{left:var(--safe-l)}
+#game.buttons.inside:not(.shopping) #steer{position:absolute;left:19%;bottom:calc(100% + var(--s2));transform:translateX(-50%)}
+#game.buttons.inside:not(.shopping) #wheel{width:clamp(72px,17vmin,168px);height:clamp(72px,17vmin,168px);pointer-events:none}
+@media(max-width:380px){
+  #game.buttons #controls{gap:var(--s1)}
+  #game.buttons:not(.shopping) #arrows{--turn-btn:var(--lg);gap:var(--s1)}
+  #game.buttons:not(.real) #dash,#game.buttons:not(.real) .velocity,#game.buttons .brake{width:var(--lg)}
+  #game.buttons:not(.real) #pedals{--pedal-w:clamp(60px,20vw,72px);gap:var(--s1)}
+}
+@media(max-height:420px){
+  #game.buttons:not(.shopping) #arrows{--turn-btn:clamp(48px,11vw,72px)}
+  #game.buttons.inside:not(.shopping) #steer{left:31%;bottom:0}
+}
+@media(max-height:420px) and (max-width:620px) and (orientation:landscape){
+  #game.buttons.inside:not(.shopping) #steer{left:calc(2 * var(--lg) + var(--lg));bottom:var(--s2)}
+  #game.buttons.inside:not(.shopping) #wheel{width:var(--lg);height:var(--lg)}
+  #game.buttons.inside #steer #horn{width:var(--lg);height:var(--lg)}
+  #game.buttons.inside:not(.shopping) #arrows{--turn-btn:clamp(44px,9vw,52px)}
+  #game.buttons.inside:not(.shopping) #steer #hornSlot{pointer-events:auto}
+  #game.buttons:not(.inside) #hornSlot{bottom:var(--s1);left:calc(2 * clamp(48px,11vw,72px) + var(--s4))}
+}
+#stages #stageGrid{grid-auto-rows:max-content}
+#stages #stageGrid .stage{line-height:1.4;min-height:calc(var(--lg) + var(--s3))}
+#stages #stageGrid .stage small{line-height:1.5}
+#stages #stageGrid .stage b{font-weight:500}
+@media(max-width:620px){
+  #chapters{display:grid;grid-template-columns:repeat(3,1fr)}
+  #chapters .control{padding:0 var(--s1)}
+}
+@media(max-height:540px){
+  #stages[data-view=pause]{width:min(620px,calc(100% - var(--s6)))}
+  #pauseBody{grid-template-columns:1fr 1fr;gap:var(--s2) var(--s4)}
+  #pauseInfo,#pauseActions{grid-column:1;align-self:center;padding:0}
+  #modes,#modeTip{grid-column:2;grid-row:1}
+  #modes{align-self:start}
+  #modeTip{margin-top:calc(var(--lg) + var(--s3))}
+  #pauseLinks{grid-column:2;grid-row:2}
+  #stages:not([data-view=browse]) #menuBottom{position:static}
+  #pauseBody .control{font-size:var(--caption)}
+  #pauseBody .control svg{display:none}
+  #stages #chapters{display:flex}
+  #stages #chapters[hidden]{display:none}
+  #choices .model{min-height:calc(var(--lg) + var(--s1))}
+  #shop:has(#subtabs:not([hidden])) #specs{display:none}
+}
+@media(max-aspect-ratio:114/100){
+  #game.buttons.inside:not(.shopping) #steer{left:18%;bottom:calc(clamp(60px,11dvh,80px) + var(--s4))}
+  #game.buttons.inside:not(.shopping) #wheel{width:clamp(46px,calc(16dvh - var(--lg)),84px);height:clamp(46px,calc(16dvh - var(--lg)),84px)}
+  #game.buttons.inside #steer #horn{width:var(--lg);height:var(--lg)}
+}
+#outputSpec,#plateTip{color:var(--secondary);font-size:var(--caption)}
+#plateTip{grid-column:1/-1;user-select:text;-webkit-user-select:text}
+@media(max-height:755px),(max-aspect-ratio:114/100){#outputSpec{display:none}}

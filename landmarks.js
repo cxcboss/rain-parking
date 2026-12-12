@@ -24,7 +24,7 @@ function canopy(m,w,d,h,col){
   m.block(0,h-.055,d*.39,w*.89,.034,.038,0xffd892,M.LIT);
 }
 function stall(m,w,d,seed){
-  const trim=seed%2?0xab2618:0x138777;
+  const trim=[0xaa2617,0x188071,0xe18a16,0x882831,0x245867,0xda6029][seed%6];
   canopy(m,w,d,2.25,trim);
   const f=d*.5-.114;
   m.block(0,.476,f-.42,w*.92,.93,.791,trim);
@@ -192,6 +192,7 @@ export function facade(m,r,z,orientation){
         sign(b,prop==='cinema'?61:62,x,1.731,.137,3.77,2.527);
       }else{
         elevatorAt(b,s*1.352,2.209,accent);
+
         for(let j=0;j<12;j++)b.block(s*(2.63+.163*j),1.61,.096,.078,3.185,.086,0xad885a);
         sign(b,s>0?54:28,s*3.537,1.74,.154,1.773,.442);
       }
@@ -224,6 +225,7 @@ export function facade(m,r,z,orientation){
 function elevatorAt(b,x,w,accent){
   const m=new Mesh();
   elevator(m,w,3.074,.057,accent);
+  if(x>0)sign(m,79,0,2.739,.202,2.115,.643);
   b.join(m,x);
 }
 function stop(m,w){

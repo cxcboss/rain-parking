@@ -10,10 +10,11 @@ export class Camera{
     this.kind=kind;this.w=w;this.h=h;this.inset=true;
     this.rear=kind!=='bird'&&kind!=='front';
     const mirror=kind==='mirror',bird=kind==='bird';
-    const [x,z]=at(q,side*.937,bird?0:side?-.69:mirror?.76:this.rear?2.166:-2.166);
+    const {spec}=g;
+    const [x,z]=at(q,side*.937*spec.sx,(bird?0:side?-.69:mirror?.76:this.rear?2.166:-2.166)*spec.sz);
     const a=q.a+(this.rear?Math.PI:0)-side*.22,s=sin(a),c=cos(a);
     const angle=bird?Math.PI/2:side?.27:mirror?.119:.59,p=sin(angle),b=cos(angle);
-    this.eye=[x,bird?9.3:side?1.027:mirror?1.30:.82,z];
+    this.eye=[x,bird?9.3:side?spec.eye-.157:mirror?spec.eye+.116:.82,z];
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
     this.v=bird?.516:side?.385:mirror?.227:.745;this.u=this.v*w/h;
     if(bird&&g.hint>0){
@@ -35,8 +36,8 @@ export class Camera{
       this.u=portrait?.377:Math.max(.507,r*.25);
       this.v=this.u/r;
       this.offset=portrait?.063:-.087;
-      const distance=7+(this.dolly||0);
-      this.eye=[0,.678+distance*p,distance*b];
+      const distance=7+(this.dolly||0)+max(0,g.spec.length-4.41)*1.4+max(0,g.spec.eye-1.28)*1.35;
+      this.eye=[0,.678+max(0,g.spec.eye-1.18)*.58+distance*p,distance*b];
       this.projection();return;
     }
     const BAY=g.route.bay,dx=BAY.x-q.x,dz=BAY.z-q.z;
@@ -57,11 +58,11 @@ export class Camera{
         const a=q.a+this.orbit,s=sin(a),c=cos(a),p=.203,b=Math.sqrt(1-p*p);
         this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
         this.v=.244;this.u=this.v*r;this.offset=0;
-        this.eye=sub([q.x,.654,q.z],mul(this.front,max(6.66,2.85/this.u)));
+        this.eye=sub([q.x,.654+max(0,g.spec.eye-1.18)*.6,q.z],mul(this.front,max(6.66,2.85/this.u)*max(.91,g.spec.sz)));
       }else{
-        const [x,z]=at(q,-.335+look*.106,.095);
+        const [x,z]=at(q,(-.335+look*.106)*g.spec.sx,.095*g.spec.sz);
         const a=q.a+look*1.17,s=sin(a),c=cos(a),p=.148,b=Math.sqrt(1-p*p);
-        this.eye=[x,1.184,z];this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
+        this.eye=[x,g.spec.eye,z];this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
         this.u=clip(r*.662,.64,1.38);this.v=clip(this.u/r,.51,1.02);this.offset=.16;
       }
       this.initial=false;this.projection();return;

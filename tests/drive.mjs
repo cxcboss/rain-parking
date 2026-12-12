@@ -16,28 +16,29 @@ try{
   p.setDefaultTimeout(12500);
   const id=k=>p.locator('#'+k),click=k=>id(k).click(),read=k=>id(k).textContent();
   const snap=k=>p.screenshot({path:dir+'/'+name+'-'+k+'.jpg',quality:91});
-  const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled());await click('play')};
+  const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled());await click('play');if(await id('layouts').isVisible())await click('resume')};
   await p.clock.install();await p.goto(origin);await ready();
   assert.equal(await p.locator('.stage').count(),60);
   assert.ok(await id('forward').isVisible());assert.ok(!await id('gas').isVisible());
   await p.keyboard.press('f');await p.waitForSelector('#beacon:not([hidden])');
   assert.equal(await read('beacon'),'B101');
   await click('garage');
-  await click('tabplate');await id('customPlate').fill('粤B·67890');
+  await click('exterior');await click('tabplate');await id('customPlate').fill('粤B·67890');
   await p.waitForTimeout(230);await snap('plate');
   await p.mouse.move(182,352);await p.mouse.down();
   await p.mouse.move(422,352,{steps:9});await p.mouse.up();
   assert.ok(await id('shop').isVisible());
   await click('tabfinish');await click('choice1');
   for(const [tab,n] of [['paint',4],['rim',2],['sticker',2],['kit',1],['trim',1],['wheel',3],['charm',2]]){
+    if(tab==='trim')await click('interior');
     await click('tab'+tab);await click('choice'+n);await p.waitForTimeout(115);
     if(tab==='rim'||tab==='charm')await snap(tab);
   }
-  await p.keyboard.press('Escape');
+  await click('finish');
   await click('levels');await click('real');await click('resume');
   await p.reload();await ready();
   assert.ok(await id('gas').isVisible());assert.ok(!await id('forward').isVisible());
-  await click('garage');await click('tabplate');
+  await click('garage');await click('exterior');await click('tabplate');
   assert.equal(await id('customPlate').inputValue(),'粤B67890');
   await click('tabfinish');assert.equal(await id('choice1').getAttribute('aria-pressed'),'true');
   await click('tabpaint');

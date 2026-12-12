@@ -82,9 +82,10 @@ ${practical}
 uniform float showroom,finish,indoor,evening,night;
 uniform vec3 eye;
 uniform vec4 car;
+uniform vec2 bodyScale;
 uniform float pass,cut,brake,reverse,opacity;
 varying vec3 P,N,C,K;
-vec2 bodyFrame(vec2 p) {vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)));}
+vec2 bodyFrame(vec2 p) {vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)))/bodyScale;}
 vec3 reflections(vec3 r,float blur){
   vec2 uv=vec2(atan(r.x,-r.z)*.15915494+.5,.5+asin(clamp(r.y,-1.,1.))*.3183099);
   return texture2D(studio,uv,blur).rgb;
@@ -280,12 +281,13 @@ varying vec2 world;
 uniform sampler2D deck,ripple,mirror;
 uniform vec3 eye;
 uniform vec4 car;
+uniform vec2 bodyScale;
 uniform vec2 resolution;
 ${practical}
 uniform float street,reverse,brake,settled,rear,night,indoor,evening,shine,preview;
 uniform vec4 bay;
 uniform vec2 bounds;
-vec2 bodyFrame(vec2 p){vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)));}
+vec2 bodyFrame(vec2 p){vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)))/bodyScale;}
 float sq(float x){return x*x;}
 void main(){
   if(preview<.5&&(world.y<frontLimit||world.y>5.82||(street<.5&&abs(world.x)>11.5)))discard;

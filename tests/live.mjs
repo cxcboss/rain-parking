@@ -39,6 +39,7 @@ try{
   for(let i=0;i<9;i++)await page.keyboard.press('ArrowLeft');
   await shot('rear');
   await id('customize').click();
+  await id('exterior').click();await id('tabpaint').click();
   await id('choice3').click();
   for(let i=0;i<4;i++)await id('before').click();
   await shot('garage');
@@ -47,7 +48,7 @@ try{
   assert.equal(await page.locator('.stage:visible').count(),10);
   await id('race10').waitFor();
   await shot('race');
-  await id('resume').click();
+  await id('backMenu').click();
   await id('pick').click();
   assert.equal(await page.locator('.stage').count(),60);
   await id('stage03').click();await id('controls').waitFor();

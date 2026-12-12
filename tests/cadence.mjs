@@ -31,7 +31,8 @@ try{
   let view=0;
   for(const [stage,mode] of [[1,0],[1,1],[3,1],[22,0],[22,1],[60,0],[60,1]]){
     if(entries<stage)continue;
-    await p.locator('#levels').click();
+    await p.locator('#levels').click();await p.locator('#browse').click();
+    await p.locator('#chapter'+Math.ceil(stage/10)).click();
     await p.locator('#stage'+String(stage).padStart(2,'0')).click();
     while(view!==mode){await p.keyboard.press('c');view=(view+1)%3}
     await p.waitForTimeout(700);

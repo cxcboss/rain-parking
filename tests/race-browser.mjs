@@ -59,7 +59,7 @@ try{
   await shot('lost');
   await click('repeat');await tick(300);
   assert.ok(!await id('results').isVisible());
-  await click('levels');await click('dailyTab');await click('stage02');await tick(120);
+  await click('levels');await click('browse');await click('dailyTab');await click('stage02');await tick(120);
   assert.equal(await read('goal'),'倒入');
   assert.deepEqual(errors,[]);
   console.log(tag,'PASS race 10/10, two series, hint, loss, pause and retry',base);

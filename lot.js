@@ -6,7 +6,8 @@ export const mix=(a,b,t)=>a+(b-a)*t;
 export const wrap=a=>Math.atan2(sin(a),cos(a));
 export const stepTo=(a,b,d)=>a+clip(b-a,-d,d);
 export const rnd=(seed=1331)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-export const CAR={half:0.943,halfL:2.201,arm:1.292,base:2.64,maxSteer:32*RAD};
+import {vehicle} from './vehicles.js';
+export const CAR=vehicle('gt');
 import {newContest,pursue,selectBay,signal} from './contest.js';
 import {STAGES} from './levels.js';
 import {driver,pass} from './traffic.js';
@@ -32,25 +33,25 @@ function layout(route){
   }
   return obstacles;
 }
-export function centre(p){
-  return {x:p.x+sin(p.a)*CAR.arm,z:p.z-cos(p.a)*CAR.arm,a:p.a};
+export function centre(p,spec=CAR){
+  return {x:p.x+sin(p.a)*spec.arm,z:p.z-cos(p.a)*spec.arm,a:p.a,spec};
 }
 export function at(q,x,z){
   return [q.x+x*cos(q.a)-z*sin(q.a),q.z+x*sin(q.a)+z*cos(q.a)];
 }
 // Constant curvature over the rear axle's signed arclength. The sinc form
 // approaches a straight line continuously, including around centre steering.
-export function arc(p,ds,steer){
-  const h=ds*tan(steer)*.5/CAR.base, d=ds*(abs(h)<1e-5?1-h*h/6:sin(h)/h);
+export function arc(p,ds,steer,spec=CAR){
+  const h=ds*tan(steer)*.5/spec.base, d=ds*(abs(h)<1e-5?1-h*h/6:sin(h)/h);
   return {x:p.x+d*sin(p.a+h),z:p.z-d*cos(p.a+h),a:wrap(p.a+2*h)};
 }
-export function startPose(index){
+export function startPose(index,spec=CAR){
   const {x,z,a}=STAGES[index].start;
-  return {x:x-sin(a)*CAR.arm,z:z+cos(a)*CAR.arm,a};
+  return {x:x-sin(a)*spec.arm,z:z+cos(a)*spec.arm,a};
 }
 // OBB SAT. For disjoint boxes, the largest separating gap is a conservative
 // lower bound on distance, used only for the approach alarm.
-export function gap(q,b,hw=CAR.half,hl=CAR.halfL){
+export function gap(q,b,hw=q.spec?.half??CAR.half,hl=q.spec?.halfL??CAR.halfL){
   const x=b.x-q.x,z=b.z-q.z,c=cos(q.a),s=sin(q.a);
   const co=abs(c*b.c+s*b.s),si=abs(s*b.c-c*b.s);
   return max(
@@ -90,33 +91,39 @@ function sideGap(a,b){
 }
 export const polygonGap=(a,b)=>max(sideGap(a,b),sideGap(b,a));
 // The front tyres pivot separately, avoiding an invisible solid bar at full lock.
+export function wheelAngle(turn,side,spec){
+  const slope=tan(turn);
+  return Math.atan(slope/(1-side*spec.track*slope/spec.base));
+}
 function tyres(q,turn){
+  const spec=q.spec||CAR;
   if(abs(turn)<.009)return [];
   return [-1,1].map(side=>{
-    const [x,z]=at(q,side*.791,-1.348);
-    return worldShape(x,z,cos(q.a+turn),sin(q.a+turn),.114,.342,false);
+    const [x,z]=at(q,side*spec.track,-spec.front),a=q.a+wheelAngle(turn,side,spec);
+    return worldShape(x,z,cos(a),sin(a),.114,.342,false);
   });
 }
 export function clearance(q,turn,obstacles){
+  const spec=q.spec||CAR;
   let d=99,obj=null,hull,wheels,chocks;
   for(const b of obstacles){
     // Reject distant pairs by the circumradii before doing oriented SAT.
-    const r=b.hw+b.hl+3.22+max(0,d);
+    const r=b.hw+b.hl+3.5+max(0,d);
     if(abs(q.x-b.x)>r||abs(q.z-b.z)>r)continue;
     let g=gap(q,b);
     if(b.low&&g<.62){
       // Only the lower slice of a tyre reaches an 88 mm rubber stop.
       if(!chocks){
         chocks=[];
-        for(const z of [-1.348,CAR.arm])for(const side of [-1,1]){
-          const [x,y]=at(q,side*.791,z),a=q.a+(z<0?turn:0);
+        for(const z of [-spec.front,spec.arm])for(const side of [-1,1]){
+          const [x,y]=at(q,side*spec.track,z),a=q.a+(z<0?wheelAngle(turn,side,spec):0);
           chocks.push(worldShape(x,y,cos(a),sin(a),.11,.23,false));
         }
       }
       g=Infinity;
       for(const poly of chocks)g=min(g,polygonGap(poly,b.outline));
     }else if(g<.62){
-      hull??=worldShape(q.x,q.z,cos(q.a),sin(q.a));
+      hull??=worldShape(q.x,q.z,cos(q.a),sin(q.a),q.spec?.half,q.spec?.halfL);
       wheels??=tyres(q,turn);
       g=polygonGap(hull,b.outline);
       for(const poly of wheels)g=min(g,polygonGap(poly,b.outline));
@@ -126,7 +133,7 @@ export function clearance(q,turn,obstacles){
   return {d,obj};
 }
 function contact(q,turn,obstacle){
-  const b=obstacle.outline,shape=worldShape(q.x,q.z,cos(q.a),sin(q.a));
+  const b=obstacle.outline,shape=worldShape(q.x,q.z,cos(q.a),sin(q.a),q.spec?.half,q.spec?.halfL);
   let distance=Infinity,point=null;
   function closest(a,b){
     for(const p of a)for(let i=0,j=b.length-1;i<b.length;j=i++){
@@ -152,7 +159,11 @@ export function inspect(q,turn,bay){
     left=min(left,w+px);right=min(right,w-px);
     front=min(front,l+pz);rear=min(rear,l-pz);
   }
-  for(const [px,pz] of coachOutline)include(u+px*c-pz*s,v+px*s+pz*c);
+  const spec=q.spec||CAR;
+  for(const [x,z] of coachOutline){
+    const px=x*spec.sx,pz=z*spec.sz;
+    include(u+px*c-pz*s,v+px*s+pz*c);
+  }
   for(const poly of tyres(q,turn))for(const [px,pz] of poly){
     include((px-bay.x)*cs+(pz-bay.z)*sn,(pz-bay.z)*cs-(px-bay.x)*sn);
   }
@@ -222,14 +233,14 @@ function react(g,o){
 function moveTraffic(g,dt,idle=false){
   let moved=false;
   const c=abs(cos(g.car.a)),s=abs(sin(g.car.a));
-  const halfX=c*CAR.half+s*CAR.halfL,halfZ=s*CAR.half+c*CAR.halfL;
+  const halfX=c*g.spec.half+s*g.spec.halfL,halfZ=s*g.spec.half+c*g.spec.halfL;
   for(const o of g.traffic){
     o.walking=false;
     if(!idle&&o.response)react(g,o);
     if(o.wait||o.yielding||g.seconds<o.delay||idle&&!o.roam&&!o.cycle)continue;
     const {b}=o;
     if(o.response==='push'&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
-      g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
+      g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
     }
     if(o.feint&&!o.retreat&&o.path===o.distance){
       o.retreat=true;o.pace=0;o.delay=g.seconds+.58;continue;
@@ -261,7 +272,7 @@ function moveTraffic(g,dt,idle=false){
       if(stream.pace===0){
         o.pace=0;o.steering=stream.steer;
         if(g.seconds>o.nextBeep&&gap(g.car,b)<3.2){
-          g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+3.5+g.random()*2;
+          g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+3.5+g.random()*2;
         }
         continue;
       }
@@ -290,7 +301,7 @@ function moveTraffic(g,dt,idle=false){
       if(!o.type)o.blockedFor+=dt;
       if(o.type)o.pace=0;
       if(o.cycle)o.closeWait+=dt;
-      if(o.cycle&&g.seconds>o.nextBeep){g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4}
+      if(o.cycle&&g.seconds>o.nextBeep){g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4}
       continue;
     }
     const probe={x,z,a:facing};
@@ -326,8 +337,9 @@ function moveTraffic(g,dt,idle=false){
 }
 const stopInput={drive:0,steer:0,brake:false};
 export class Drive {
-  constructor(index=0,random=Math.random){this.random=random;this.reset(index)}
-  reset(index=this.index){
+  constructor(index=0,random=Math.random,id){this.random=random;this.spec=vehicle(id);this.reset(index)}
+  reset(index=this.index,id=this.spec.id){
+    this.spec=vehicle(id);
     const route=STAGES[index];
     this.route=route.race?{...route}:route;
     this.traffic=route.actors.map(o=>actor(o,this.random));
@@ -335,14 +347,14 @@ export class Drive {
     this.touchStop=0;this.hint=0;this.lastMotion=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
     this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
-    this.index=index; this.pose=startPose(index);this.contact=null;
+    this.index=index; this.pose=startPose(index,this.spec);this.contact=null;
     this.seconds=0; this.speed=0; this.steer=0; this.gear=0; this.travel=0;
     this.shifts=0; this.hold=0; this.state='ready'; this.hit=null; this.brake=false;this.cancelled=false;
     this.refresh();
   }
   clear(q,turn){return clearance(q,turn,this.obstacles)}
   refresh(){
-    this.car=centre(this.pose); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
+    this.car=centre(this.pose,this.spec); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
   }
   get ended(){return this.state==='lost'||this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
   locate(){
@@ -409,7 +421,7 @@ export class Drive {
   }
   update(duration,input=stopInput){
     if(this.ended) return;
-    const real=!!input.real;
+    const real=!!input.real,spec=this.spec;
     this.hint=max(0,this.hint-duration);
     if(input.drive||input.brake)this.cancelled=false;
     if(this.contest&&this.state==='ready')this.state='driving';
@@ -417,7 +429,7 @@ export class Drive {
     // Never leap over an obstacle after a delayed compositor frame.
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
       const dt=min(left,1/120);
-      const target=clip(input.steer||0,-1,1)*CAR.maxSteer;
+      const target=clip(input.steer||0,-1,1)*spec.maxSteer;
       const turn=stepTo(this.steer,target,dt*(target===0?1.65:1.16));
       if(turn!==this.steer){
         const near=this.clear(this.car,turn);
@@ -443,21 +455,24 @@ export class Drive {
       this.brake=!!input.brake||opposite||!dir;
       // In drive or reverse an unloaded drivetrain tends toward walking pace.
       const pressure=clip(Number(input.brake)||0),throttle=clip(abs(input.drive||0));
-      const goal=this.brake?0:real?dir*(.52+throttle*(dir<0?1.73:2.62)):input.drive*(dir<0?1.50:1.86);
-      const accel=real?(opposite?3.5:pressure?.24+pressure*5.7:abs(goal)<abs(this.speed)?.54:.74+1.52*throttle)
-        :input.brake?6.7:opposite?4.15:!dir?3.1:abs(goal)<abs(this.speed)?2.2:1.55;
+      const top=dir<0?spec.reverse:spec.forward;
+      const full=dir<0?spec.realReverse:spec.realForward;
+      const goal=this.brake?0:real?dir*(spec.creep+throttle*(full-spec.creep)):input.drive*top;
+      const accel=real?(opposite?3.5*spec.braking:pressure?(.24+pressure*5.7)*spec.braking:
+          abs(goal)<abs(this.speed)?.54:(.74+1.52*throttle)*(spec.accel/1.55))
+        :input.brake?6.7*spec.braking:opposite?4.15*spec.braking:!dir?3.1*spec.braking:abs(goal)<abs(this.speed)?2.2:spec.accel;
       const newV=stepTo(this.speed,goal,accel*dt), ds=(this.speed+newV)*dt*.5;
       this.speed=newV;
       if(ds!==0){
-        const dest=arc(this.pose,ds,this.steer), nearest=this.clear(centre(dest),this.steer);
+        const dest=arc(this.pose,ds,this.steer,spec), nearest=this.clear(centre(dest,this.spec),this.steer);
         if(nearest.d<=0){
           // Bracket first contact to <0.1 mm. Keep the last separated pose.
           let lo=0,hi=1;
           for(let i=0;i<9;i++){
             const m=(lo+hi)*.5;
-            if(this.clear(centre(arc(this.pose,ds*m,this.steer)),this.steer).d>0)lo=m;else hi=m;
+            if(this.clear(centre(arc(this.pose,ds*m,this.steer,spec),spec),this.steer).d>0)lo=m;else hi=m;
           }
-          this.pose=arc(this.pose,ds*lo,this.steer); this.travel+=ds*lo;
+          this.pose=arc(this.pose,ds*lo,this.steer,spec); this.travel+=ds*lo;
           const impact=abs(this.speed);
           this.speed=0;this.brake=true;this.hold=0;this.refresh();
           if(nearest.obj.low){
@@ -480,8 +495,8 @@ export class Drive {
         }
         this.pose=dest;this.travel+=ds;
         if(this.blocked&&(nearest.d>.055||nearest.obj!==this.blocked&&
-          clearance(centre(dest),this.steer,[this.blocked]).d>.055))this.blocked=null;
-        this.car=centre(this.pose);this.near=nearest;this.fit=inspect(this.car,this.steer,this.route.bay);
+          clearance(centre(dest,this.spec),this.steer,[this.blocked]).d>.055))this.blocked=null;
+        this.car=centre(this.pose,this.spec);this.near=nearest;this.fit=inspect(this.car,this.steer,this.route.bay);
       }
       // Remember the approach through the mouth even when a parallel park
       // ends with a short correction in the opposite gear.

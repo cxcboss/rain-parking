@@ -2,8 +2,9 @@ import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
 const shortcuts={play:'Enter',rush:'B',pick:'L',customize:'G',music:'M',mode:'T',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
   feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',gearP:'1',gearR:'2',gearD:'3',pressure:'Space',gas:'W',
-  repeat:'R',resume:'Esc',before:'←',after:'→'};
+  listen:'H',repeat:'R',left:'A',right:'D',cancelShop:'Esc',backMenu:'Esc',before:'←',after:'→'};
 const icons={
+  pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
   race:'<path d="M4 21V4m0 1c5-5 10 4 16-1v10c-6 5-11-4-16 1"/><path fill="currentColor" stroke="none" d="M4 5q2-2 4-.9v5Q6 8 4 10zm4 4 4 1.6v5L8 14zm4-3.4 4 1v5l-4-1zm4 6q2 .2 4-1.6v5q-2 1.8-4 1.6z"/>',
   play:'<path fill="currentColor" stroke="none" d="M5 4a1.5 1.5 0 0 1 2.28-1.28l13 8a1.5 1.5 0 0 1 0 2.56l-13 8A1.5 1.5 0 0 1 5 20Z"/>',
   shop:'<path d="M2 20V8l10-5 10 5v12M6 20V10h12v10M6 13h12M6 16h12"/>',
@@ -36,7 +37,7 @@ export function button(parent,id,name,content,variant='ghost',onClick=null,css='
   b.setAttribute('aria-label',name);b.innerHTML=content;
   if(shortcuts[id]){
     b.dataset.key=shortcuts[id];
-    b.setAttribute('aria-keyshortcuts',({levels:'Escape',resume:'Escape',before:'ArrowLeft',after:'ArrowRight'})[id]||shortcuts[id]);
+    b.setAttribute('aria-keyshortcuts',({levels:'Escape',cancelShop:'Escape',backMenu:'Escape',before:'ArrowLeft',after:'ArrowRight'})[id]||shortcuts[id]);
   }
   if(onClick){
     // A held accelerator may be covered by the result dialog mid-press.
@@ -84,9 +85,12 @@ function axis(x,range,dead){
   return Math.sign(x)*v*(.60+.40*v);
 }
 export class Inputs{
-  constructor({wake,step,interrupt,available,shift}){
+  constructor({wake,step,interrupt,available,shift,touch}){
     this.wake=wake;this.step=step;this.interrupt=interrupt;this.available=available;
+    this.touch=touch;this.buttons=false;this.nudge=null;
     this.nodes={
+      left:button('arrows','left','向左打方向',icon('left'),'secondary'),
+      right:button('arrows','right','向右打方向',icon('right'),'secondary'),
       wheel:button('steer','wheel','方向盘',steering,'ghost',null,'wheel'),
       forward:button('pedals','forward','前进',foot('D','up'),'secondary',null,'pedal'),
       reverse:button('pedals','reverse','倒车',foot('R','down'),'primary',null,'pedal'),
@@ -143,6 +147,10 @@ export class Inputs{
       f.cy=r.y+r.height/2;f.start=this.turn;f.rotation=0;f.last=Math.atan2(f.y-f.cy,f.x-f.centre);
     }
     try{b.setPointerCapture(e.pointerId)}catch{return}
+    if(id==='left'||id==='right'){
+      this.nudge=null;f.at=performance.now();
+    }
+    this.touch?.(id);
     this.fingers.set(e.pointerId,f);this.updateFinger(f,e);this.refresh();
   }
   updateFinger(f,e){
@@ -188,9 +196,20 @@ export class Inputs{
       });
       if(i>=0)this.selectGear(this.ratios[i]);
     }
-    this.fingers.delete(e.pointerId);this.refresh();
+    this.fingers.delete(e.pointerId);
+    // Keep a short tap perceptible even when down/up land in the same frame.
+    if(f.at!==undefined&&performance.now()-f.at<92&&!this.turning())this.nudge={id:f.id,until:f.at+92};
+    this.refresh();
+  }
+  turning(){
+    for(const f of this.fingers.values())if(f.at!==undefined)return true;
+    return false;
+  }
+  tick(){
+    if(this.nudge&&performance.now()>=this.nudge.until){this.nudge=null;this.refresh()}
   }
   clear(reset=false){
+    this.nudge=null;
     const hits=[...this.fingers];this.fingers.clear();this.down.clear();
     for(const [id,f] of hits)try{if(f.b.hasPointerCapture(id))f.b.releasePointerCapture(id)}catch{}
     this.locked=false;if(reset)this.selected=0;this.refresh();
@@ -207,6 +226,7 @@ export class Inputs{
       if(f.id==='wheel')wheel=f.axis;
       if(isPedal(f.id)){one=f.axis;power=f.gas}
     }
+    if(this.nudge&&!flags.has('left')&&!flags.has('right'))flags.add(this.nudge.id);
     for(const [id,b] of Object.entries(this.nodes))b.classList.toggle('held',flags.has(id));
     const d=flags.has('forward'),r=flags.has('reverse');
     if(d&&r)this.locked=true;
@@ -226,11 +246,11 @@ export class Inputs{
         b.querySelector('i').style.transform='scaleY('+value+')';b.querySelector('b').textContent=percent;
       }
     }
-    this.current.steer=wheel??((Number(flags.has('right'))-Number(flags.has('left')))||one);
+    this.current.steer=wheel??((Number(flags.has('right'))-Number(flags.has('left')))||(this.buttons?0:one));
   }
   render(turn,hint){
     this.turn=turn;const mark=Math.round(turn*(this.inside?244.8:112));
-    if(this.mark!==mark){this.rim.style.transform='rotate('+mark+'deg)';this.mark=mark}
+    if(this.mark!==mark){this.rim.style.transform='rotate('+mark+'deg)';this.mark=mark;if(this.buttons)el('direction').style.transform='translateX('+Math.round(turn*450)+'%)'}
     const state=hint>0?'right':hint<0?'left':'none';
     if(this.state!==state){this.nodes.wheel.dataset.direction=state;this.state=state}
   }

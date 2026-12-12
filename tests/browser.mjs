@@ -52,6 +52,7 @@ async function run(name){
       await page.locator('#game[aria-busy="false"]').waitFor();
       assert.equal(await page.locator('#camera').isEnabled(),true,'WebGL required');
       await page.locator('#play').click();
+      if(mobile)await page.locator('#resume').tap();
       return page;
     }
     const p=await open(1120,700);
@@ -62,7 +63,9 @@ async function run(name){
     };
     const press=async(code,ms)=>{await p.keyboard.down(code);await tick(ms);await p.keyboard.up(code)};
     const choose=async i=>{
-      await click(await p.locator('#results').isVisible()?'choose':'levels');
+      if(await p.locator('#results').isVisible())await click('choose');
+      else {await click('levels');await click('browse')}
+      await click('chapter'+(1+Math.floor(i/10)));
       await click('stage'+String(i+1).padStart(2,'0'));await tick(50);
       assert.equal(Number(await read('number')),i+1);
     };
@@ -128,7 +131,7 @@ async function run(name){
     await p.keyboard.up('d');await tick(1580);await p.keyboard.up('s');await tick(1420);
     assert.match(await read('note'),/偏转/);
     await p.clock.resume();await p.reload();await p.locator('#game[aria-busy="false"]').waitFor();
-    await click('play');assert.equal(await read('number'),'03');await click('levels');assert.match(await read('stage10'),/分/);
+    await click('play');assert.equal(await read('number'),'03');await click('levels');await click('browse');assert.match(await read('stage10'),/分/);
     await p.close();
     const phone=await open(320,568,true);
     for(const [width,height] of [[320,568],[375,667],[390,844],[568,320],[844,390]]){
@@ -141,7 +144,7 @@ async function run(name){
       await shot(phone,'viewport-'+width);
     }
     await phone.setViewportSize({width:320,height:568});
-    await phone.locator('#levels').tap();await shot(phone,'stages');
+    await phone.locator('#levels').tap();await phone.locator('#browse').tap();await shot(phone,'stages');
     await phone.locator('#stage02').tap();await phone.locator('#camera').tap();
     await phone.locator('#horn').tap();await phone.waitForTimeout(1800);await phone.waitForTimeout(250);
     await shot(phone,'mobile-seat');

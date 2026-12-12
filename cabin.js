@@ -5,7 +5,8 @@ export function lenses(w,h,look,reversing,workshop=false){
   const wide=w/h>1.14,short=h<460,base=h*(wide?.623:.504);
   const mw=Math.min(w*.365,Math.max(119,h*.32),290),mh=mw*.267;
   const mx=w*.5-look*w*.29;
-  const center=wide?w*(w<545?.52:.563):w*.5;
+  // Reserve the left horn and the right PRD column on short phones.
+  const center=wide?w*(w<545?.52:w<620?.542:.563):w*.5;
   const sh=Math.min(h*(wide?.301:workshop?.175:.208),w*(wide?.15:.378));
   const sw=sh*2.18,sx=center-sw/2,sy=wide?h*.653:base+h*.024;
   const mirror=[mx-mw/2,short?12:Math.max(64,Math.min(h*.098,76)),mw,mh];

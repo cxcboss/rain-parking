@@ -80,6 +80,16 @@ export function tyre(side,hero=true,style=0){
   m.surf(n,1,(u,v)=>point(.112,.223+v*.025,u),0x292e33,M.TRIM,face);
   m.surf(n,1,(u,v)=>point(.115,.238+v*.008,u),metal,style?M.MAT:M.CHROME,face);
   if(hero){
+    for(let k=0;k<5;k++){
+      const t=.11+.2*k;
+      m.surf(8,1,(u,v)=>point(.11,.288+v*.015,t+u*.049),0x3e4449,M.RUBBER,face);
+      for(let i=0;i<4;i++){
+        const a=t+.054+i*.006;
+        m.surf(1,1,(u,v)=>point(.11,.288+v*.015,a+.003*u),0x43474a,M.RUBBER,face);
+      }
+    }
+    m.tube(point(.109,.228,.116),point(.133,.223,.116),.006,chrome,M.CHROME,7);
+    m.tube(point(.133,.223,.116),point(.14,.222,.116),.008,black,M.TRIM,7);
     m.surf(n,1,(u,v)=>point(.113,.265+.003*v,u),0x292932,M.RUBBER,face);
     for(let j=0;j<24;j++)for(let k=0;k<2;k++){
       const t=(j+k*.5)/24,r=.158+k*.023;
@@ -259,6 +269,12 @@ export function walker(frame,variant){
     m.block(0,y+.196,.247,.377,.406,.253,0xe89212);
     m.block(0,y+.346,.247,.389,.043,.27,0x302e28);
     m.block(0,y+.179,.377,.314,.106,.014,0x3b3531);
+    for(const s of [-1,1]){
+      m.block(s*.147,y+.138,.38,.012,.256,.017,0x423a31);
+      m.block(s*.151,y+.185,.391,.031,.045,.016,0xb0b49d,M.CHROME);
+      m.block(s*.188,y+.207,.233,.01,.066,.136,0xfff1c7);
+    }
+    for(let j=0;j<3;j++)m.block(-.038+j*.048,y+.185,.391,.026,.073,.008,0xffbb41,M.LIT,.3);
     for(const s of [-1,1])m.tube([s*.124,y+.431,.125],[s*.121,y+.202,-.178],.029,black,M.MAT);
   }else if(worker){
     ball(0,y+.735,-.053-tilt,.157,.109,.168,0xff6316);
@@ -277,4 +293,21 @@ export function walker(frame,variant){
     m.block(0,y+.38,-.318,.083,.133,.004,0x92c5e5,M.LIT);
   }
   return m;
+}
+
+// The driver editions share the traffic silhouettes but have open windows,
+// separate glass, interiors, and the same editable materials as the GT.
+export function touring(spec,custom){
+  const glass=new Mesh(),body=new Mesh();
+  sculpt(body,M,{...custom,type:spec.id,plate:0,color:custom.paint,speed:1,windows:glass});
+  const bonnet=hood(new Mesh(),M,custom.paint,custom.sticker,spec.id);
+  for(const mesh of [body,glass,bonnet]){
+    constrain(mesh,spec.sx,spec.sz);
+    const d=mesh.data;
+    for(let i=0;i<d.length;i+=12){
+      const n=norm([d[i+3]/spec.sx,d[i+4],d[i+5]/spec.sz]);
+      d[i+3]=n[0];d[i+4]=n[1];d[i+5]=n[2];
+    }
+  }
+  return {body,glass,hood:bonnet};
 }

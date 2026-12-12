@@ -36,8 +36,8 @@ try{
   assert.equal(await id('home').isVisible(),true);
   await press('t');assert.equal(await id('modeLabel').textContent(),'真实模式');
   await press('t');await press('m');assert.equal(await id('music').getAttribute('aria-label'),'打开声音');
-  await press('m');await press('g');await click('tabplate');
-  await id('customPlate').fill('粤B96528');await press('Escape');
+  await press('m');await press('g');await click('exterior');await click('tabplate');
+  await id('customPlate').fill('粤B96528');await click('finish');
   assert.equal(await id('homePlate').textContent(),'粤B·96528');
   await press('l');await click('stage09');await id('controls').waitFor();
   assert.equal(await id('number').textContent(),'09');

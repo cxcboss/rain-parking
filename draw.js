@@ -1,13 +1,15 @@
+import {streetscape} from './streetscape.js';
 import {loadGT,assembleGT} from './grandtour.js';
 import {atlas,plateTexture} from './signs.js';
 import {lenses} from './cabin.js';
 import * as shaders from './shaders.js';
-import {Mesh,rgb,bonnet,player,tyre,caliper,fixedCar,walker} from './mesh.js';
+import {Mesh,rgb,bonnet,player,touring,tyre,caliper,fixedCar,walker} from './mesh.js';
 import {surroundings,overhead,furniture} from './district.js';
 import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
 import {pavement} from './pavement.js';
-import {CAR,LINE_WIDTH,abs,min,max,sin,cos,arc,centre,at,clip} from './lot.js';
+import {vehicle} from './vehicles.js';
+import {LINE_WIDTH,abs,min,max,sin,cos,arc,centre,at,clip,wheelAngle} from './lot.js';
 const I=[1,0,0,0,1,0,0,0,1];
 const ZERO=[0,0,0];
 const model=(yaw,spin=0)=>{
@@ -105,16 +107,16 @@ class Effects{
     }
     if(g.index===0&&!g.ended){
       const dir=g.gear||(g.route.setup?1:entry);
-      const z=-(dir*CAR.halfL+CAR.arm),w=CAR.half;
+      const {spec}=g,z=-(dir*spec.halfL+spec.arm),w=spec.half;
       // Reuse the prediction on the rear display and when holding still.
-      const key=[g.index,g.revision,q.x,q.z,q.a,g.steer,dir];
+      const key=[spec.id,g.index,g.revision,q.x,q.z,q.a,g.steer,dir];
       if(this.prediction&&key.every((k,i)=>k===this.prediction.key[i])){
         this.f.set(this.prediction.lines,this.n);this.n+=this.prediction.lines.length;
       }else{
         const offset=this.n;
-        const loc=(ds,s)=>at(arc(g.pose,ds*dir,g.steer),s*w,z);
+        const loc=(ds,s)=>at(arc(g.pose,ds*dir,g.steer,spec),s*w,z);
         for(let k=0;k<18;k++){
-          const d=.149+k*.242,p=arc(g.pose,d*dir,g.steer),gap=g.clear(centre(p),g.steer).d;
+          const d=.149+k*.242,p=arc(g.pose,d*dir,g.steer,spec),gap=g.clear(centre(p,spec),g.steer).d;
           const fade=clip((4.27-d)/1.75,.28,1);
           const tint=gap<.19?[1,.35,.21,.94]:[.94,1.,1.,.88*fade];
           for(const s of [-1,1]){
@@ -170,7 +172,10 @@ export class Scene{
     this.road=program(gl,shaders.roadVert,shaders.roadFrag);
     this.effect=program(gl,shaders.effectVert,shaders.effectFrag);
     this.gt=art[2];
-    if(this.gt)this.glass=upload(gl,this.gt.glass);
+    // Older WebGL devices can cap a texture at 2048. Keep the full tile set
+    // and use the same scale for subsequent plate edits.
+    this.atlasScale=Math.min(1,gl.getParameter(gl.MAX_TEXTURE_SIZE)/4096);
+
     this.textures=[null,...art.slice(0,2).map((im,i)=>baseTexture(gl,im,i+1,true))];
     this.people=new Map();
     this.calipers=[-1,1].map(s=>upload(gl,caliper(s)));
@@ -209,8 +214,12 @@ export class Scene{
     gl.uniform3fv(p.seatTint,rgb(parseInt((custom.trim||'#948071').slice(1),16)));
     gl.uniform3fv(p.wheelTint,rgb(parseInt((custom.wheel||'#171d25').slice(1),16)));
     gl.uniform3fv(p.decalTint,rgb([0,0xf5f2e5,0x192636,0xffc64a][custom.sticker]||0));
-    if(!this.hero||this.custom.kit!==custom.kit||this.custom.sticker!==custom.sticker){
-      const gt=this.gt&&assembleGT(this.gt,custom);
+    if(!this.hero||this.custom.model!==custom.model||this.custom.kit!==custom.kit||this.custom.sticker!==custom.sticker){
+      this.spec=vehicle(custom.model);
+      const gt=this.spec.id==='gt'?this.gt&&assembleGT(this.gt,custom):touring(this.spec,custom);
+      this.dispose(this.glass);
+      const glass=gt&&(gt.glass||this.gt.glass);
+      this.glass=glass&&upload(gl,glass);
       this.dispose(this.hero);this.hero=upload(gl,gt?gt.body:player(custom));
       this.dispose(this.hood);this.hood=upload(gl,gt?gt.hood:bonnet(custom.paint,custom.sticker));
     }
@@ -219,7 +228,7 @@ export class Scene{
     }
     if(this.textures[3]&&custom.plate&&this.custom?.plate!==custom.plate){
       gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.textures[3]);
-      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,plateTexture(custom.plate));
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,plateTexture(custom.plate,this.atlasScale));
       gl.generateMipmap(gl.TEXTURE_2D);
     }
     this.custom={...custom};this.force=true;
@@ -263,9 +272,10 @@ export class Scene{
     }
     flush();
     for(const o of traffic)if(o.type)this.pool.set(o.plate,upload(gl,fixedCar(o)));
-    for(const m of [this.props,this.deck,this.roof])this.dispose(m);
+    for(const m of [this.props,this.deck,this.roof,this.fittings])this.dispose(m);
+    this.fittings=upload(gl,streetscape(route));
     this.props=upload(gl,furniture(route));this.deck=upload(gl,surroundings(route));this.roof=upload(gl,overhead(route));
-    for(const [unit,source] of [[0,pavement(route)],[3,atlas(route,this.custom.plate)]]){
+    for(const [unit,source] of [[0,pavement(route)],[3,atlas(route,this.custom.plate,this.atlasScale)]]){
       if(this.textures[unit])gl.deleteTexture(this.textures[unit]);
       this.textures[unit]=baseTexture(gl,source,unit,false);
     }
@@ -330,6 +340,7 @@ export class Scene{
   common(p,g,cam){
     const gl=this.gl,q=g.car;gl.useProgram(p.prog);
     gl.uniformMatrix4fv(p.vp,false,cam.matrix);
+    gl.uniform2f(p.bodyScale,this.spec.sx,this.spec.sz);
     gl.uniform4f(p.car,q.x,q.z,cos(q.a),sin(q.a));gl.uniform3fv(p.eye,cam.eye);
     gl.uniform1f(p.reverse,g.gear===-1?1:0);gl.uniform1f(p.brake,g.brake?1:0);
     gl.uniform1i(p.ripple,1);
@@ -377,7 +388,7 @@ export class Scene{
       gl.uniform1f(p.pass,1);gl.uniform1f(p.showroom,0);gl.uniform1f(p.opacity,1);
       gl.uniform1f(p.cut,0);gl.uniform1f(p.finish,0);gl.uniform1f(p.useProbe,0);
       for(const batch of this.parked)this.drawParked(batch,cam,false);
-      this.mesh(this.props);this.mesh(this.deck);
+      this.mesh(this.props);this.mesh(this.deck);this.mesh(this.fittings);
       if(this.roof.n)this.mesh(this.roof);
       this.endMesh();
       gl.copyTexSubImage2D(first+i,0,0,0,0,0,size,size);
@@ -399,9 +410,10 @@ export class Scene{
     if(cam.inside&&!reflected)this.mesh(this.hood,[q.x,0,q.z],model(q.a));
     if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,[q.x,0,q.z],model(q.a));
-      for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-1.348,1.292]){
-        const [x,z]=at(q,s*.791,zz);
-        const a=q.a+(zz<0?g.steer:0);
+      const {front,arm,track}=this.spec;
+      for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-front,arm]){
+        const [x,z]=at(q,s*track,zz);
+        const a=q.a+(zz<0?wheelAngle(g.steer,s,this.spec):0);
         this.mesh(this.tyres[i],[x,.347,z],model(a,-g.travel/.346));
         this.mesh(this.calipers[i],[x,.347,z],model(a));
       }
@@ -437,7 +449,7 @@ export class Scene{
     });
     gl.uniform1f(p.cut,cam.eye[1]>3?1:0);
     gl.uniform1f(p.reverse,0);gl.uniform1f(p.brake,0);
-    this.mesh(this.props);this.mesh(this.deck);
+    this.mesh(this.props);this.mesh(this.deck);this.mesh(this.fittings);
     if(cam.eye[1]<3.4&&this.roof.n){
       this.mesh(this.roof);
       if(g.route.site==='lift')for(const [j,o] of g.route.parked.slice(0,3).entries()){
@@ -449,6 +461,7 @@ export class Scene{
   draw(g,dt,time){
     const gl=this.gl,cam=this.cam;
     this.frames++;
+    if(cam.workshop)g=Object.assign(Object.create(g),{spec:this.spec,travel:0,steer:0,gear:0,brake:false});
     if(cam.home){
       if(!this.showroom)this.showroom=upload(gl,showroom());
       g={...g,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};

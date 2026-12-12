@@ -1,0 +1,76 @@
+// Bystanders react to witnessed input, independently from the traffic RNG.
+// Pick the closest person with an unobstructed line of sight to the driver.
+const lines={
+  scrape:['这声我听着都贵。','漆留下，人先走？','钣金师傅来活了。','这下两车同色了。'],
+  bump:['柱子可没动啊！','我都替你踩刹车了。','这动静，楼上都听见了。'],
+  shuffle:['师傅，揉面呢？','再来回两趟，地都抛光了。','要不我给你喊拍子？','这车位按次收费吗？'],
+  horn:['听见啦，这就让。','别催，腿没倒挡。','你先过，我不着急。'],
+  impatient:['按喇叭能把车位按大吗？','知道了，知道了！','喇叭倒是停得挺准。'],
+  wait:['谢谢啊，借过一下。','慢点，还有人呢。','这位师傅挺讲究。'],
+  close:['差一点就贴上了。','后视镜收一收呀。','你这空隙按毫米算？'],
+  wrong:['地上那箭头看见没？','车头又跑反了。'],
+  clean:['嚯，一把进！','这手可以啊。','我还准备给你指挥呢。'],
+  angle:['你这停法，隔壁咋开门？','斜着停能省停车费？','线在那边呢。'],
+  race:['这格我也看上了。','那边还有人抢呢！','别急，等人家先出来。'],
+  creep:['师傅，车还在溜。','停稳记得挂 P 挡。'],
+  step:['我让，我让。','你慢慢倒，我绕一下。','我走这边，别跟着我呀。']
+};
+function occluded(g,p){
+  const dx=p.x-g.car.x,dz=p.z-g.car.z;
+  for(const o of g.obstacles){
+    if(o===p.b||!['post','car','island','wall'].includes(o.kind))continue;
+    const x=o.x-g.car.x,z=o.z-g.car.z;
+    const t=(x*dx+z*dz)/(dx*dx+dz*dz);
+    if(t<.07||t>.99)continue;
+    const u=t*dx-x,v=t*dz-z;
+    if(Math.abs(u*o.c+v*o.s)<o.hw+.04&&Math.abs(v*o.c-u*o.s)<o.hl+.04)return true;
+  }
+  return false;
+}
+export class Bystanders{
+  constructor(){this.reset()}
+  reset(){
+    this.speech=null;this.cooldown=0;this.next=0;this.seen=new Set();
+    this.horns=0;this.honk=-10;this.hits=0;this.impact=-10;this.serial=0;this.stopped=0;
+  }
+  see(g){
+    const t=g.seconds;
+    if(g.ended||t>this.speech?.end)this.speech=null;
+    if(g.ended||t<this.next||t<=0)return;
+    this.next=t+.085;
+    if(g.honkTime!==this.honk){this.honk=g.honkTime;this.horns++}
+    if(g.strikes!==this.hits){this.hits=g.strikes;this.impact=t}
+    if(Math.abs(g.speed)>.06)this.stopped=t;
+    const hit=t-this.impact<.37;
+    if(!hit&&t<this.cooldown)return;
+    let who=null,best=7.5;
+    for(const p of g.traffic){
+      if(p.type)continue;
+      const dx=g.car.x-p.x,dz=g.car.z-p.z;
+      const d=Math.hypot(dx,dz);
+      if(d>best||d>4&&!hit&&t-this.honk>.85&&dx*Math.sin(p.a)-dz*Math.cos(p.a)<-.25*d||occluded(g,p))continue;
+      best=d;who=p;
+    }
+    if(!who)return;
+    const {fit}=g;
+    let kind;
+    if(hit)kind=g.heavy?'bump':'scrape';
+    else if(t-this.honk<.68)kind=this.horns>1?'impatient':'horn';
+    else if(g.shifts>=3&&!this.seen.has('shuffle'))kind='shuffle';
+    else if(fit.inside&&fit.wrong)kind='wrong';
+    else if(fit.inside&&g.entered&&g.shifts<2&&fit.dx<.09&&fit.angle<.055)kind='clean';
+    else if(fit.dz<1.6&&fit.dx<.6&&Math.abs(g.speed)<.61&&fit.angle>.18&&fit.angle<1.05)kind='angle';
+    else if(g.near.d<.24&&Math.abs(g.speed)>.25&&g.near.obj?.kind!=='stop')kind='close';
+    else if(g.contest&&g.car.z> -8.4)kind='race';
+    else if(best<4.4&&t-this.stopped>.72&&who.walking)kind='wait';
+    else if(best<4.15&&who.walking&&Math.abs(g.speed)>.34)kind='step';
+    else if(fit.inside&&g.gear&&g.speed&&Math.abs(g.speed)<.61)kind='creep';
+    if(!kind||this.seen.has(kind)&&!hit)return;
+    const pool=lines[kind];
+    const k=Math.floor(Math.random()*pool.length);
+    const text=pool[k]===this.speech?.text?pool[(k+1)%pool.length]:pool[k];
+    this.seen.add(kind);
+    this.speech={who,text,kind,end:t+2.47,id:++this.serial};
+    this.cooldown=t+5.1;
+  }
+}

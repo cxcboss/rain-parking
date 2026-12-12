@@ -47,7 +47,7 @@ async function open(){
   const key=(code,down)=>event(window,down?'keydown':'keyup',{code});
   const click=k=>id(k).click();
   const hold=(code,ms)=>{key(code,true);tick(ms);key(code,false)};
-  const choose=i=>{click(id('results').open?'choose':'levels');click('stage'+String(i+1).padStart(2,'0'));tick(16)};
+  const choose=i=>{if(id('results').open)click('choose');else {click('levels');click('browse')}click('chapter'+(1+Math.floor(i/10)));click('stage'+String(i+1).padStart(2,'0'));tick(16)};
   const pointer=(name,type,x=270,y=475,pointerId=1)=>{
     const node=id(name);
     node.setPointerCapture=()=>{};node.hasPointerCapture=()=>false;
@@ -77,7 +77,7 @@ for(let i=0;i<60;i++){
   assert.ok(id('results').open);
   console.log('DOM',i+1,id('details').textContent,id('score').textContent);
 }
-assert.ok(id('next').hidden);click('choose');tick(40);assert.ok(id('stages').open);assert.equal(id('completed').textContent,'60 / 60');click('stage01');tick(40);assert.equal(id('number').textContent,'01');
+assert.ok(id('next').hidden);click('choose');tick(40);assert.ok(id('stages').open);assert.equal(id('completed').textContent,'60 / 60');click('chapter1');click('stage01');tick(40);assert.equal(id('number').textContent,'01');
 pointer('forward','pointerdown');tick(3580);pointer('forward','pointerup');tick(1500);
 assert.ok(id('results').open);assert.equal(id('headline').textContent,'入库成功');
 click('repeat');tick(20);
@@ -112,5 +112,5 @@ click('volume');assert.equal(id('volume').getAttribute('aria-label'),'打开声�
 const refreshed=await open();
 assert.equal(refreshed.id('number').textContent,'05');
 assert.equal(refreshed.id('volume').getAttribute('aria-label'),'打开声音');
-refreshed.click('levels');assert.match(refreshed.id('stage10').textContent,/100 分/);
+refreshed.click('levels');refreshed.click('browse');refreshed.click('chapter1');assert.match(refreshed.id('stage10').textContent,/100 分/);
 console.log('PASS 60/60 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');

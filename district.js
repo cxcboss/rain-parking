@@ -135,7 +135,7 @@ function building(m,x,z,a,j,retail,night){
   for(let i=-2;i<=2;i++)b.block(i*1.32,1.41,.2,.06,2.8,.07,0xb8b8b0);
   b.block(0,3.02,.36,5.89,1.01,.77,night?0x2e3f47:0x757989);
   windows(b,j,night,retail);
-  sign(b,retail?[32,33,34,36,48,49,50,51][j%8]:41,0,3.02,.756,5.75,.96);
+  sign(b,retail?[32,33,34,36,48,49,50,51][j%8]:[86,34,124,33,48,125][j%6],0,3.02,.756,5.75,.96);
   m.join(b,x,0,z,a);
 }
 function outdoors(m,r){

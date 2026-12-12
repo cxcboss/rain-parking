@@ -16,7 +16,7 @@ export function driver(spec,random){
   const speed=spec.speed*(1+(random()-.5)*(near?.074:.29));
   return {...spec,...fleet[type],type,color,speed,pace:speed,cruise:spec.speed,
     x:spec.x+offset,direction:sign(spec.toX-spec.x),
-    reaction:.14+.21*random(),observe:0,aim:spec.z,closeWait:0,backTo:null,shiftDelay:0,
+    reaction:.14+.21*random(),watched:0,observe:0,aim:spec.z,closeWait:0,backTo:null,shiftDelay:0,
     buffer:.34+random()*.22,anticipation:5.6+random()*2.6,headway:.46+random()*.44};
 }
 
@@ -29,15 +29,20 @@ export function pass(g,o,dt,halfX,halfZ){
   // Sample intent on each driver's reaction clock. A late turn beside
   // them can still cause a collision. The hard clearance check runs every tick.
   o.observe-=dt;
+  if(along<reach+o.anticipation&&along> -reach-.46)o.watched+=dt;else o.watched=0;
   if(o.observe<=0){
     o.observe+=o.reaction;
     o.aim=o.sz;o.holdLine=false;
-    if(along<reach+o.anticipation&&along> -reach-.46&&separation<o.buffer){
+    // A driver pulling up alongside a parked car leaves a little more
+    // space when its front wheels have already turned for a reversing arc.
+    const swing=o.watched>1.25&&across>0&&o.sz>-2&&g.gear<=0&&Math.abs(g.steer)>.16?
+      Math.min(.39,Math.abs(g.steer)*.78):0;
+    if(along<reach+o.anticipation&&along> -reach-.46&&separation<o.buffer+swing){
       const side=across>=0?-1:1;
       const space=side<0?o.sz-g.route.place.front-o.b.hw-.16:1.18;
       const room=min(1.18,space);
       o.holdLine=separation+room<.23;
-      if(!o.holdLine)o.aim+=side*min(o.buffer-separation+max(0,o.length-4.5)*.105,room);
+      if(!o.holdLine)o.aim+=side*min(o.buffer+swing-separation+max(0,o.length-4.5)*.105,room);
     }
   }
   const goal=o.aim,deflection=goal-o.z;

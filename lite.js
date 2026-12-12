@@ -14,11 +14,12 @@ export class Plan{
   }
   draw(g,dt,t){
     const {w,h,s,c}=this,q=g.car,look=.38;
-    const {bay,parked,cones,fixtures}=g.route;
+    const {bay,parked,cones,fixtures}=g.route,{spec}=g;
     if(this.route!==g.route){this.route=g.route;this.road=pavement(g.route)}
     c.setTransform(s,0,0,s,0,0);c.fillStyle='#162936';c.fillRect(0,0,w,h);c.save();
     const k=Math.min(w/Math.max(8.85,Math.abs(q.x-bay.x)*1.4+7.7),h/Math.max(13,Math.abs(q.z-bay.z)*1.5+9.8));
     c.translate(w*.5,h*.44); c.scale(k,k);c.translate(-q.x*(1-look)-bay.x*look,-q.z*(1-look)-bay.z*look);
+    this.pin=(x,z)=>[w*.5+k*(x-q.x*(1-look)-bay.x*look),h*.44+k*(z-q.z*(1-look)-bay.z*look)-k*.42,1];
     c.drawImage(this.road,-12.8,-14,25.6,25.6);
     const rect=(x,z,w,l,r,color)=>{
       c.beginPath();if(c.roundRect)c.roundRect(x-w*.5,z-l*.5,w,l,r);else c.rect(x-w*.5,z-l*.5,w,l);
@@ -45,8 +46,8 @@ export class Plan{
       for(const side of [-1,1]){
         c.beginPath();
         for(let j=0;j<21;j++){
-          const p=arc(g.pose,dir*(.1+.18*j),g.steer);
-          c.lineTo(...at(p,side*.893,-(dir*CAR.halfL+CAR.arm)));
+          const p=arc(g.pose,dir*(.1+.18*j),g.steer,spec);
+          c.lineTo(...at(p,side*(spec.half-.05),-(dir*spec.halfL+spec.arm)));
         }
         c.stroke();
       }
@@ -75,7 +76,7 @@ export class Plan{
     for(const o of g.traffic)if(!o.type){
       rect(o.x,o.z,.49,.42,.19,o.wait?'#fa9129':'#e25149');rect(o.x,o.z,.25,.25,.12,'#261910');
     }
-    car(q.x,q.z,q.a,'#'+this.custom.paint.toString(16).padStart(6,'0'),true);c.restore();
+    car(q.x,q.z,q.a,'#'+this.custom.paint.toString(16).padStart(6,'0'),true,spec.id,spec.width,spec.length);c.restore();
   }
   tune(custom){this.custom=custom}
 }

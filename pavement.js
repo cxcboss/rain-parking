@@ -27,7 +27,7 @@ export function pavement(route){
   if(mall&&!route.uturn){
     rect(-12,-.52,24,6.5,place.floor);rect(-12,-13,24,5.62,place.floor);
     for(const z of [-7.19,-.77])line(-12,z,12,z,.11,yellow);
-    for(const x of [-9.6,8.13])for(let i=0;i<10;i++)rect(x,-6.84+i*.59,1.57,.29,white);
+
   }
   if(lift){
     rect(-12,-.5,24,6.43,place.floor);
@@ -57,6 +57,98 @@ export function pavement(route){
       const x=route.bay.a<0?8.28:-8.28;
       if(place.prop==='bus'||place.key==='block')rect(x,place.front+.46+i*.532,2.39,.263,white);
     }
+  }
+  // Permanent markings, expansion joints and patches use their own random
+  // stream. Worn bay corners don't move when decorative details are revised.
+  const wear=rnd(18827+Number(route.number));
+  if(!route.uturn&&!curb){
+    if(mall||lift){
+      const zone=place.zone.split(' ')[0];
+      for(const s of [-1,1]){
+        const x=8.76*s;
+        if(mall){
+          rect(x-.784,-6.914,1.58,6.256,place.floor);
+          for(let i=0;i<9;i++)rect(x-.718,-6.72+i*.698,1.436,.369,'#f9f2dcbc');
+          for(const t of [-1,1])rect(x+t*.808-.03,-6.95,.06,6.328,white);
+          for(const z of [-7.19,-.77])rect(x-1,z-.073,2,.163,white);
+        }
+        local({x:s*4.048,z:-3.923,a:s*PI*.5},()=>{
+          if(lift)label('低速慢行',0,.134,.351,yellow);
+          else{
+            rect(-.77,-.464,1.541,1.032,place.floor);
+            label(zone,0,-.098,.355);label('限 速  5',0,.351,.234);
+          }
+        });
+      }
+      for(const x of [-6.95,-2.8,2.8,6.95]){
+        line(x,-7.117,x,-.865,.021,'#252e3852');
+        line(x+.025,-7.117,x+.025,-.865,.012,'#ffffff61');
+        for(const z of [-6.935,-.98]){
+          rect(x-.135,z-.068,.27,.136,'#40494b');
+          rect(x-.082,z-.045,.165,.09,'#fce39a');
+        }
+      }
+    }
+    for(const z of [-7.225,-.656]){
+      for(let k=0;k<11;k++){
+        const x=-10.965+k*2;
+        rect(x,z-.054,1.974,.117,'#323839be');
+        for(let j=0;j<19;j++)rect(x+.026+.101*j,z-.042,.045,.091,'#9b9e9d');
+      }
+    }
+  }
+  if(curb){
+    // Reflective cat's eyes and short traces of patched tarmac.
+    for(let i=-5;i<=5;i++){
+      rect(i*2.33-.093,-2.202,.186,.109,'#382f23');
+      rect(i*2.33-.061,-2.186,.122,.077,'#ffd571');
+    }
+    for(const z of [-4.98,-3.154,-1.338,.335])for(let i=0;i<6;i++){
+      const u=wear()*4-12+i*4;
+      line(u,z,u+1.72,z+.024,.076+wear()*.17,'#131a2118');
+    }
+    for(const z of [5.646,place.front+.211]){
+      for(let j=0;j<200;j++){
+        const x=wear()*24-12,d=z+wear()*.34-.13;
+        line(x,d,x+wear()*.085,d+wear()*.038,.025+wear()*.041,['#8b6839','#996433','#d29745','#564d4b'][j%4]);
+      }
+    }
+  }
+  if(old||curb){
+    for(let j=0;j<(old?8:4);j++)local({x:wear()*17-8.5,z:-6.87+wear()*6,a:wear()*.12},()=>{
+      const w=1.02+wear()*1.473,h=.461+wear()*.972;
+      rect(0,0,w,h,old?'#4b3a2452':'#29242547');
+      for(const v of [0,h])for(let k=0;k<w;k+=.06)rect(k,v,.075,.013+wear()*.037,'#14161457');
+      for(let k=0;k<108;k++)rect(w*wear(),h*wear(),.042,.019,k%3?'#eee8d337':'#30272159');
+    });
+  }
+  if(site==='lot'){
+    // Porous pavers, a planted verge and pedestrian approaches.
+    const park=place.prop==='garden';
+    for(let j=-11;j<12;j++)for(let i=0;i<6;i++){
+      const x=j+(i%2)*.5;
+      rect(x,-6.983+i,1,1,i%2?'#23272208':'#ffeed909');
+      line(x,-6.983+i,x,-5.983+i,.017,'#14181736');
+    }
+    for(const side of [-1,1]){
+      const x=8.113*side;
+      rect(x-.648,-7.12,1.296,6.36,park?'#426749cb':'#b778329a');
+      for(let k=0;k<10;k++)rect(x-.553,-7.002+k*.625,1.106,.286,'#ede9d9ca');
+      for(const d of [-1,1])rect(x+d*.637,-7.151,.043,6.46,white);
+      if(park)for(let j=0;j<12;j++){
+        const u=side*(9.716+wear()*.83),v=-6.639+wear()*6;
+        c.fillStyle='#35513631';c.beginPath();c.ellipse(u,v,.47,.16,.92,0,2*PI);c.fill();
+      }
+    }
+  }
+  for(const [x,z] of [...route.posts,...route.fixtures.filter(o=>o.kind==='post'||o.kind==='hydrant').map(o=>[o.x,o.z])]){
+    local({x,z},()=>{
+      rect(-.541,-.574,1.082,1.148,'#363a3cb3');
+      for(const s of [-1,1]){
+        for(let j=0;j<4;j++)line(-.494+j*.262,.521*s,-.342+j*.262,.365*s,.092,yellow);
+        line(.531*s,-.567,.531*s,.567,.051,yellow);
+      }
+    });
   }
   // Access covers, patches and inset trench drains, under the markings.
   if(curb||site==='lot'||old){
@@ -226,6 +318,17 @@ export function pavement(route){
     }
   }
   for(let i=0;i<(old?9600:2800);i++)rect(random()*24-12,random()*19-13,random()*.08,random()*.046,i%2?'#13171132':'#f3eed02c');
+  // Tyres leave paired arcs where drivers repeatedly wind on lock.
+  if(!curb)for(const side of [-1,1])for(let i=0;i<4;i++){
+    const x=side*(3.58+wear()*.79),z= -1.01+wear()*2.81;
+    for(const t of [-1,1]){
+      const r=Math.abs(x)+.743*t;
+      for(const p of [-1,0,1]){
+        c.beginPath();c.arc(x,z,r+.073*p,side>0?3.189:4.758,side>0?4.726:6.208);
+        c.strokeStyle=old?'#251e1923':'#14213210';c.lineWidth=.046;c.stroke();
+      }
+    }
+  }
   // Directional shadows of static objects are baked once with the markings.
   if(!route.place.indoor&&route.light!=='night'){
     const long=route.light==='dusk';
@@ -249,6 +352,17 @@ export function pavement(route){
       for(let k=1;k<=4;k++)local({...o,x:o.x+dx*h*k*.21,z:o.z+dz*h*k*.21},()=>{
         c.beginPath();c.roundRect(-o.width*.44,-o.length*.45,o.width*.88,o.length*.90,.21);c.fill();
       });
+    }
+  }
+  if(!route.place.indoor&&route.light!=='night'){
+    const leaves=rnd(5901+Number(route.number));
+    for(const s of [-1,1])for(const x of [-10,10]){
+      const z=s>0?4.26:(place.front??-13)+1.87;
+      for(let j=0;j<320;j++){
+        const a=leaves()*2*PI,r=4.1*Math.sqrt(leaves());
+        c.beginPath();c.ellipse(x+r*Math.cos(a),z+r*Math.sin(a),.067+leaves()*.382,.048+leaves()*.171,a*.5,0,2*PI);
+        c.fillStyle='#11251d20';c.fill();
+      }
     }
   }
   function shadow(q,w,l){

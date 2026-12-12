@@ -323,6 +323,19 @@ for s in (-1,1):
         return panel(boot,s*u*(.744-.136*v),.139+(.167-.051*u**4)*v,h)
     patch(22,6,lambda u,v:diffuser(u,v,.022),black,(0,0,1))
     patch(22,1,lambda u,v:diffuser(u,.874+.057*v,.027),satin,(0,0,1))
+    # The shut line returns under the recess. A satin bevel catches the
+    # overhead strips while the body-colour face below it stays smooth.
+    patch(34,1,lambda u,v:panel(boot,s*(.57*u),.337+.048*u**5+.006*v,.006),rubber,(0,0,1))
+    patch(2,23,lambda u,v:panel(boot,s*(.57+.05*v+.006*u),.385+.287*v,.005),rubber,(0,0,1))
+    patch(26,2,lambda u,v:panel(boot,s*(.209+.292*u),.557+.051*u-.036*u*u+.008*v,.008),satin,(0,0,1))
+    # Raised ducktail with narrow black inset and a shallow channel under it.
+    patch(44,4,lambda u,v:deck(2.101+.061*v,s*u*.86,.005+.019*sin(pi*v)*(1-u**5)),paint,(0,1,0))
+    patch(44,1,lambda u,v:deck(2.164+.009*v,s*u*.86,.005),trim,(0,1,0))
+    for i in range(3):
+        patch(8,1,lambda u,v:grille(.64+.083*i+.036*u,.18+.39*v,.019),trim,(0,0,1))
+    # Charge flap on the offside haunch.
+    if s==1:
+        patch(42,1,lambda u,v:side(1.59+(.124+.006*v)*cos(2*pi*u),.753+(.075+.006*v)*sin(2*pi*u),s,.006),rubber,(s,0,0))
 solid((0,.46,2.092),(.479,.164,.04),black,.012)
 solid((0,.553,2.103),(.462,.026,.03),trim,.006)
 ball((0,.555,2.119),(.015,.015,.011),smoke)
