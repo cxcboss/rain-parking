@@ -20,7 +20,7 @@ function layout(route){
     ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
     ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
     ...route.cones.map(([x,z])=>box(x,z,.392,.392,0,'cone')),
-    ...planters.map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
+    ...(route.street||route.uturn?[]:planters).map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
     ...route.fixtures.map(({x,z,a,width,length,kind})=>box(x,z,width,length,a,kind))
   ];
   for(const b of obstacles){
@@ -56,7 +56,7 @@ export function gap(q,b,hw=CAR.half,hl=CAR.halfL){
     abs(z*b.c-x*b.s)-b.hl-hl*co-hw*si
   );
 }
-// Convex outline enclosing both render LODs. Bare rectangular collision boxes
+// Convex outline enclosing the body. Bare rectangular collision boxes
 // leave a visible air gap at opposed bumper corners; refine the close pairs.
 const sideOutline=[[.705,-2.201],[.773,-2.182],[.818,-2.111],[.879,-1.98],[.923,-1.743],[.943,-.66],[.943,1.29],[.922,1.744],[.898,1.945],[.854,2.092],[.779,2.179],[.707,2.201]];
 // Constrain taller greenhouse corners to the same rounded footprint.
@@ -96,6 +96,9 @@ function tyres(q,turn){
 export function clearance(q,turn,obstacles){
   let d=99,obj=null,hull,wheels;
   for(const b of obstacles){
+    // Reject distant pairs by the circumradii before doing oriented SAT.
+    const r=b.hw+b.hl+3.22+max(0,d);
+    if(abs(q.x-b.x)>r||abs(q.z-b.z)>r)continue;
     let g=gap(q,b);
     if(g<.62){
       hull??=worldShape(q.x,q.z,cos(q.a),sin(q.a));
@@ -135,33 +138,73 @@ export function inspect(q,turn,bay){
   }
   return {dx,dz,angle,wrong,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
 }
-function actor(spec){
+function actor(spec,random){
   const b=box(spec.x,spec.z,spec.width||.46,spec.length||.44,spec.a,spec.type?'car':'person');
   const o={...spec,b,sx:spec.x,sz:spec.z,distance:hypot(spec.toX-spec.x,spec.toZ-spec.z),
     path:0,walking:false,retreat:false,nextBeep:1.25,startYaw:spec.a};
+  // Roll once per encounter. The same person never changes their mind
+  // just because the display refreshes more often.
+  if(o.wait||o.push){
+    const roll=random();
+    o.response=o.wait?(roll<.58?'step':'phone'):roll<.38?'back':roll<.69?'stop':'push';
+    o.notice=(o.wait?2.75:2.9)+random()*1.36;
+    o.reaction=(o.wait?.09:.24)+random()*(o.wait?.14:.22);
+  }
+  if(o.roam)o.speed*=.84+random()*.32;
   b.type=o.type;
   b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,!!o.type);
   return o;
 }
-function moveTraffic(g,dt){
+function giveWay(o,now,automatic){
+  if(o.wait){
+    o.wait=false;
+    o.delay=now+(automatic?o.reaction:.32);
+    if(automatic)o.speed=max(o.speed,1.79);
+  }
+  if(o.push){
+    o.retreat=true;
+    o.delay=automatic?now+o.reaction:now;
+  }
+}
+function react(g,o){
+  if(o.retreat||o.yielding||!(o.wait||o.push)||o.response==='phone'||o.response==='push')return;
+  const q=g.car;
+  const closing=((o.x-q.x)*sin(q.a)-(o.z-q.z)*cos(q.a))*g.speed;
+  if(closing<=.08||gap(q,o.b)>o.notice)return;
+  if(o.response==='stop')o.yielding=true;
+  else giveWay(o,g.seconds,true);
+}
+function moveTraffic(g,dt,idle=false){
   let moved=false;
   for(const o of g.traffic){
     o.walking=false;
-    if(o.wait||g.seconds<o.delay)continue;
+    if(!idle&&o.response)react(g,o);
+    if(o.wait||o.yielding||g.seconds<o.delay||idle&&!o.roam&&!o.cycle)continue;
     const {b}=o;
-    if(o.push&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
+    if(o.response==='push'&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
       g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
     }
+    if(o.roam&&(o.retreat?o.path===0:o.path===o.distance)){
+      o.retreat=!o.retreat;o.startYaw=wrap(o.startYaw+PI);
+    }
     const goal=o.retreat?0:o.distance;
-    if(goal===o.path)continue;
-    const path=stepTo(o.path,goal,dt*o.speed),t=path/o.distance;
+    if(goal===o.path&&!o.cycle)continue;
+    let path=stepTo(o.path,goal,dt*o.speed);
+    if(o.cycle&&path===goal)path-=o.cycle;
+    const t=path/o.distance;
     const turning=o.type&&o.sx!==o.toX&&o.sz!==o.toZ;
     const x=mix(o.sx,o.toX,turning?t*t*(3-2*t):t),z=mix(o.sz,o.toZ,t);
     const yaw=turning?-Math.atan2((o.toX-o.sx)*6*t*(1-t),o.toZ-o.sz):o.startYaw;
     // Leave a margin for a stopped driver. Cars also yield to crossing people.
     const next={...b,x,z,c:cos(yaw),s:sin(yaw)};
-    if(gap(g.car,next)<(o.type?.17:.04)&&gap(g.car,next)<gap(g.car,b))continue;
-    if(g.obstacles.some(p=>p!==b&&gap({x,z,a:yaw},p,b.hw,b.hl)<.015))continue;
+    const margin=gap(g.car,next);
+    if(margin<(o.type?.17:.04)&&margin<gap(g.car,b)){
+      if(o.cycle&&g.seconds>o.nextBeep){g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4}
+      continue;
+    }
+    const probe={x,z,a:yaw};
+    if(g.obstacles.some(p=>p!==b&&!(o.cycle&&p.kind==='wall')&&abs(x-p.x)<6&&abs(z-p.z)<6&&gap(probe,p,b.hw,b.hl)<.015))continue;
+    o.reversing=o.type&&((x-o.x)*sin(yaw)-(z-o.z)*cos(yaw))<0&&!o.cycle;
     o.a=yaw;b.c=next.c;b.s=next.s;o.path=path;o.x=b.x=x;o.z=b.z=z;o.walking=moved=true;
     b.outline=worldShape(x,z,b.c,b.s,b.hw,b.hl,!!o.type);
   }
@@ -169,10 +212,10 @@ function moveTraffic(g,dt){
 }
 const stopInput={drive:0,steer:0,brake:false};
 export class Drive {
-  constructor(index=0){ this.reset(index) }
+  constructor(index=0,random=Math.random){this.random=random;this.reset(index)}
   reset(index=this.index){
-    this.route=ROUTES[index];this.traffic=this.route.actors.map(actor);
-    this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
+    this.route=ROUTES[index];this.traffic=this.route.actors.map(o=>actor(o,this.random));
+    this.hint=0;this.lastMotion=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
     this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
     this.index=index; this.pose=startPose(index);this.contact=null;
@@ -185,20 +228,28 @@ export class Drive {
     this.car=centre(this.pose); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
   }
   get ended(){return this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
+  locate(){if(!this.ended)this.hint=3.2}
+  shift(gear,pressure){
+    if(this.ended||![0,1,-1].includes(gear)||!(pressure>0)||this.speed!==0)return false;
+    if(this.lastMotion&&gear&&this.lastMotion!==gear)this.shifts++;
+    if(gear)this.lastMotion=gear;
+    this.gear=gear;this.brake=true;this.cancelled=false;
+    if(gear)this.state='driving';
+    return true;
+  }
   honk(){
     if(this.ended||this.seconds-this.honkTime<.4)return false;
     this.honkTime=this.seconds;
     if(this.state==='ready')this.state='driving';
     for(const o of this.traffic){
       if(gap(this.car,o.b)>6)continue;
-      if(o.wait){o.wait=false;o.delay=this.seconds+.32}
-      if(o.push)o.retreat=true;
+      if(o.wait||o.push&&!o.retreat){o.yielding=false;giveWay(o,this.seconds,false)}
     }
     return true;
   }
   get deductions(){
     const {dx,dz,angle,wrong}=this.fit;
-    const extra=max(0,this.shifts-Number(!!this.route.setup||this.route.goal==='侧方'));
+    const extra=max(0,this.shifts-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
     const items=[['碰擦',this.damage]];
     if(this.state==='won'){
       items.push(['车头反向',wrong?40:0],['横向偏移',Math.round(32*dx)],['前后偏移',Math.round(18*dz)],
@@ -233,8 +284,9 @@ export class Drive {
   update(duration,input=stopInput){
     if(this.ended) return;
     const real=!!input.real;
-    if(input.drive||input.brake||real&&input.gear)this.cancelled=false;
-    if(this.state==='ready'&&(input.brake||(real?input.gear:input.drive)))this.state='driving';
+    this.hint=max(0,this.hint-duration);
+    if(input.drive||input.brake)this.cancelled=false;
+    if(this.state==='ready'&&(real?this.gear:input.brake||input.drive))this.state='driving';
     // Never leap over an obstacle after a delayed compositor frame.
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
       const dt=min(left,1/120);
@@ -244,14 +296,14 @@ export class Drive {
         const near=this.clear(this.car,turn);
         if(near.d>0){this.steer=turn;this.near=near;this.fit=inspect(this.car,turn,this.route.bay)}
       }
-      if(this.state==='ready')continue;
+      if(this.state==='ready'){moveTraffic(this,dt,true);continue}
       this.seconds+=dt;
       this.flash=max(0,this.flash-dt);
       if(!this.flash)this.contact=null;
       if(this.seconds>=this.limit){this.state='expired';this.speed=0;this.seconds=this.limit;break}
       if(this.traffic.length)moveTraffic(this,dt);
-      const dir=real?input.gear:Math.sign(input.drive||0),opposite=dir*this.speed<0;
-      if(dir&&!opposite&&(real||!input.brake)&&dir!==this.gear){
+      const dir=real?(this.cancelled?0:this.gear):Math.sign(input.drive||0),opposite=dir*this.speed<0;
+      if(dir&&!opposite&&!real&&!input.brake&&dir!==this.gear){
         if(this.gear)this.shifts++;
         this.gear=dir;
       }
@@ -296,8 +348,11 @@ export class Drive {
       // Remember the approach through the mouth even when a parallel park
       // ends with a short correction in the opposite gear.
       if(this.fit.edgeX<-.52||this.fit.edgeZ<-.66||this.fit.angle>24*RAD)this.entered=false;
-      else if(ds!==0)this.entered=true;
-      this.hold=!this.cancelled&&this.fit.inside&&this.entered&&this.speed===0&&(!dir||input.brake)?this.hold+dt:0;
+      else if(this.route.uturn){
+        if(this.fit.wrong)this.entered=false;
+        else if(ds<0)this.entered=true;
+      }else if(ds!==0)this.entered=true;
+      this.hold=!this.cancelled&&this.fit.inside&&this.entered&&this.speed===0&&(real?this.gear===0:!dir||input.brake)?this.hold+dt:0;
       if(this.hold>=SETTLE){this.state='won';this.hold=SETTLE}
     }
   }

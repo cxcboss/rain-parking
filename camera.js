@@ -2,7 +2,7 @@ import {RAD,abs,max,min,hypot,clip,mix,sin,cos,wrap,at} from './lot.js';
 import {dot,sub,mul} from './mesh.js';
 
 export class Camera{
-  constructor(){this.mode=0;this.initial=true;this.matrix=new Float32Array(16)}
+  constructor(){this.mode=0;this.initial=true;this.matrix=new Float32Array(16);this.planes=new Float32Array(24)}
   get top(){return this.mode===2}
   get inside(){return this.mode===1}
   lens(g,kind,w,h){
@@ -16,6 +16,13 @@ export class Camera{
     this.eye=[x,bird?9.3:side?1.027:mirror?1.30:.82,z];
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
     this.v=bird?.516:side?.385:mirror?.227:.745;this.u=this.v*w/h;
+    if(bird&&g.hint>0){
+      // Expand the live overhead lens to include both bumpers and the goal,
+      // even when it is behind a wall of cars in the driver's view.
+      const b=g.route.bay,dx=b.x-q.x,dz=b.z-q.z;
+      const required=max((abs(dx*c+dz*s)*.5+3.12)/this.u,(abs(dz*c-dx*s)*.5+3.12)/this.v);
+      this.eye=[(q.x+b.x)*.5,max(this.eye[1],required),(q.z+b.z)*.5];
+    }
     this.offset=0;this.projection();
   }
   frame(g,w,h,dt){
@@ -66,7 +73,8 @@ export class Camera{
     this.tilt=this.initial?tilt:mix(this.tilt,tilt,approach);
     const p=sin(this.tilt),b=cos(this.tilt);
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
-    const centring=(reverse?.33:.31)*attn;
+    const locating=g.hint>0;
+    const centring=locating?.48:(reverse?.33:.31)*attn;
     const target=[mix(q.x,BAY.x,centring),.36,mix(q.z,BAY.z,centring)];
     const tv=wide?.59:.65, th=max(.311,tv*r);
     this.v=tv; this.u=th;
@@ -82,9 +90,10 @@ export class Camera{
     for(const x of [-1,1])for(const z of [-1,1]){
       const pp=at(q,x*1.04,z*2.24);
       ensure([pp[0],.15,pp[1]],.88,.88,wide?.87:.56,wide?.8:.72,1);
-      if(attn>.01){
+      if(attn>.01||locating){
         const [bx,bz]=at(BAY,BAY.half*x,BAY.halfL*z);
-        ensure([bx,0,bz],.98,.98,wide?.94:.62,.79,attn*(wide?.74:.76));
+        if(locating)ensure([bx,0,bz],.82,.82,wide?.79:.57,wide?.65:.62,1);
+        else ensure([bx,0,bz],.98,.98,wide?.94:.62,.79,attn*(wide?.74:.76));
       }
     }
     this.d=this.initial?dist:mix(this.d,dist,approach);
@@ -100,16 +109,23 @@ export class Camera{
       const vz=i===3?-dot(this.eye,this.front):this.front[i];
       m[i*4]=vx/th;m[i*4+1]=vy/tv+vz*offset;m[i*4+2]=vz*A+(i===3?B:0);m[i*4+3]=vz;
     }
+    // Six unnormalised clip planes. Test vehicle bounds, including roof and
+    // bumpers, against the camera actually used for each mirror or inset.
+    for(let axis=0;axis<3;axis++)for(let k=0;k<4;k++){
+      this.planes[axis*8+k]=m[4*k+3]+m[k*4+axis];
+      this.planes[axis*8+4+k]=m[4*k+3]-m[k*4+axis];
+    }
   }
   project(x,z,y=0){
     const m=this.matrix,div=m[3]*x+m[7]*y+m[11]*z+m[15];
     return [(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/div)*this.w*.5,
       (1-(m[1]*x+m[5]*y+m[9]*z+m[13])/div)*this.h*.5,div];
   }
-  sees(x,z,w,l){
-    const rel=sub([x,.74,z],this.eye), dist=dot(rel,this.front);
-    const extX=abs(this.right[0])*w+abs(this.right[2])*l;
-    return dist>-Math.hypot(w,l) && abs(dot(rel,this.right))<extX+(dist+2)*this.u && abs(dot(rel,this.up)+this.offset*this.v*dist)<2.6+(dist+2)*this.v;
+  sees(x,z,w,l,y=1.08,h=1.1){
+    const p=this.planes;
+    for(let i=0;i<24;i+=4){
+      if(p[i]*x+p[i+1]*y+p[i+2]*z+p[i+3]+abs(p[i])*w+abs(p[i+1])*h+abs(p[i+2])*l<0)return false;
+    }
+    return true;
   }
 }
-

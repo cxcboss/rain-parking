@@ -15,12 +15,18 @@ const saved=Number(read('stage','0'));
 const g=new Drive(Number.isInteger(saved)&&ROUTES[saved]?saved:0),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
-let background=false;
+let background=false,shiftAlert='',alertUntil=0;
 const bestKey=i=>(controls.real?'real':'classic')+'.best.'+i;
 const bestScore=i=>clip(Number(read(bestKey(i),'0'))||0,0,100);
 const playSound=()=>sound.activate();
 const controls=new Inputs({
   wake:playSound,step:advance,interrupt:()=>{if(!g.ended)g.interrupt()},
+  shift:(gear,pressure)=>{
+    const ok=g.shift(gear,pressure);
+    shiftAlert=ok?'':!pressure?'踩住刹车换挡':'停稳后换挡';
+    alertUntil=performance.now()+1300;
+    return ok;
+  },
   available:()=>prepared&&!g.ended&&!paused
 });
 const stageKey=button('routeSlot','levels','暂停与选关',icon('levels')+'<span class="slot" id="number"></span><span id="goal"></span><span id="place"></span>','secondary',openStages,'goal');
@@ -29,7 +35,7 @@ const stageButtons=ROUTES.map((r,i)=>button('stageGrid','stage'+r.number,r.numbe
   '<span class="slot">'+r.number+'</span><span class="stageName">'+r.name+'</span><small></small>',
   'secondary',()=>{closeStages();restart(i)},'stage'));
 function stageLabel(){
-  setText(el('number'),g.route.number);setText(el('target'),g.route.number);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
+  setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
 stageLabel();
 function openStages(){
@@ -61,14 +67,15 @@ const modes=['简易模式','真实模式'].map((name,i)=>button('modes',i?'real
   setMode(!!i);restart();showBest();
 }));
 function setMode(real){
-  controls.real=real;controls.clear();box.classList.toggle('real',real);save('real',Number(real));
+  controls.real=real;controls.clear(true);box.classList.toggle('real',real);save('real',Number(real));
   modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(real))));
 }
 setMode(read('real','0')==='1');
 const shop=el('shop');
 let returnMode=0;
-function preview(config,inside,orbit){
+function preview(config,inside,orbit,dragging=false){
   if(!scene)return;
+  if(dragging){scene.cam.orbit=orbit;scene.force=true;return}
   scene.tune(config);applyFinish(config);
   if(!scene.isLite){
     setView(inside?1:0);scene.cam.workshop=true;scene.cam.preview=!inside;scene.cam.orbit=orbit;
@@ -91,16 +98,25 @@ const shopKey=button('tools','garage','我的车库',icon('paint'),'ghost',()=>{
   visibility(true);if(g.ended){visibility(background);return}
   returnMode=scene.cam.mode;box.classList.add('shopping');workshop.open();
 });
-shop.addEventListener('click',e=>{
-  if(e.target!==shop)return;
-  const r=shop.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom)closeShop();
-});
 shop.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)closeShop()});
-const horn=button('hornSlot','horn','鸣笛',icon('horn'),'secondary',()=>{
-  if(!controls.available())return;
-  playSound();advance();if(g.honk())sound.horn();
+const horn=button('hornSlot','horn','鸣笛',icon('horn'),'secondary');
+const honking=new Set();
+function pressHorn(key){
+  if(!controls.available()||honking.has(key))return;
+  playSound();advance();
+  if(g.ended)return;
+  honking.add(key);horn.classList.add('held');g.honk();sound.horn();
+}
+function releaseHorn(key){
+  if(key===undefined)honking.clear();else honking.delete(key);
+  if(!honking.size){horn.classList.remove('held');sound.releaseHorn()}
+}
+horn.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  e.preventDefault();horn.setPointerCapture(e.pointerId);pressHorn(e.pointerId);
 });
+for(const type of ['pointerup','pointercancel','lostpointercapture'])horn.addEventListener(type,e=>releaseHorn(e.pointerId));
+horn.addEventListener('click',e=>{if(!e.detail&&!e.pointerType){pressHorn('tap');releaseHorn('tap')}});
 const soundKey=button('tools','volume','静音',icon(sound.muted?'mute':'sound'),'ghost',()=>{
   sound.setMute(!sound.muted);save('mute',Number(sound.muted));if(!sound.muted)playSound();paintSound()
 });
@@ -109,17 +125,22 @@ function paintSound(){
   soundKey.setAttribute('aria-label',sound.muted?'打开声音':'静音');
 }
 paintSound();
-const viewKey=button('tools','camera','驾驶位',icon('seat'),'ghost',()=>{
+const viewKey=button('views','camera','驾驶位',icon('seat')+'驾驶位','secondary',()=>{
   if(!prepared||!scene||scene.isLite)return;
   playSound();
   setView((scene.cam.mode+1)%3);
+});
+const beacon=el('beacon');
+const findKey=button('views','locate','找车位',icon('locate')+'找车位','secondary',()=>{
+  if(!controls.available())return;
+  advance();g.locate();scene.force=true;
 });
 function setView(mode){
   const cam=scene.cam;cam.mode=mode;cam.aim=cam.look=0;cam.feed='auto';feed.textContent='自动';controls.inside=cam.inside;
   cam.initial=true;scene.force=true;
   el(cam.inside?'steer':'controls').append(el('hornSlot'));
   box.classList.toggle('inside',cam.inside);cabin.canvas.hidden=!cam.inside;
-  viewKey.innerHTML=icon(['seat','above','camera'][cam.mode]);
+  viewKey.innerHTML=icon(['seat','above','camera'][cam.mode])+['驾驶位','俯视','跟车'][cam.mode];
   viewKey.setAttribute('aria-label',['驾驶位','俯视','跟车'][cam.mode]);
 }
 let drag=null;
@@ -154,7 +175,7 @@ dialog.addEventListener('cancel',ev=>{
 });
 function restart(index=g.index){
   if(!prepared)return;
-  playSound();controls.clear();
+  playSound();releaseHorn();controls.clear(true);shiftAlert='';
   box.removeAttribute('inert');
   box.classList.remove('done');
   if(dialog.hasAttribute('open')){
@@ -173,6 +194,7 @@ function advance(){
   // the pedals before catching up the clock; a new touch can resume.
   if(dt>.55&&(g.speed||controls.current.drive)){controls.clear();g.interrupt()}
   g.update(min(dt,g.limit),controls.current);
+  if(honking.size&&g.seconds-g.honkTime>.48)g.honk();
   sound.sync(g);
 }
 function setText(node,v){if(node.textContent!==v)node.textContent=v}
@@ -182,9 +204,22 @@ function targetArrow(){
     const [cx,cy]=scene.cam.project(...g.contact,.47);
     contact.removeAttribute('hidden');contact.style.transform='translate('+Math.round(cx-16)+'px,'+Math.round(cy-16)+'px)';
   }else if(!contact.hasAttribute('hidden'))contact.setAttribute('hidden','');
-  if(scene.isLite||g.ended||scene.cam.inside){locator.hidden=true;return}
+  const show=g.hint>0&&!g.ended;
+  if(findKey.classList.contains('held')!==show)findKey.classList.toggle('held',show);
+  if(!show||scene.isLite)beacon.hidden=true;
+  if(scene.isLite||g.ended||scene.cam.inside&&!show){locator.hidden=true;return}
   const cam=scene.cam,[x,y,d]=cam.project(g.route.bay.x,g.route.bay.z),w=cam.w,h=cam.h;
-  if(d>0&&x>12&&x<w-12&&y>64&&y<h*.90){locator.hidden=true;return}
+  const visible=d>0&&x>12&&x<w-12&&y>64&&y<h*(cam.inside?.56:.9);
+  if(show){
+    const onScreen=visible&&(!cam.inside||y>h*.18);
+    if(!onScreen&&!cam.inside){beacon.hidden=true;locator.hidden=true;return}
+    const [u,v]=onScreen?[x,y]:scene.birdPin;
+    const bx=clip(u,40,w-40),by=onScreen?clip(v-42,74,h*.72):v-24;
+    beacon.hidden=false;beacon.classList.toggle('inset',!onScreen);setText(beacon,g.route.mark);
+    beacon.style.transform='translate('+Math.round(bx)+'px,'+Math.round(by)+'px) translate(-50%,-50%)';
+    locator.hidden=true;return;
+  }
+  if(visible){locator.hidden=true;return}
   const dx=(x-w*.5)*Math.sign(d),dy=(y-h*.45)*Math.sign(d),pad=32;
   const k=min((w*.5-pad)/max(.1,abs(dx)),(h*.45-(dy<0?96:84))/max(.1,abs(dy)));
   const px=clip(w*.5+dx*k,pad,w-pad),py=clip(h*.45+dy*k,Math.min(136,h*.48),h*.67);
@@ -202,21 +237,31 @@ function renderDash(){
   }
   setText(clock,String(Math.ceil(g.limit-g.seconds)));
   clock.parentNode.classList.toggle('urgent',g.limit-g.seconds<=10);
-  setText(el('gear'),controls.real&&!controls.selected?'P':g.gear===-1?'R':g.gear===1?'D':'P');
+  setText(el('gear'),g.gear===-1?'R':g.gear===1?'D':'P');
   setText(el('speed'),String(Math.round(abs(g.speed)*3.6)));
   let info='',tone='good';
   const d=g.near.d,fit=g.fit;
   if(g.ended)return;
-  const waiting=g.traffic.find(o=>o.wait&&gap(g.car,o.b)<6);
-  horn.classList.toggle('needed',!!waiting);
+  const waiting=g.traffic.find(o=>o.wait&&o.response==='phone'&&gap(g.car,o.b)<6);
+  const blocking=g.traffic.some(o=>o.push&&!o.retreat&&gap(g.car,o.b)<2.9&&
+    (o.response==='push'||o.yielding));
+  horn.classList.toggle('needed',!!waiting||blocking);
   if(g.flash){
     const kind=g.hit.type==='coupe'?'跑车':({wall:'护墙',post:'立柱',car:'邻车',stop:'挡轮器',cone:'锥桶',curb:'花台',island:'安全岛',pipe:'管线',hydrant:'消防栓',rail:'护栏'})[g.hit.kind];
     info=kind+(g.heavy?'重碰':'轻擦')+' −'+g.loss;tone='bad';
-  }else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
+  }else if(controls.real&&shiftAlert&&performance.now()<alertUntil){info=shiftAlert;tone='warn'}
+  else if(controls.real&&g.gear&&fit.inside&&g.entered&&!g.speed)info='踩刹车挂 P 挡';
+  else if(controls.real&&!g.gear&&controls.current.drive===0&&!g.entered&&controls.down.has('KeyW'))info='踩住刹车换挡';
+  else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
+  else if(blocking){info='邻车挡路 · 鸣笛';tone='warn'}
   else if(g.seconds-g.honkTime<.83)info='已鸣笛';
   else if(g.seconds-g.beepTime<1.22){info='邻车催促';tone='warn'}
   else if(g.traffic.some(o=>o.walking&&!o.type&&gap(g.car,o.b)<1.9)){info='注意行人';tone='warn'}
+  else if(g.traffic.some(o=>o.type&&o.walking&&gap(g.car,o.b)<1.28)){
+    info=g.route.street?'注意来车':g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?'邻车倒车':'邻车出库';tone='warn';
+  }
   else if(g.hold>0)info='停稳中';
+  else if(g.route.uturn&&fit.inside&&fit.wrong){info='调头后倒入';tone='warn'}
   else if(fit.inside&&fit.wrong){info='车头反向 −40';tone='warn'}
   else if(fit.inside&&g.entered)info='刹车';
   else if(fit.inside)info=g.route.dir>0?'车头驶入':'倒车入位';
@@ -224,7 +269,7 @@ function renderDash(){
     if(fit.angle>8*RAD)info='偏转 '+Math.round(fit.angle/RAD)+'°';
     else info=g.route.paint?'车身压线':'车身越界';
     tone='warn';
-  }else if(g.route.uturn&&g.route.dir<0&&g.car.x>3&&g.car.z>-1.6&&g.gear>=0)info='倒车入位';
+  }else if(g.route.uturn&&fit.wrong&&fit.dz<4.2)info='调头后倒入';
   else if(d<.78){info='间距 '+Math.ceil(d*100)+' cm';tone=d<.34?'bad':'warn'}
   else if(g.near.obj.type==='coupe'&&d<2.46){info='跑车 ×2';tone='warn'}
   else if(g.gear===-1&&fit.dx<.83&&fit.angle<8*RAD&&abs(g.steer)>.16)info='回正';
@@ -234,7 +279,7 @@ function renderDash(){
 }
 function complete(){
   beforeResult=document.activeElement;
-  shown=true;controls.clear();box.classList.add('done');
+  shown=true;releaseHorn();controls.clear();box.classList.add('done');
   const pass=g.state==='won';
   const best=bestScore(g.index),score=g.points;
   if(pass&&(!best||score>best))save(bestKey(g.index),score);
@@ -283,7 +328,7 @@ function submit(now,dt){
 }
 function visibility(hidden){
   if(hidden===paused)return;
-  if(hidden)controls.cancel();paused=hidden;sound.suspend(hidden);last=lastDraw=performance.now();
+  if(hidden){releaseHorn();controls.cancel()}paused=hidden;sound.suspend(hidden);last=lastDraw=performance.now();
 }
 function tabChanged(hidden){
   background=hidden;
@@ -303,11 +348,20 @@ window.addEventListener('keydown',e=>{
       const list=[...modal.querySelectorAll('button:not([hidden]):not(:disabled),input')].filter(b=>b.getClientRects().length);
       e.preventDefault();list[(list.indexOf(document.activeElement)+(e.shiftKey?-1:1)+list.length)%list.length].focus();
     }
+    if(modal===shop&&!e.target?.matches?.('input,textarea,[contenteditable]')&&['ArrowLeft','ArrowRight'].includes(e.code)){
+      e.preventDefault();el(e.code==='ArrowLeft'?'before':'after').click();
+    }
     if(e.code==='KeyR'&&modal===dialog)restart();
     if(e.code==='KeyP'&&modal===stages)closeStages();
     return;
   }
-  if(e.code==='KeyH')horn.click();
+  if(e.target?.matches?.('input,textarea,[contenteditable]'))return;
+  if(e.code==='KeyH')pressHorn('key');
+  if(e.code==='KeyF')findKey.click();
+  if(controls.real){
+    const ratio={Digit1:0,Digit2:-1,Digit3:1,Numpad1:0,Numpad2:-1,Numpad3:1,KeyP:0}[e.code];
+    if(ratio!==undefined){e.preventDefault();controls.selectGear(ratio);return}
+  }
   if(e.code==='KeyQ')look(-.9);
   if(e.code==='KeyE')look(.9);
   if(e.code==='KeyV'&&scene?.cam.inside)feed.click();
@@ -317,14 +371,14 @@ window.addEventListener('keydown',e=>{
   if(!dialog.open&&e.code==='KeyC')viewKey.click();
   if(!dialog.open&&e.code==='KeyR')restartKey.click();
 });
-window.addEventListener('keyup',e=>{if(['KeyQ','KeyE'].includes(e.code))look(0)});
+window.addEventListener('keyup',e=>{if(e.code==='KeyH')releaseHorn('key');if(['KeyQ','KeyE'].includes(e.code))look(0)});
 function recover(){
   controls.cancel();
   const canvas=el('street'),fresh=canvas.cloneNode(false);
   fresh.style.removeProperty('transform');
   canvas.replaceWith(fresh);scene=new Plan(fresh);scene.tune(workshop.config);controls.inside=false;
   el('controls').append(el('hornSlot'));box.classList.remove('inside');cabin.canvas.hidden=true;
-  viewKey.innerHTML=icon('above');viewKey.disabled=true;viewKey.setAttribute('aria-label','俯视模式');resize();
+  viewKey.innerHTML=icon('above')+'俯视';viewKey.disabled=true;viewKey.setAttribute('aria-label','俯视模式');resize();
 }
 function firstPaint(dt){
   // The first WebGL submission is not the first composited browser frame.
@@ -340,8 +394,7 @@ function firstPaint(dt){
   const elapsed=now-primedAt;
   if(!scene.isLite&&elapsed<2150){
     if(slowStart&&(elapsed<850||scene.frames<20||stable<5))return;
-    if(scene.compact&&!slowStart&&(scene.frames<8||stable<3))return;
-    if(!scene.compact&&scene.frames<4)return;
+    if(scene.frames<4)return;
   }
   loaded=true;prepared=true;box.classList.remove('priming');
   for(const k of ['top','controls'])el(k).removeAttribute('inert');

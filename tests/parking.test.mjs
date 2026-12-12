@@ -4,7 +4,6 @@ import {Drive,CAR,LOT,RAD,at,bodyWidth,inspect,polygonGap} from '../lot.js';
 import {ROUTES,fleet} from '../levels.js';
 import {Camera} from '../camera.js';
 import {coach,fixedCar} from '../mesh.js';
-import {compact} from '../stream.js';
 import {sequence,needsHorn} from './routes.mjs';
 import {Sound} from '../sound.js';
 
@@ -94,7 +93,7 @@ test('slow and fast contacts against solid objects stay at the visible boundary'
     assert.ok(Math.abs(g.car.x)<LOT.x&&g.car.z>LOT.front&&g.car.z<LOT.rear);
   }
 });
-test('all detailed bodies, compact fleet and mirrors within solver footprints',()=>{
+test('all detailed bodies, moving fleet and mirrors within solver footprints',()=>{
   function check(mesh,width,length){
     assert.ok(mesh.data.every(Number.isFinite));
     assert.ok(mesh.index.every(i=>i>=0&&i<mesh.data.length/12&&i<65536));
@@ -107,11 +106,10 @@ test('all detailed bodies, compact fleet and mirrors within solver footprints',(
     return top;
   }
   check(coach(),1.886,4.402);
-  for(const lod of [false,true]){
+  for(const speed of [0,2]){
     const roofs={};
     for(const [type,{width,length}] of Object.entries(fleet)){
-      const small=lod?compact(55,type==='suv'||type==='van'?1:0):null;
-      roofs[type]=check(fixedCar({type,color:55},small),width,length);
+      roofs[type]=check(fixedCar({type,color:55,speed}),width,length);
     }
     assert.ok(roofs.coupe<roofs.sedan&&roofs.sedan<roofs.suv&&roofs.suv<roofs.van);
   }
@@ -149,12 +147,12 @@ test('sound dispatch for repeated contact, reverse ping, master mute and pause',
     suspend:async()=>{},resume:async()=>{}};
   sound.motor=[];sound.rolling=gain;sound.spray=gain;sound.master={gain};
   sound.tone=hz=>tones.push(hz);
-  let impacts=0;sound.crush=()=>impacts++;
+  const impacts=[];sound.crush=heavy=>impacts.push(heavy);
   const g=new Drive(4);g.update(.15,{drive:-1,steer:0});sound.sync(g);
   sound.ctx.currentTime+=1;sound.sync(g);assert.ok(tones.includes(794));
-  g.update(3,{drive:-1,steer:0});sound.sync(g);sound.sync(g);assert.equal(impacts,1);
+  g.update(3,{drive:-1,steer:0});sound.sync(g);sound.sync(g);assert.deepEqual(impacts,[true]);
   sound.reset();g.reset();g.update(2.19,{drive:-1,steer:0});g.update(.7);
-  g.update(.72,{drive:-1,steer:0});sound.sync(g);assert.ok(tones.includes(334));
+  g.update(.72,{drive:-1,steer:0});sound.sync(g);assert.deepEqual(impacts,[true,false]);
   sound.setMute(true);assert.equal(levels.at(-1),0);
   sound.setMute(false);sound.suspend(true);assert.equal(levels.at(-1),0);
   sound.suspend(false);assert.ok(levels.at(-1)>0);

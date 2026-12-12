@@ -110,7 +110,7 @@ function building(m,x,z,a,j,retail,night){
   b.block(0,1.44,.07,5.67,2.89,.2,0x243844,M.GLASS);
   for(let i=-2;i<=2;i++)b.block(i*1.32,1.41,.2,.06,2.8,.07,0xb8b8b0);
   b.block(0,3.02,.36,5.89,1.01,.77,night?0x2e3f47:0x757989);
-  sign(b,retail?[32,33,34,36][j%4]:41,0,3.02,.756,5.75,.96);
+  sign(b,retail?[32,33,34,36,48,49,50,51][j%8]:41,0,3.02,.756,5.75,.96);
   m.join(b,x,0,z,a);
 }
 function outdoors(m,r){
@@ -129,6 +129,19 @@ function outdoors(m,r){
       m.tube([x,0,z],[x,4.6,z],.067,trim);
       m.block(x,4.6,z-.38*s,.28,.18,1.12,trim);
       m.block(x,4.5,z-.5*s,.24,.04,.82,0xffe6b4,M.LIT);
+    }
+    if(curb){
+      for(const x of [20.7,26.6,32.5]){
+        building(m,s*x,z+s*3.7,s>0?PI:0,Math.floor(x/6)+1,true,r.light==='night');
+      }
+      m.block(s*26.5,.025,z+1.72*s,23,.19,3.12,0xbbaea2,M.CONCRETE);
+      for(let j=0;j<6;j++)building(m,s*38,j*6-18,s*PI/2,j+2,true,r.light==='night');
+      for(const x of [15,27]){
+        m.tube([s*x,.05,z],[s*x,5.82,z],.091,trim);
+        m.block(s*x,5.75,z-s*.8,.17,.14,1.75,trim);
+        m.block(s*x,5.66,z-s*1.19,.15,.08,.88,0xffe3a6,M.LIT);
+      }
+      continue;
     }
     for(let i=0;i<4;i++)building(m,s*18.5,i*6-12,s*PI/2,i,curb,r.light==='night');
     m.block(11.68*s,.13,-3.5,.36,.26,19.5,0xa6a098,M.CONCRETE);
@@ -149,7 +162,7 @@ function garage(m,r){
     b.block(0,.15,.22,w,.3,.045,0x373f43);
     for(let i=-1;i<=1;i++){
       const u=i*6.34;
-      sign(b,i===0?26:i>0?25:old?37:r.site==='lift'?39:38,u,2.24,.23,3.3,.83);
+      sign(b,i===0&&r.uturn&&z>0?47:i===0?26:i>0?25:old?37:r.site==='lift'?39:38,u,2.24,.23,3.3,.83);
       b.block(u,3.05,.29,2.6,.11,.23,trim);
       b.block(u,3.02,.42,2.41,.065,.055,old?0xffdb9c:0xe6ffff,M.LIT);
       if(old){
@@ -165,7 +178,7 @@ function garage(m,r){
 export function surroundings(r){
   const m=new Mesh(),rand=rnd(48);
   if(r.place.indoor)garage(m,r);else outdoors(m,r);
-  for(const [x,z] of planters){
+  if(!r.street&&!r.uturn)for(const [x,z] of planters){
     if(!r.place.indoor)planter(m,x,z,rand);
     else{
       m.block(x,1.72,z,1.24,3.44,3.9,0xc8c9c3,M.CONCRETE);

@@ -28,7 +28,117 @@ const sides=(x=3.18,left='sedan',right='suv')=>[
 const walk=(x,z,toX,toZ,wait=false,speed=1.32,delay=0)=>({x,z,toX,toZ,wait,speed,delay});
 const motor=(type,color,x,z,a,toX,toZ,speed,delay=0,push=false)=>({type,color,x,z,a,toX,toZ,speed,delay,push});
 const classic=[[-4.96,-.13],[4.96,-.13],[-5.04,.48],[5.04,.48]];
-const sideRow=(x,z)=>[[-x,z,90,blue,'suv'],[x+.62,z+.42,90,silver,'sedan'],[-9,-1.5,0,pearl,'van']];
+const sideRow=(x,z)=>[[-x,z,90,blue,'suv'],[x+.62,z+.42,90,silver,'sedan']];
+// All starts below are body centres measured from the target. The opposite aisle
+// stays open when the current occupant has to leave the stall.
+function deadEnd(name,site,n,side=1,light='day',paint=1){
+  const [sx,sz,yaw]=[
+    [-.819,-9.582,179.889],[-1.335,-9.342,179.808],[-1.616,-9.846,179.792],
+    [-1.096,-10.153,180.125],[-.89,-9.878,179.889],[-.557,-10.102,179.906]
+  ][n];
+  const offset=[-.57,-.53,-.51,-.82,-1.15,-.62][n],cars=[];
+  // Two packed rows of perpendicular parking, then the last row against the wall.
+  const types=['van','sedan','trail','mpv','taxi','suv','mini','coupe'];
+  const paints=[ink,blue,wine,mint,cream,silver,red,pearl];
+  for(const s of [-1,1]){
+    for(let j=0;j<4;j++){
+      const i=(j+n+(s===1?4:0))%8,type=types[i];
+      cars.push([s*(4.98-.055*n+fleet[type].length/2),-11.28+j*2.94,90*s*(j%3?1:-1),paints[i],type]);
+    }
+    for(let j=1;j<=3;j++)cars.push([offset*side+s*(2.6*j+.12),2.61,j===2?180:0,paints[(n+j+(s>0?4:0))%8],types[(n+j)%8]]);
+  }
+  const actors=n===0?[walk(4.2,-.75,-4.2,-.75)]:
+    [walk(side*3.94,-.82,-side*4.14,-.82,false,1.5,.3),walk(4.21,-8.3,4.21,-4.7)];
+  return {name,site,light,paint,scene:'尽头车位',uturn:true,goal:'调头倒入',limit:82-3*n,setup:true,dir:-1,far:false,cars,actors,
+    start:[side*(sx+offset),sz+.32,side*yaw],bay:[offset*side,2.62,0,n===3?2.574:2.59-n*.045,5.39-n*.068]};
+}
+// Kerbside platoons have unequal headways and a long gap between groups.
+// The second stream travels in the opposite direction. Distances are metres.
+function streetFlow(i,s){
+  const speed=3.1+(i%5)*.27,period=57+(i%3)*3;
+  const lane=(side,z,v,cycle,offset,j)=>{
+    const type=['sedan','suv','taxi','mini','trail','mpv','van'][j%7];
+    return {...motor(type,[blue,pearl,cream,wine,ink,mint,silver][j%7],side*offset,z,side*90,side*(cycle*.5),z,v),cycle};
+  };
+  return [
+    ...[-4,-14.86,-22.46,-30.06].map((x,j)=>lane(s,-.566,speed,period,x,j+i%3)),
+    ...[8,0,-8.67,-18].map((x,j)=>lane(-s,-3.92,4.35+(i%3)*.38,40+i%4,x,j+3))
+  ];
+}
+function rush(name,light,s,variant,paint,offset=0){
+  const [x,z]=[[5.608,1.828],[5.601,1.765],[5.615,1.912]][variant];
+  const h=4.25,scene=['下班车流','公交站旁','沿街临停'][variant];
+  const cars=[[-s*5.39+offset,h,90*s,wine,'suv'],[s*5.42+offset,h+.42,90*s,pearl,'sedan'],
+    [-s*9.53+offset,h,90*s,ink,'mini'],[s*9.46+offset,h+.22,90*s,mint,'mini']];
+  return {name,site:'curb',light,scene,goal:'侧方',dir:-1,limit:43-variant*2,paint,start:[s*x+offset,z,s*90],
+    bay:[offset,h,s*90,2.37-.04*variant,5.18-.07*variant],cars,
+    fixtures:[['rail',offset,5.61,6.4,.16,0],['hydrant',offset+s*1.8,5.43,.46,.19,0]]};
+}
+const starts={
+  drift:[-1.547,-5.72,-.714],weave:[-1.834,-6.51,-.714],slot:[-2.182,-7.043,-.714],
+  sweep:[5.516,-3.073,89.95],hook:[4.687,-3.871,78.965],diagonal:[.415,-4.309,33.386,-23],slant:[4.918,-2.333,75.503,24],
+  cut:[2.571,-3.414,81.61],pull:[2.503,-4.151,89.95],blind:[1.24,-3.267,73.88],
+  pivot:[-1.24,-2.235,-86.313],swing:[-.444,-1.632,-90.113],fold:[-.772,-2.952,-107.217],
+  zig:[-2.181,-2.383,-121.023],zag:[-1.313,-1.989,-131.431],snake:[-1.072,-2.748,-137.493]
+};
+// Local layouts share aisle dimensions but vary the active obstruction, parked
+// overhangs, target angle, entrance guards and visibility independently.
+function challenge(name,site,path,s,light,event,paint=1,narrow=0){
+  const [x,z,yaw,a=0]=starts[path],lift=site==='lift',offset=a?3.49:lift?2.68:2.8;
+  const slide=['drift','weave','slot'].includes(path);
+  const setup=!slide&&!a&&!['sweep','hook'].includes(path);
+  const cars=[],actors=[],fixtures=[],cones=[];
+  const out=event==='出库'||event==='倒出'||event==='接力';
+  const width=2.48-.045*narrow,length=5.22-.07*narrow;
+  const neighbour=slide||event==='并排';
+  const push=event==='催促'||event==='顶车';
+  for(const d of [-1,1]){
+    const m=d*s;
+    if(!neighbour||d!==1)cars.push([offset*m,2.52-(event==='压线'&&d===1?.42:0),s*a+(event==='压线'&&d===1?-8*s:0),d>0?red:pearl,d>0?'coupe':path==='zag'?'mini':'van']);
+    cars.push([m*offset*2,2.58,d>0?180:0,d>0?ink:mint,d>0?'mpv':'suv']);
+    cars.push([m*9.59,2.61,d>0?0:180,d>0?blue:silver,d>0?'mini':'taxi']);
+  }
+  // Keep the opposing row occupied around the route through the aisle.
+  // In offset approaches the approach channel replaces two of these stalls.
+  for(const d of [-1,1]){
+    cars.push([s*d*9.38,-9.98,d*180,d>0?mint:wine,d>0?'taxi':'suv']);
+    cars.push([s*d*6.26,-10.02,d>0?180:0,d>0?pearl:blue,d>0?'trail':'sedan']);
+    if((d<0&&!slide)||(d>0&&!['突出','对倒','短距','压线'].includes(event))){
+      cars.push([s*d*3.17,-10.15,d>0?0:180,d>0?silver:cream,d>0?'mpv':'mini']);
+    }
+  }
+  if(out){
+    actors.push(motor(event==='倒出'?'suv':'sedan',event==='接力'?mint:blue,0,2.3,event==='出库'?0:180,0,-9.83,1.57,.52));
+    if(event==='接力')actors.push(walk(-s*4,-1.5,s*3.6,-1.5,false,1.52,5.1));
+  }
+  if(neighbour)actors.push(motor('suv',wine,1.86*s,-5.16,0,offset*s,2.43,1.19,.4));
+  if(event==='横穿'||event==='散场'){
+    actors.push(event==='散场'?walk(-s*3.6,-1.38,-s*1.95,-5.68,false,1.4):walk(-s*3.6,-1.38,s*4.6,-1.38,false,1.4));
+    if(event==='散场')actors.push(walk(-s*4.54,-1.45,-s*3.15,-5.3,false,1.32,.3));
+  }
+  if(event==='看手机'||event==='顶车')actors.push(walk(0,.01,(a?3.7:-2)*s,a?-1.4:-.77,true));
+  if(push)actors.push(motor('taxi',cream,-s*7.12,-3.5,90*s,-s*1.96,-3.5,1.08,1.35,true));
+  if(event==='突出'||event==='压线'||event==='短距'){
+    const carZ=path==='sweep'?-7.91:path==='pivot'?-8.06:-8.84;
+    cars.push([s*3.65,carZ,180,silver,'mpv']);
+  }
+  if(event==='对倒')actors.push(motor('trail',mint,3.38*s,-9.7,0,3.38*s,-8.46,1.02,1.2));
+  if(slide){
+    fixtures.push(['rail',-s*(path==='slot'?4.47:path==='weave'?4.16:3.88),-8.18,.18,6.58,0],['post',.29*s,-7.4,.5,.64,0]);
+    if(event==='消防')fixtures.push(['hydrant',.29*s,-6.92,.47,.32,0]);
+  }
+  if(lift)for(const d of [-1,1])fixtures.push(['rail',d*1.3,2.85,.15,4.3,0]);
+  if(!lift&&!a&&narrow>=2&&event!=='压线'){
+    fixtures.push(['post',s*1.62,.32,.46,.5,0],['hydrant',s*1.62,-.08,.42,.3,0]);
+  }
+  if(!a&&!slide&&!out&&!['突出','对倒','短距','压线'].includes(event)){
+    fixtures.push(['rail',0,-6.74,14,.15,0]);
+  }
+  if(a)cones.push([s*7.65,-2.42],[-s*5.71,-1.88]);
+  return {name,site,light,scene:event,goal:a?'斜倒':'倒入',dir:-1,limit:54-narrow*4+(event==='接力'?7:0),paint,
+    start:[x*s,z,yaw*s],bay:[0,2.3,s*a,width,length],cars,actors,fixtures,cones,setup,open:slide||out,
+    far:false,corridor:slide};
+}
 export const ROUTES=[
   {name:'周末逛街',site:'mall',actors:[walk(1.85,-1.06,7.8,-1.06),walk(-7,-2.4,-3,-2.4)],scene:'周六午后',goal:'驶入',limit:75,dir:1,start:[0,-3.82,180],bay:[0,2.28,180,3.36,5.94],
     cars:sides(3.36,'trail','mpv'),cones:[],fixtures:[['post',-4.82,.22,.6,.68,0],['hydrant',-4.82,-.24,.55,.24,0],['post',4.92,.22,.6,.68,0]]},
@@ -42,8 +152,8 @@ export const ROUTES=[
   {name:'跑车压线',site:'mall',light:'night',actors:[walk(6,-1.9,2.35,-1.9)],scene:'散场',goal:'倒入',limit:53,dir:-1,start:[-3.12,-3.46,-58.4],bay:[0,2.28,0,2.76,5.32],
     cars:[[-3.15,2.58,0,pearl,'van'],[2.73,1.48,-20,red,'coupe'],[6.36,2.52,0,blue,'suv'],[-6.36,2.52,0,blue,'sedan']],
     cones:[[-5.1,-.46],[4.76,-1.08]]},
-  {name:'后车催促',site:'curb',actors:[motor('taxi',cream,-5.36,1.08,90,-.5,1.08,1.6,.6,true)],scene:'下班高峰',goal:'侧方',limit:62,dir:-1,start:[6.04,1.64,90],bay:[0,4,90,2.63,5.86],
-    cars:sideRow(5.82,4),cones:[[-3.65,2.43],[7.65,-.29]],
+  {name:'后车催促',site:'curb',actors:[motor('taxi',cream,-5.36,1.65,90,-.5,1.65,1.6,.6,true)],scene:'下班高峰',goal:'侧方',limit:62,dir:-1,start:[6.04,1.64,90],bay:[0,4,90,2.63,5.86],
+    cars:sideRow(5.82,4),cones:[[-3.65,2.87]],
     fixtures:[['rail',0,5.55,6.6,.16,0]]},
   {name:'掉漆斜位',site:'old',light:'dusk',scene:'灯管老化',goal:'斜倒',limit:47,dir:-1,start:[2.63,-2.62,58.5],bay:[-1,2.1,22,2.53,5.24],paint:.23,
     cars:[[-4.35,2.1,22,blue,'sedan'],[2.45,2.1,22,silver,'suv'],[7,2,0,wine,'sedan']],
@@ -53,15 +163,13 @@ export const ROUTES=[
     omitFar:1,cones:[[-4.27,-3.94],[.91,-3.6]],fixtures:[['rail',-.29,1.46,.16,4.4,0],
       ['pipe',-3.17,2.51,.26,4.82,0],['post',-3.56,.84,.52,.68,0],['hydrant',-2.98,.84,.38,.46,0]]},
   {name:'无标线路段',site:'curb',light:'night',scene:'深夜',goal:'侧方',limit:37,dir:-1,start:[5.60,1.83,90],bay:[0,4.25,90,2.43,5.18],paint:0,
-    cars:sideRow(5.17,4.25),cones:[[-4.8,2.67],[1,-.83]],
-    fixtures:[['pipe',0,5.64,6.15,.24,0],['hydrant',-1.56,5.46,.52,.38,0],['rail',3,-.96,3,.18,0]]},
+    cars:sideRow(5.17,4.25),cones:[[-4.8,2.67]],
+    fixtures:[['pipe',0,5.64,6.15,.24,0],['hydrant',-1.56,5.46,.52,.38,0]]},
   {name:'钢架夹缝',site:'lift',light:'night',scene:'末班车',goal:'倒入',limit:32,dir:-1,start:[-2.14,-3.33,-70.43],bay:[0,2.28,0,2.35,5.08],setup:true,
     cars:[[-2.53,2.64,0,pearl,'van'],[2.67,2.15,-13,red,'coupe'],[6.36,2.52,1,silver,'sedan']],
     cones:[[-7,-3.15],[-5.31,-1.54],[3.42,-1.37]],fixtures:[['rail',-1.24,2.85,.16,3.99,0],
       ['rail',1.24,2.85,.16,3.99,0],['pipe',0,5.46,4.5,.24,0],['hydrant',.81,5.14,.47,.42,0]]},
-  {name:'掉头找位',site:'lot',scene:'单向绕行',uturn:true,goal:'掉头',limit:58,dir:1,start:[-4.22,-4,0],bay:[4.22,2.23,180,2.51,5.16],
-    far:false,cars:[[7.33,2.4,0,mint,'mini'],[1.04,2.44,0,ink,'mpv'],[-4.2,2.5,0,silver,'trail'],[-7.4,2.5,0,wine,'sedan']],
-    fixtures:[['island',0,-2.3,2.6,4.2,0]],actors:[walk(9,-3.1,6.68,-3.1)]},
+  deadEnd('断头路调头','lot',0),
   {name:'穿堂窄路',site:'old',scene:'会车死角',goal:'绕行',limit:52,dir:1,omitFar:1,start:[-1.166,-10.065,179.286],bay:[0,2.2,180,2.48,5.14],paint:.48,
     cars:sides(2.89,'van','mini'),fixtures:[['pipe',-2.52,-8,.34,7.66,0],['hydrant',-2.31,-6.51,.27,.56,0],['rail',.21,-9.57,.22,4.14,0],['post',2.24,-3.8,.61,.65,0],['rail',-1.29,.49,.16,3.4,0]],
     actors:[walk(0,-1.75,-4.2,-1.75,true)]},
@@ -73,32 +181,70 @@ export const ROUTES=[
     fixtures:[['rail',2.5,-5.35,7.5,.22,0],['rail',-1.33,2.53,.16,4.9,0],['rail',1.33,2.53,.16,4.9,0]]},
   {name:'横穿巷口',site:'lot',light:'dusk',scene:'晚市',goal:'倒入',limit:65,dir:-1,start:[-5.5,-3,-90],bay:[0,2.26,0,2.42,5.18],paint:.61,
     cars:sides(2.94,'mini','trail'),actors:[walk(-1,-.74,4.4,-.74,false,1.1,1.3),motor('taxi',cream,6.7,-3.22,-90,1.6,-3.22,1.53,1.4,true)]},
-  {name:'夜归绕柱',site:'old',light:'night',scene:'灯下盲区',uturn:true,goal:'掉头',limit:74,dir:1,start:[-4.22,-4,0],bay:[4.22,2.23,180,2.45,5.13],paint:.33,
-    far:false,cars:[[6.96,2.4,0,blue,'suv'],[1.42,2.45,0,ink,'mpv'],[-3.5,2.5,0,mint,'mini'],[-6.45,2.5,0,silver,'van']],
-    fixtures:[['post',0,-4.08,.74,.74,0],['post',3,-.31,.36,.59,0],['hydrant',.50,-4.08,.24,.62,0],['rail',0,-2.1,.22,3.22,0],['pipe',0,-9.36,7,.24,0]],
-    actors:[walk(4.25,.04,6.77,.38,true)]},
+  deadEnd('老楼深处','old',1,-1,'night',.5),
   {name:'逆侧挤缝',site:'curb',light:'dusk',scene:'夜市开摊',goal:'侧方',limit:39,dir:-1,paint:.32,start:[-5.58,1.921,-90],bay:[0,4.28,-90,2.34,5.05],
     cars:[[-5.79,4.625,-90,ink,'trail'],[5.15,4.28,-90,pearl,'suv'],[9.46,4.26,-90,mint,'mini']],
-    fixtures:[['rail',0,5.56,6.23,.15,0],['post',1,-.76,.5,.5,0]],actors:[motor('taxi',cream,7.36,1.2,-90,1.07,1.2,1.37,.34,true)]},
+    fixtures:[['rail',0,5.56,6.23,.15,0]],actors:[motor('taxi',cream,7.36,1.7,-90,1.07,1.7,1.37,.34,true)]},
   {name:'柱边回摆',site:'mall',light:'night',scene:'午夜场',goal:'倒入',limit:38,dir:-1,setup:true,start:[2.276,-3.371,73.88],bay:[0,2.3,0,2.34,5.01],
     cars:[[-2.45,2.38,6,red,'coupe'],[2.67,2.52,0,pearl,'mpv'],[5.78,2.53,0,mint,'mini'],[-5.72,2.5,0,silver,'van']],
     fixtures:[['post',1.77,-.4,.59,.54,0],['hydrant',1.37,-.4,.18,.5,0],['rail',5,-5.89,5,.17,0]],
     actors:[walk(0,.02,-2.76,-.61,true),motor('sedan',blue,-6.8,-3.57,90,-1.82,-3.57,1.12,1,true)]},
-  {name:'回头再倒',site:'lot',light:'night',scene:'夜市收摊',goal:'掉头',limit:52,dir:-1,setup:true,uturn:true,far:false,
-    start:[-4.234,-4.026,.006],bay:[4.22,-9.9,180,2.4,5.08],paint:.51,
-    cars:[[1.42,-10.96,180,ink,'mini'],[6.93,-9.92,180,wine,'suv'],[.25,2.5,0,pearl,'mpv'],[8.6,2.55,0,blue,'sedan']],
-    fixtures:[['island',0,-2.5,2.41,4.42,0],['rail',4.24,2.19,5.24,.16,0],['rail',5.56,-8.89,.16,4.84,0]],
-    actors:[walk(8,-2.9,6.57,-2.9)]},
+  deadEnd('尽头回摆','lot',2,1,'night',.5),
   {name:'极限托盘',site:'lift',light:'night',scene:'最后一格',goal:'倒入',limit:42,dir:-1,setup:true,
     start:[-2.181,-2.353,-121.023],bay:[0,2.33,0,2.34,4.96],
     cars:[[-2.78,2.68,0,pearl,'sedan'],[2.64,2.47,0,red,'coupe'],[5.71,2.48,0,ink,'mpv'],[-5.67,2.64,0,blue,'mini']],
     fixtures:[['rail',-1.23,2.63,.16,4.44,0],['rail',1.23,2.63,.16,4.44,0],['pipe',-3.7,-5.52,7.26,.26,0],['post',-7.44,-2.58,.57,.59,0]],
-    actors:[motor('taxi',cream,6.3,-2.9,-90,1.7,-2.9,1.03,1.22,true)]}
+    actors:[motor('taxi',cream,6.3,-2.9,-90,1.7,-2.9,1.03,1.22,true)]},
+  challenge('空位交接','mall','sweep',1,'day','出库'),
+  rush('沿江车阵','day',1,0,.83),
+  challenge('双车错位','old','drift',1,'dusk','并排',.59,1),
+  challenge('尾门探头','lot','hook',-1,'day','对倒',1,1),
+  challenge('旧库斜位','old','diagonal',1,'night','横穿',.46,1),
+  deadEnd('尽头夜市','lot',2,-1,'dusk',.64),
+  challenge('小区换班','old','sweep',-1,'night','倒出',.39,1),
+  rush('晚高峰插空','dusk',-1,1,.71,.12),
+  challenge('前排越界','mall','pivot',1,'day','突出',1,1),
+  challenge('先让半个车身','lift','cut',1,'dusk','顶车',1,1),
+  challenge('错位窄道','lot','weave',-1,'day','并排',.8,1),
+  challenge('散场人潮','mall','slant',-1,'dusk','散场',1,1),
+  rush('便利店门口','night',1,2,.52,-.05),
+  challenge('右前方来车','old','pull',1,'dusk','对倒',.46,1),
+  challenge('紧挨消防管','old','slot',1,'day','消防',.31,1),
+  deadEnd('地下街尽头','mall',3,1,'night',.79),
+  challenge('先退后进','lift','zig',-1,'day','短距',1,2),
+  rush('双黄线边','day',-1,0,.35,-.09),
+  challenge('熄灯前五分','mall','hook',1,'night','接力',.65,2),
+  challenge('老街错车','old','swing',-1,'night','压线',.43,2),
+  challenge('斜列盲区','lot','diagonal',-1,'dusk','看手机',.45,2),
+  rush('无缝车流','dusk',1,1,0,.08),
+  challenge('钢轨前的弯','lift','fold',1,'night','短距',.84,2),
+  challenge('压线双排','mall','blind',-1,'day','催促',.66,2),
+  challenge('借位入库','old','zag',1,'dusk','突出',.22,2),
+  deadEnd('商场死胡同','mall',4,-1,'dusk',.5),
+  rush('急客下车处','night',-1,2,.26,.04),
+  challenge('小巷会车','lot','slot',-1,'night','消防',.32,2),
+  challenge('地库抢时间','mall','sweep',1,'night','接力',.37,3),
+  challenge('夜市斜位','lot','slant',1,'night','散场',.32,3),
+  challenge('托盘上回摆','lift','snake',1,'dusk','短距',.75,3),
+  rush('深夜出租潮','night',1,2,0,.09),
+  challenge('尾灯交会','old','pull',-1,'night','对倒',.26,3),
+  challenge('等车也等人','mall','hook',-1,'dusk','接力',.59,3),
+  deadEnd('老楼最后一排','old',5,1,'night',.21),
+  challenge('单臂回旋','lift','zag',-1,'night','压线',.58,3),
+  rush('夜宵一条街','night',-1,1,0,-.06),
+  challenge('柱下夹击','mall','cut',-1,'night','顶车',.56,3),
+  challenge('暗处回摆','old','snake',-1,'night','突出',.16,3),
+  deadEnd('终点在身后','old',5,-1,'night',0)
 ].map((r,i)=>{
   const rad=Math.PI/180,[x,z,angle,w,l]=r.bay,[sx,sz,heading]=r.start;
   const bay={x,z,a:angle*rad,half:w/2,halfL:l/2};
+  const street=r.site==='curb';
+  if(street){
+    r.actors=[...(r.actors||[]),...streetFlow(i,Math.sign(angle))];
+    r.far=false;
+  }
   const parked=[...r.cars,...(r.far===false?[]:far).filter((_,j)=>j!==r.omitFar)].map(([x,z,a,color,type],j)=>({
-    x,z,a:a*rad,color,type,...fleet[type],wear:(j+i)%4===0?.86:(j+i)%3===0?.46:.03,plate:(i*7+j)%22+1
+    x,z,a:a*rad,color,type,...fleet[type],wear:(j+i)%4===0?.86:(j+i)%3===0?.46:.03,plate:(i*7+j)%24+1
   }));
   const fixtures=(r.fixtures||[]).map(([kind,x,z,width,length,a])=>({kind,x,z,width,length,a:a*rad}));
   if(r.goal!=='侧方'&&i!==9){
@@ -108,12 +254,30 @@ export const ROUTES=[
         z:z+Math.sin(bay.a)*u+Math.cos(bay.a)*v,width:.72,length:.19,a:bay.a});
     }
   }
-  const site=sites[r.site],open=r.uturn||i===11||i===12;
-  const posts=[[-10.75,-.53],[10.75,-.53]];
-  if(!r.uturn)posts.push([-8.01,-7.27],[8.01,-7.27]);
+  const site=sites[r.site],open=r.uturn||r.open||street||i===11||i===12;
+  const posts=street||r.uturn?[]:[[-10.75,-.53],[10.75,-.53]];
+  if(!r.uturn&&!street)posts.push([-8.01,-7.27],[8.01,-7.27]);
   if(!open)posts.push([0,-7.27]);
-  const actors=(r.actors||[]).map((o,j)=>({...o,...fleet[o.type],plate:23+j,a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
+  const people=[...(r.actors||[])];
+  if(i===59){
+    // The last neighbour noses out into the turning space. The driver will
+    // reverse back into the original stall when warned from within earshot.
+    const [o]=parked.splice(4,1);
+    people.push({...motor(o.type,o.color,o.x,o.z,0,o.x,-1.18,1.27,.45,true),plate:o.plate});
+  }
+  // Secondary activity, timed to cross the aisle outside the training rounds.
+  if([4,6,7,9,13,19].includes(i))people.push(walk(8.96,-2.08,4.54,-2.08,false,1.24,.55));
+  if(i===2||i===13){
+    people.push(motor('suv',wine,-3.15,-9.88,0,-3.15,-6.27,1.11,.65));
+    parked.splice(r.cars.length+1,1);
+  }
+  if(i===25||i===59)people.push(walk(-3.78,-7.7,-3.78,-10.87,false,1.05,.3));
+  if(!street&&!r.uturn){
+    const s=i%2?1:-1;
+    people.push({...walk(s*9.29,-6.34,s*9.29,-2.72,false,1.02+(i%4)*.11),roam:true});
+  }
+  const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
   const mark=({mall:'B',old:'A',lot:'C',curb:'L',lift:'M'})[r.site]+String(i+101);
-  return {...r,posts,actors,mark,place:site,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
+  return {...r,street,posts,actors,mark,place:site,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
     start:{x:sx,z:sz,a:heading*rad},cones:[...(r.cones||[]),...(open?[]:[[-.86,-7.36],[.86,-7.36]])]};
 });

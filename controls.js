@@ -1,6 +1,10 @@
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
+const shortcuts={levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
+  feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',gearP:'1',gearR:'2',gearD:'3',pressure:'Space',gas:'W',
+  repeat:'R',resume:'Esc',before:'←',after:'→'};
 const icons={
+  locate:'<path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0ZM11 13V7h2a2 2 0 0 1 0 4h-2"/>',
   horn:'<path d="M4 9h5l7-5v16l-7-5H4zM4 9v6m5 0 1 5H7l-2-5m14-6a5 5 0 010 6m2-9a9 9 0 010 12"/>',
   paint:'<path d="M3 14v-3l3-6h12l3 6v7h-3v-2H6v2H3zm1-4h16M6 13h2m8 0h2"/>',
   left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',
@@ -23,6 +27,10 @@ export function button(parent,id,name,content,variant='ghost',onClick=null,css='
   const b=document.createElement('button');
   b.type='button';b.id=id;b.className='control '+css;b.dataset.variant=variant;b.dataset.size=size;
   b.setAttribute('aria-label',name);b.innerHTML=content;
+  if(shortcuts[id]){
+    b.dataset.key=shortcuts[id];
+    b.setAttribute('aria-keyshortcuts',({levels:'Escape',resume:'Escape',before:'ArrowLeft',after:'ArrowRight'})[id]||shortcuts[id]);
+  }
   if(onClick){
     // A held accelerator may be covered by the result dialog mid-press.
     // Accept a pointer click only if it also began on this exact button.
@@ -37,6 +45,11 @@ export function button(parent,id,name,content,variant='ghost',onClick=null,css='
     });
   }
   el(parent).append(b);return b;
+}
+export function input(parent,id,name,type,value){
+  const field=document.createElement('input');
+  field.type=type;field.id=id;field.value=value;field.setAttribute('aria-label',name);
+  parent.append(field);return field;
 }
 const steering=`<svg viewBox="0 0 180 180" aria-hidden="true">
   <g class="rim">
@@ -64,7 +77,7 @@ function axis(x,range,dead){
   return Math.sign(x)*v*(.60+.40*v);
 }
 export class Inputs{
-  constructor({wake,step,interrupt,available}){
+  constructor({wake,step,interrupt,available,shift}){
     this.wake=wake;this.step=step;this.interrupt=interrupt;this.available=available;
     this.nodes={
       wheel:button('steer','wheel','方向盘',steering,'ghost',null,'wheel'),
@@ -73,10 +86,12 @@ export class Inputs{
       brake:button('brakeSlot','brake','刹车',icon('brake')+'<span>刹车</span>','secondary',null,'brake')
     };
     this.real=false;this.selected=0;this.inside=false;this.turn=0;
-    this.gears=[1,-1].map(n=>button('gears',n===1?'gearD':'gearR',n===1?'前进挡':'倒挡',n===1?'D':'R','secondary',()=>{
-      if(!this.available())return;
-      this.wake();this.step();this.selected=n;this.refresh();
-    }));
+    this.shift=shift;
+    this.ratios=[0,-1,1];
+    this.gears=this.ratios.map((n,i)=>{
+      const letter='PRD'[i];
+      return button('gears','gear'+letter,['驻车挡','倒挡','前进挡'][i],letter,'secondary',()=>this.selectGear(n));
+    });
     for(const [id,name] of [['pressure','刹车'],['gas','油门']]){
       const b=button('analog',id,name,'<i></i><b>0%</b><span>'+name+'</span>','secondary',null,'slider');
       this.nodes[id]=b;
@@ -94,18 +109,23 @@ export class Inputs{
     }
     window.addEventListener('keydown',e=>{
       if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||!keys[e.code]||!this.available())return;
-      if(e.code==='Space'&&document.activeElement?.matches('#top button:focus-visible')&&!this.down.size)return;
+      if(!this.real&&e.code==='Space'&&document.activeElement?.matches('#top button:focus-visible')&&!this.down.size)return;
       e.preventDefault();
       if(e.repeat||this.down.has(e.code))return;
       if(document.activeElement?.matches('#top button'))document.activeElement.blur();
       this.wake();this.step();this.down.add(e.code);
-      if(this.real&&isPedal(keys[e.code]))this.selected=keys[e.code]==='forward'?1:-1;
+
       this.refresh()
     });
     window.addEventListener('keyup',e=>{
       if(!this.down.has(e.code))return;
       this.step();this.down.delete(e.code);this.refresh()
     })
+  }
+  selectGear(n){
+    if(!this.real||!this.available())return;
+    this.wake();this.step();
+    if(this.shift(n,this.current.brake)){this.selected=n;this.refresh()}
   }
   begin(e,id){
     if(e.button!==0||!this.available())return;
@@ -121,6 +141,8 @@ export class Inputs{
   updateFinger(f,e){
     if(f.id==='gas'||f.id==='pressure'){
       const r=f.b.getBoundingClientRect();
+      // Hold the brake while dragging to a gear with a single mouse/touch.
+      if(f.id==='pressure'&&e.clientY<r.top)return;
       f.gas=clip((r.bottom-e.clientY)/r.height);
       return;
     }
@@ -151,12 +173,20 @@ export class Inputs{
   }
   end(e){
     const f=this.fingers.get(e.pointerId);if(!f)return;
-    e.preventDefault();this.step();this.fingers.delete(e.pointerId);this.refresh();
+    e.preventDefault();this.step();
+    if(f.id==='pressure'){
+      const i=this.gears.findIndex(b=>{
+        const r=b.getBoundingClientRect();
+        return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+      });
+      if(i>=0)this.selectGear(this.ratios[i]);
+    }
+    this.fingers.delete(e.pointerId);this.refresh();
   }
-  clear(){
+  clear(reset=false){
     const hits=[...this.fingers];this.fingers.clear();this.down.clear();
     for(const [id,f] of hits)try{if(f.b.hasPointerCapture(id))f.b.releasePointerCapture(id)}catch{}
-    this.locked=false;this.selected=0;this.refresh();
+    this.locked=false;if(reset)this.selected=0;this.refresh();
   }
   cancel(){this.step();this.clear();this.interrupt()}
   refresh(){
@@ -178,10 +208,12 @@ export class Inputs{
     this.current.drive=this.current.brake?0:(Number(d)-Number(r))*power;
     this.current.real=this.real;this.current.gear=this.selected;
     if(this.real){
-      if(this.current.brake)brake=1;
-      if(d||r)gas=1;
+      if(this.current.brake||r)brake=1;
+      if(d)gas=1;
+      this.nodes.pressure.classList.toggle('held',!!brake);
+      this.nodes.gas.classList.toggle('held',!!gas);
       this.current.brake=brake;this.current.drive=brake?0:gas*this.selected;
-      this.gears.forEach((b,i)=>b.dataset.variant=this.selected===[1,-1][i]?'primary':'secondary');
+      this.gears.forEach((b,i)=>b.dataset.variant=this.selected===this.ratios[i]?'primary':'secondary');
       for(const [id,value] of [['gas',gas],['pressure',brake]]){
         const b=this.nodes[id],percent=Math.round(value*100)+'%';
         b.querySelector('i').style.transform='scaleY('+value+')';b.querySelector('b').textContent=percent;

@@ -1,5 +1,14 @@
 // A single glyph atlas for signs, number plates and decals. Each cell is 4:1.
-export function atlas(route){
+export function plateTexture(value){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const c=canvas.getContext('2d'),ev=value.length===8;
+  c.fillStyle=ev?'#78d59e':'#1754b4';c.fillRect(0,0,512,128);
+  c.strokeStyle=c.fillStyle=ev?'#102a24':'#ffffff';c.lineWidth=4;c.strokeRect(8,8,496,112);
+  c.font='bold 94px Arial, "PingFang SC", sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.fillText(value.length>2?value.slice(0,2)+'·'+value.slice(2):value,256,69,464);
+  return canvas;
+}
+export function atlas(route,plate){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=2048;
   const c=canvas.getContext('2d'),bg='#192731',white='#fffdf5';
   const color='#'+route.place.accent.toString(16).padStart(6,'0');
@@ -12,6 +21,10 @@ export function atlas(route){
     const ev=i%3===0;
     tile(i,'沪'+['A','B','D','F'][i%4]+'·'+(ev?'D':'')+(i?18015+3197*i:52186),ev?'#69da93':'#1548b3',ev?'#09261d':white,101);
   }
+  if(plate)c.drawImage(plateTexture(plate),0,0);
+  tile(48,'早点铺','#8e4427');tile(49,'便民超市','#266650');
+  tile(50,'修车洗车','#19497d');tile(51,'兰州拉面','#ac3216');
+  tile(47,'此路不通',bg,'#ffbf42');
   tile(25,'← 出口  EXIT',bg,'#fff6c7');tile(26,route.place.zone+'   '+route.mark,color);
   tile(27,'消 火 栓','#ce2c28');tile(28,'电梯厅  ↑',bg);
   tile(29,'限高 2.1 m','#f3be3d',bg);tile(30,'P  收费泊位','#205192');

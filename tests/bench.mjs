@@ -3,7 +3,6 @@ import {performance} from 'node:perf_hooks';
 import {Drive,arc,centre} from '../lot.js';
 import {Camera} from '../camera.js';
 import {fixedCar,coach} from '../mesh.js';
-import {compact} from '../stream.js';
 import {ROUTES,fleet} from '../levels.js';
 import {sequence,needsHorn} from './routes.mjs';
 const vals=[];
@@ -34,9 +33,6 @@ console.log('Node',process.version,process.platform,process.arch);
 console.log('Physics + chase projection + guide collision probes (ms per simulated frame)');
 console.log({samples:vals.length,warmup:count-vals.length,median:vals[Math.floor(vals.length*.5)],p95:vals[Math.floor(vals.length*.95)],p99:vals[Math.floor(vals.length*.99)]});
 const triangles=m=>m.index.length/3;
-console.log('Mesh triangle counts (full, compact)');
-console.log('player body',triangles(coach()),triangles(compact(1,0,true)));
-for(const type in fleet){
-  const vehicle={type,color:1};
-  console.log(type,triangles(fixedCar(vehicle)),triangles(fixedCar(vehicle,compact(1,Number(type==='van'||type==='suv')))));
-}
+console.log('Mesh triangle counts');
+console.log('player body',triangles(coach()));
+for(const type in fleet)console.log(type,triangles(fixedCar({type,color:1})));

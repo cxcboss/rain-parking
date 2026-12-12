@@ -17,7 +17,7 @@ void main(){
 export const solidFrag=`
 precision highp float;
 uniform sampler2D studio,signs,ripple;
-uniform float wear,indoor,evening,night;
+uniform float finish,indoor,evening,night;
 uniform vec3 eye;
 uniform vec4 car;
 uniform float pass,cut,brake,reverse,opacity;
@@ -59,7 +59,9 @@ void main(){
   float pool=pow(max(0.,.5+.25*cos(P.x*1.37)+.25*cos(P.z*1.57)),3.);
   ambient+=pool*(night*.33+indoor*.12);
   if(kind>.5 && kind<3.5){
-    vec3 env=reflections(r,kind>1.5?.38:1.03);
+    float satin=step(1.5,finish);
+    float pearl=step(.5,finish)-satin;
+    vec3 env=reflections(r,kind>1.5?.38:.72+satin*2.6);
     float lampLine=abs(fract((r.z+.22*r.x)*2.2)-.5);
     env+=indoor*vec3(.55,.59,.61)*(1.-smoothstep(.015,.052,lampLine))*smoothstep(.18,.75,r.y);
     env+=vec3(.11,.142,.167)*max(0.,r.y)*(1.-indoor);
@@ -68,11 +70,17 @@ void main(){
     vec3 lamp=vec3(1.,.94,.80)*glint+vec3(.56,.79,1.)*band;
     if(kind<1.5){
       // A thin clearcoat over pigmented metal. No baked camera-facing highlight.
-      col=C*min(shade,vec3(1.06))*occlusion;
-      col*=.705+.067*smoothstep(-.05,.93,n.y);
-      col+=env*(.176+.32*rim)+lamp*.27+vec3(.065,.095,.104)*rim;
-      col+=max(env-.57,vec3(0.))*.34;
-      col=col/(1.+max(col-.75,vec3(0.))*.70);
+      float fresnel=.042+.958*rim*rim*(1.-facing);
+      float stripe=abs(dot(r,vec3(.165,.883,-.44))-.24);
+      float softbox=(1.-smoothstep(.018,.065+.21*satin,stripe))*smoothstep(-.1,.24,r.y);
+      float rough=1.-satin*.68;
+      vec3 pigment=C*(.66+.18*max(0.,dot(n,key)))+pearl*rim*vec3(.02,.085,.14);
+      col=pigment*min(shade,vec3(1.08))*occlusion;
+      col+=env*(.098+.32*fresnel+.078*rim)*rough+lamp*(.34-.17*satin);
+      col+=vec3(.87,.94,1.)*softbox*(.075+.185*fresnel)*rough;
+      col+=max(env-.56,vec3(0.))*(.39+.24*pearl)*rough;
+      col+=C*pow(max(0.,dot(r,key)),9.)*(.22+.17*pearl);
+      col=col/(1.+max(col-.77,vec3(0.))*.78);
     }else if(kind<2.5){
       float canopy=smoothstep(.58,.99,r.y);
       float strip=exp(-pow(abs((r.x+.27*r.z+.09)*6.8),2.));
@@ -99,6 +107,7 @@ void main(){
     col+=reflections(r,1.7)*.147+vec3(.05)*rim;
   }
   if(kind<4.5||kind>8.5&&abs(kind-11.)>.5){
+    float wear=max(0.,-K.y);
     if(wear>.0&&kind>.5&&kind<2.5){
       float dust=texture2D(ripple,(P.xz+P.y*.46)*.47).z;
       col=mix(col,vec3(.58,.48,.383)*shade,wear*(.31+.58*(1.-smoothstep(.18,1.06,P.y)))*min(1.,dust*1.5));
@@ -126,21 +135,22 @@ uniform sampler2D deck,ripple,mirror;
 uniform vec3 eye;
 uniform vec4 car;
 uniform vec2 resolution;
-uniform float reverse,brake,settled,rear,night,indoor,evening,shine,preview;
+uniform float street,reverse,brake,settled,rear,night,indoor,evening,shine,preview;
 uniform vec4 bay;
 uniform vec2 bounds;
 vec2 bodyFrame(vec2 p){vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)));}
 float sq(float x){return x*x;}
 void main(){
-  if(preview<.5&&(world.y< -12.85||world.y>5.82||abs(world.x)>11.5))discard;
+  if(preview<.5&&(world.y< -12.85||world.y>5.82||(street<.5&&abs(world.x)>11.5)))discard;
   vec2 uv=(world+vec2(12.8,14.))/25.6;
+  if(street>.5&&abs(world.x)>11.5)uv.x=(mod(world.x,3.52)+5.76+12.8)/25.6;
   vec3 base=texture2D(deck,uv).rgb;
   vec3 tex=texture2D(ripple,world*.124).rgb;
   vec3 grain=texture2D(ripple,world*.637+vec2(.12,.11)).rgb;
   vec3 view=normalize(eye-vec3(world.x,0.,world.y));
   float polished=shine*(1.-rear);
   vec2 noise=(tex.xy-.5)*.47+(grain.xy-.5)*.81;
-  vec3 ref=texture2D(mirror,clamp(gl_FragCoord.xy/resolution+noise*.017,.001,.999)).rgb;
+  vec3 ref=polished>.5?texture2D(mirror,clamp(gl_FragCoord.xy/resolution+noise*.017,.001,.999)).rgb:vec3(0.);
   float paint=smoothstep(.67,.96,base.g);
   vec3 road=base*(.87+tex.z*.135+grain.z*.126);
   road+=vec3(.065)*(grain.x-.52);

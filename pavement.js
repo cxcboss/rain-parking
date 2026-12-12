@@ -24,7 +24,7 @@ export function pavement(route){
     c.closePath();c.fill();c.restore();
   }
   rect(-13,-14,26,26,mall?'#959fa0':old?'#96928a':lift?'#797f81':asphalt);
-  if(mall){
+  if(mall&&!route.uturn){
     rect(-12,-.52,24,6.5,'#327770');rect(-12,-13,24,5.62,'#327770');
     for(const z of [-7.19,-.77])line(-12,z,12,z,.11,yellow);
     for(const x of [-9.6,8.13])for(let i=0;i<10;i++)rect(x,-6.84+i*.59,1.57,.29,white);
@@ -35,16 +35,20 @@ export function pavement(route){
     rect(-12,5.52,24,.09,yellow);
   }
   if(!route.uturn){
-    for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:PI/2},()=>arrow(0,0,1.38,white));
+    for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
     if(!curb)for(let x=-11.1;x<12;x+=3.18){
       line(x,-12.8,x,-7.48,.084,white);line(x-.22,-7.48,x+.22,-7.48,.084,white);
     }
   }else{
-    c.beginPath();c.arc(0,-3,4.23,PI,2*PI);c.setLineDash([.5,.35]);c.strokeStyle=yellow;c.lineWidth=.1;c.stroke();c.setLineDash([]);
-    for(const [x,z,a] of [[-4.23,-4,0],[0,-7.23,PI/2],[4.23,-3.3,PI]])local({x,z,a},()=>arrow(0,0,1.1,white));
+    for(const s of [-1,1])for(let i=0;i<5;i++){
+      const z=-12.75+2.94*i;
+      line(4.64*s,z,10.42*s,z,.08,white);line(4.64*s,z-.25,4.64*s,z+.25,.08,white);
+    }
+    local({x:0,z:-3.13,a:PI},()=>label('此 路 不 通',0,0,.65,yellow));
+    local({x:0,z:-6,a:PI},()=>arrow(0,0,1.44,white));
   }
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;
-  const pitch=route.goal.startsWith('斜')?3.42:route.uturn?2.96:Math.min(3.18,bay.half*2+.26);
+  const pitch=route.goal.startsWith('斜')?3.42:route.uturn?2.6:Math.min(3.18,bay.half*2+.26);
   for(let i=-5;i<=5;i++)if(i){
     const x=bay.x+i*(curb?6:pitch);
     if(Math.abs(x)>12.8)continue;
@@ -128,6 +132,6 @@ export function pavement(route){
   for(const obj of [...route.parked,...route.fixtures])shadow(obj,obj.width,obj.length);
   for(const [x,z] of route.posts)shadow({x,z},.63,.79);
   for(const [x,z] of route.cones)shadow({x,z},.42,.42);
-  for(const [x,z] of planters)shadow({x,z},1.3,3.97);
+  if(!route.street&&!route.uturn)for(const [x,z] of planters)shadow({x,z},1.3,3.97);
   return canvas;
 }

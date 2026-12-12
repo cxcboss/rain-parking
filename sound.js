@@ -1,10 +1,29 @@
 // One master bus: toggling mute also silences playing and scheduled tails.
-// All layers are generated locally in Web Audio, without samples or tracking.
+// The horn, scrape and impact use local field recordings. The motor and
+// distance warning share the same Web Audio master bus.
 import {clip,rnd,abs,min,max} from './lot.js';
+const recordings=['horn','scrape','crash'];
+const loopIn=.205,loopOut=.853;
+// Match the waveform on either side of the loop, retaining the onset for taps.
+function joinHorn(buffer){
+  if(!buffer||buffer.duration<=loopOut)return buffer;
+  const a=Math.round(buffer.sampleRate*loopIn),b=Math.round(buffer.sampleRate*loopOut);
+  const fade=Math.floor(buffer.sampleRate*.037);
+  for(let i=0;i<buffer.numberOfChannels;i++){
+    const pcm=buffer.getChannelData(i);
+    for(let k=0;k<fade;k++){
+      const f=.5-.5*Math.cos(Math.PI*k/fade);
+      pcm[b-fade+k]=pcm[b-fade+k]*(1-f)+pcm[a-fade+k]*f;
+    }
+  }
+  return buffer;
+}
+const sources=typeof fetch==='function'?recordings.map(name=>
+  fetch(new URL(name+'.mp3',import.meta.url).href).then(r=>r.arrayBuffer()).catch(()=>null)):[];
 export class Sound{
   constructor(muted){this.muted=muted;this.live=true;this.rand=rnd(18661);this.reset()}
-  reset(){this.strikes=0;this.next=0;this.beepCount=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
-  setMute(m){this.muted=m;this.level()}
+  reset(){this.releaseHorn(true);this.strikes=0;this.next=0;this.beepCount=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
+  setMute(m){if(m)this.releaseHorn(true);this.muted=m;this.level()}
   activate(){
     if(this.muted)return;
     if(!this.ctx){
@@ -22,12 +41,18 @@ export class Sound{
     k.setValueAtTime(this.muted||!this.live?0:.80,this.ctx.currentTime);
   }
   suspend(freeze){
+    if(freeze)this.releaseHorn(true);
     this.live=!freeze;this.level();
     if(!this.ctx)return;
     if(freeze)this.ctx.suspend().catch(()=>{});else if(!this.muted)this.ctx.resume().catch(()=>{});
   }
   setup(c){
-    this.ctx=c;const bus=this.master=c.createGain();bus.gain.value=.80;bus.connect(c.destination);
+    this.ctx=c;this.samples={};
+    sources.forEach((promise,i)=>{
+      this.samples[recordings[i]]=promise.then(b=>b&&c.decodeAudioData(b.slice(0)))
+        .then(buffer=>recordings[i]==='horn'?joinHorn(buffer):buffer).catch(()=>null);
+    });
+    const bus=this.master=c.createGain();bus.gain.value=.80;bus.connect(c.destination);
     const b=this.noise=c.createBuffer(2,Math.floor(c.sampleRate*2.63),c.sampleRate);
     for(let k=0;k<2;k++){
       const ch=b.getChannelData(k);
@@ -56,31 +81,49 @@ export class Sound{
     g.gain.setValueAtTime(.00001,t);g.gain.linearRampToValueAtTime(amp,t+min(.014,length*.21));g.gain.exponentialRampToValueAtTime(.00001,t+length);
     osc.connect(g);g.connect(this.master);osc.start(t);osc.stop(t+length+.012);
   }
+  async sample(name,volume,rate=1,delay=0,hold=null){
+    if(!this.ctx||!this.live||this.muted)return;
+    const c=this.ctx,buffer=await this.samples?.[name];
+    if(!buffer||this.muted||!this.live||hold?.cancelled)return;
+    const src=c.createBufferSource(),amp=c.createGain(),t=c.currentTime+delay;
+    src.buffer=buffer;src.playbackRate.value=rate;
+    amp.gain.value=volume;src.connect(amp);amp.connect(this.master);
+    if(hold){
+      src.loop=true;src.loopStart=loopIn;src.loopEnd=loopOut;
+      Object.assign(hold,{src,gain:amp.gain,started:t});
+    }
+    src.start(t);
+    if(hold?.released)this.fadeHorn(hold);
+  }
   horn(other=false){
-    for(const delay of other?[0,.195]:[0]){
-      for(const hz of other?[345,435]:[405,501])this.tone(hz,hz*.98,other?.41:.58,other?.091:.119,delay,'sawtooth');
+    if(other){
+      for(const delay of [0,.25]){
+        const burst={released:true};
+        this.sample('horn',.34,.83,delay,burst);
+      }
+    }else if(!this.pressed){
+      this.pressed={};this.sample('horn',.74,1,0,this.pressed);
     }
   }
-  crush(){
-    const c=this.ctx,t=c.currentTime,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
-    s.buffer=this.noise;f.type='lowpass';f.frequency.setValueAtTime(2650,t);f.frequency.exponentialRampToValueAtTime(185,t+.19);
-    g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.00001,t+.31);
-    s.connect(f);f.connect(g);g.connect(this.master);s.start(t);s.stop(t+.33);
-    this.tone(154,41,.44,.34);this.tone(298,119,.23,.132,.052,'triangle');
+  fadeHorn(hold){
+    const t=max(this.ctx.currentTime,hold.started+.165);
+    hold.gain.setTargetAtTime(0,t,.027);hold.src.stop(t+.16);
+  }
+  releaseHorn(cancelled=false){
+    const hold=this.pressed;if(!hold)return;
+    this.pressed=null;hold.released=true;hold.cancelled=cancelled;
+    if(hold.src)this.fadeHorn(hold);
+  }
+  crush(heavy){
+    const variation=.96+this.rand()*.08;
+    this.sample(heavy?'crash':'scrape',heavy?1.1:2.42,variation);
   }
   sync(g){
     if(!this.ctx||!this.live||this.muted){this.strikes=g.strikes;return}
     const t=this.ctx.currentTime,v=clip(abs(g.speed)/1.57);
     if(g.strikes!==this.strikes){
       this.strikes=g.strikes;
-      if(g.heavy)this.crush();
-      else{
-        const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),a=c.createGain();
-        s.buffer=this.noise;f.type='bandpass';f.frequency.value=1350;f.Q.value=.55;
-        a.gain.setValueAtTime(.12,t);a.gain.exponentialRampToValueAtTime(.0001,t+.29);
-        s.connect(f);f.connect(a);a.connect(this.master);s.start(t);s.stop(t+.31);
-        this.tone(334,183,.2,.075);
-      }
+      if(g.hit?.kind!=='person')this.crush(g.heavy);
     }
     if(g.state!==this.state){
       if(g.state==='expired'){this.tone(466,349,.39,.157);this.tone(311,233,.47,.145,.19)}

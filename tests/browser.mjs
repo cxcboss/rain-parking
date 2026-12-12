@@ -28,7 +28,7 @@ async function run(name){
         const url=route.request().url();
         if(!url.startsWith(origin))return route.abort();
         const file=url.slice(origin.length)||'index.html';
-        if(!/^[a-z]+\.(js|html|css|webp)$/.test(file))return route.abort();
+        if(!/^[a-z]+\.(js|html|css|webp|mp3)$/.test(file))return route.abort();
         return route.fulfill({path:resolve(file)});
       });
       // Read the output of the master bus without replacing any audio node.
@@ -92,7 +92,7 @@ async function run(name){
     const when=await p.evaluate(()=>Date.now()+1200);
     await p.clock.pauseAt(new Date(when));
     for(const mode of ['chase','seat']){
-      for(let i=0;i<20;i++){
+      for(let i=0;i<60;i++){
         await choose(i);
         if(mode==='seat'&&!i){await p.keyboard.press('c');await tick(60)}
         assert.equal(await p.locator('#cabin').isVisible(),mode==='seat');

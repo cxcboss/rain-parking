@@ -24,15 +24,20 @@ export class Plan{
       c.beginPath();if(c.roundRect)c.roundRect(x-w*.5,z-l*.5,w,l,r);else c.rect(x-w*.5,z-l*.5,w,l);
       c.fillStyle=color;c.fill();
     };
-    for(const s of [-1,1])rect(s*(LOT.x+.28),-3.5,.56,19.78,0,'#9ba5ae');
+    if(!g.route.street)for(const s of [-1,1])rect(s*(LOT.x+.28),-3.5,.56,19.78,0,'#9ba5ae');
     for(const z of [LOT.front-.28,LOT.rear+.28])rect(0,z,24,.56,0,'#9ba5ae');
-    for(const [x,z] of planters)rect(x,z,1.25,3.9,.12,'#4a735d');
+    if(!g.route.street&&!g.route.uturn)for(const [x,z] of planters)rect(x,z,1.25,3.9,.12,'#4a735d');
     for(const [x,z] of g.route.posts){rect(x,z,.586,.74,.04,'#fca237');rect(x,z,.44,.45,.06,'#35434e')}
     for(const [x,z] of cones){rect(x,z,.40,.40,.07,'#ec752f');rect(x,z,.23,.23,.12,'#f3f6f7')}
     for(const f of fixtures){
       c.save();c.translate(f.x,f.z);c.rotate(f.a);
       rect(0,0,f.width,f.length,.02,f.kind==='rail'?'#bdcdd2':f.kind==='stop'?'#ffbd6f':'#d13e32');
       c.restore();
+    }
+    if(g.hint>0){
+      c.save();c.translate(bay.x,bay.z);c.rotate(bay.a);
+      rect(0,0,bay.half*2,bay.halfL*2,.14,'#f8ad2966');
+      c.strokeStyle='#ffbc48';c.lineWidth=.14;c.stroke();c.restore();
     }
     if(!g.ended){
       c.lineWidth=.045;c.strokeStyle='#d7eff4';c.setLineDash([.165,.055]);

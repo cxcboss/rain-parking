@@ -1,5 +1,22 @@
 // [pedal, steering, hold in milliseconds], release the controls between moves.
 // Positive steering turns the front wheels right. Use only real player inputs.
+import {ROUTES} from '../levels.js';
+const stop=[0,0,700];
+const cut=(w,e,f)=>[[1,0,w],stop,[-1,1,e],[-1,0,f]];
+const side=(a,b)=>[[-1,1,a],stop,[-1,-1,a],stop,[1,0,b]];
+const shift=(a,b)=>[[-1,1,a],stop,[-1,-1,a],[-1,0,b]];
+const arc=(a,b)=>[[-1,1,a],[-1,0,b]];
+const bend=(a,b,c)=>[[1,1,a],stop,[-1,-1,b],[-1,0,c]];
+const zig=(a,b,c,d,e)=>[[1,1,a],stop,[-1,-1,b],stop,[1,1,c],stop,[-1,-1,d],[-1,0,e]];
+const mirror=moves=>moves.map(([d,s,t])=>[d,-s,t]);
+const u=(d,e,f,h,k)=>[[1,0,k],stop,[1,-1,d],stop,[-1,1,e],stop,[1,-1,f],stop,[-1,0,h]];
+const round=[
+  u(2840,3050,3070,7600,2400),u(3000,2860,3060,7380,2300),u(3100,2760,3040,7400,2460),
+  u(3100,2950,2900,7560,2360),u(3200,3050,2710,7240,2200),u(2750,3150,3080,7880,2550)
+];
+const sweep=arc(4750,1540),hook=arc(4210,1960),diagonal=arc(3100,1900),slant=arc(2860,2190);
+const p=side(2490,655),q=side(2520,700),r=side(2450,590);
+const slot=shift(2330,2410),pull=cut(1920,4750,2260),zag=zig(1850,2730,1210,1800,2210),snake=zig(2040,2620,1160,2040,2380);
 export const paths=[
   [[1,0,3580]],
   [[-1,0,3960]],
@@ -11,27 +28,39 @@ export const paths=[
   [[1,-1,1680],[0,0,700],[1,1,1680],[1,0,2400]],
   [[-1,1,2490],[0,0,700],[-1,-1,2490],[0,0,700],[1,0,660]],
   [[1,0,1380],[0,0,700],[-1,-1,3790],[-1,0,2020]],
-  [[1,1,7580],[1,0,1820]],
+  round[0],
   [[1,0,2400],[0,0,700],[1,-1,1550],[0,0,700],[1,1,1550],[1,0,2100]],
   [[-1,1,1820],[0,0,700],[-1,-1,1820],[-1,0,2030]],
   [[-1,1,2680],[-1,0,1580]],
   [[-1,-1,4750],[-1,0,1480]],
-  [[1,1,7580],[1,0,1820]],
+  mirror(round[1]),
   [[-1,-1,2460],[0,0,700],[-1,1,2460],[0,0,700],[1,0,630]],
   [[1,0,1430],[0,0,700],[-1,1,3960],[-1,0,2000]],
-  [[1,1,7580],[1,0,500],[0,0,900],[-1,0,6680]],
-  [[1,1,1630],[0,0,700],[-1,-1,2980],[0,0,750],[1,1,960],[0,0,800],[-1,-1,1630],[-1,0,2130]]
+  round[2],
+  [[1,1,1630],[0,0,700],[-1,-1,2980],[0,0,750],[1,1,960],[0,0,800],[-1,-1,1630],[-1,0,2130]],
+  sweep,p,shift(1990,2060),mirror(hook),diagonal,mirror(round[2]),mirror(sweep),mirror(q),bend(1530,3260,1800),cut(1560,4340,1900),
+  mirror(shift(2150,2330)),mirror(slant),r,pull,slot,round[3],mirror(zig(1630,2980,960,1630,2130)),mirror(p),hook,mirror(bend(1850,3050,1700)),
+  mirror(diagonal),q,bend(2020,3680,2070),mirror(cut(2010,3960,2130)),zag,mirror(round[4]),mirror(r),mirror(slot),sweep,slant,
+  snake,r,mirror(pull),mirror(hook),round[5],mirror(zag),mirror(q),mirror(cut(1560,4340,1900)),mirror(snake),mirror(round[5])
 ];
-export const needsHorn=i=>[1,3,17,19].includes(i);
+export const needsHorn=i=>[1,3,17,19,43].includes(i)||ROUTES[i].street||['出库','倒出','接力','横穿','散场','看手机','顶车'].includes(ROUTES[i].scene);
 export function sequence(index){
   const list=paths[index],moves=[];
+  const delay=({'出库':6800,'倒出':6800,'接力':10300,'横穿':5800,'散场':6700,'看手机':3700,'顶车':2300})[ROUTES[index].scene];
+  if(ROUTES[index].street){
+    const gap=Math.round(36100/ROUTES[index].actors.find(o=>o.cycle).speed);
+    moves.push([0,0,4900],[0,0,gap-4900,true]);
+  }
+  if(delay)moves.push([0,0,delay]);
   if(index===3)moves.push([0,0,4100]);
   if(index===1)moves.push([0,0,1800]);
   for(const [drive,steer,ms] of list){
     if(steer&&(!moves.length||!moves.at(-1)[0]))moves.push([0,steer,540]);
+    if(index===59&&moves.length===1)moves.push([0,0,820,true]);
+    if(index===43&&drive<0&&steer)moves.push([0,0,20,true]);
     if(index===11&&steer===-1)moves.push([0,steer,25,true]);
-    if(!drive||ms<4000||![14,15].includes(index))moves.push([drive,steer,ms]);
-    else {const first=index===15?5650:4000;moves.push([drive,steer,first],[drive,steer,ms-first,true])}
+    if(!drive||ms<4000||index!==14)moves.push([drive,steer,ms]);
+    else moves.push([drive,steer,4000],[drive,steer,ms-4000,true]);
   }
   return [...moves,[0,0,1300]];
 }
