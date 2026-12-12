@@ -11,6 +11,7 @@ try{
  const rows=await p.evaluate(async()=>{
    const {Scene,maps}=await import('./draw.js'),{Drive}=await import('./lot.js'),{Cabin}=await import('./cabin.js');
    const sc=new Scene(document.querySelector('#world'),await maps()),cab=new Cabin(document.querySelector('#fascia'));
+   if(!sc.gt)throw Error("Expected the Blender car in the render benchmark");
    sc.tune({paint:0xf3891a,kit:0,rim:0,sticker:1,wheel:'#171d25',trim:'#948071',charm:1});
    sc.size(1280,720);
    const gl=sc.gl,info=gl.getExtension('WEBGL_debug_renderer_info');
@@ -38,6 +39,8 @@ try{
      for(let n=0;n<120;n++)frame(n);
      fence();
      const ms=(performance.now()-start)/120;
+     if(gl.getUniform(sc.solid.prog,sc.solid.useProbe)!==1||gl.getError()!==gl.NO_ERROR)
+       throw Error("Environment probe disabled or WebGL error on stage "+(stage+1));
      out.push({stage:stage+1,mode,pixels:[sc.W,sc.H],fps:+fps.toFixed(1),p95:samples.sort((a,b)=>a-b)[85],batchMs:+ms.toFixed(2),draws,tris});
    }
    return out

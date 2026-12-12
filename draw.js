@@ -1,3 +1,4 @@
+import {loadGT,assembleGT} from './grandtour.js';
 import {atlas,plateTexture} from './signs.js';
 import {lenses} from './cabin.js';
 import * as shaders from './shaders.js';
@@ -16,7 +17,7 @@ const model=(yaw,spin=0)=>{
 const resource=(name)=>new Promise((ok,fail)=>{
   const t=new Image();t.onload=()=>ok(t);t.onerror=()=>fail(new Error(name));t.src=new URL(name+'.webp',import.meta.url).href;
 });
-export const maps=()=>Promise.all(['ripple','studio'].map(resource));
+export const maps=()=>Promise.all([resource('ripple'),resource('studio'),loadGT()]);
 function program(gl,vertex,fragment){
   const prog=gl.createProgram();
   for(const [src,type] of [[vertex,gl.VERTEX_SHADER],[fragment,gl.FRAGMENT_SHADER]]){
@@ -119,16 +120,30 @@ class Effects{
         this.prediction={key,lines:this.f.slice(offset,this.n)};
       }
     }
+    const sun=g.route.place.indoor||g.route.light==='night'?0:g.route.light==='dusk'?2.14:.87;
     for(const o of g.traffic){
-      const w=o.type?o.width/2:.26,l=o.type?o.length/2:.25;
-      for(const d of [.042,.136]){
-        const point=(x,z)=>{const [u,v]=at(o,x*(w+d),z*(l+d));return [u,.018,v]};
-        if(o.type)this.quad(point(-1,-1),point(-1,1),point(1,1),point(1,-1),[.025,.04,.04,.31]);
-        else for(let j=0;j<12;j++){
-          const a=j*Math.PI/6,b=(j+1)*Math.PI/6;
-          this.quad(point(0,0),point(cos(a),sin(a)),point(cos(b),sin(b)),point(0,0),[.025,.04,.04,.24]);
+      // Vertex alpha feathers the contact patch, including inside the mirrors.
+      const w=o.type?o.width*.435:.215,l=o.type?o.length*.447:.211;
+      const patch=(shift,opacity)=>{
+        const inside=[.02,.031,.057,opacity],outside=[.02,.031,.057,0];
+        const point=(a,edge)=>{
+          const f=t=>o.type?Math.sign(t)*Math.sqrt(Math.abs(t)):t;
+          const dx=f(cos(a))*(w+edge),dz=f(sin(a))*(l+edge);
+          const [x,z]=at(o,dx,dz);
+          const scale=shift*(1-(x-o.x)/(o.type?3:.49));
+          return [x-scale,.018,z+.58*scale];
+        };
+        const centre=[o.x-shift,.018,o.z+shift*.58];
+        let prev=point(0,0),outer=point(0,.292);
+        for(let i=1;i<=16;i++){
+          const a=i*Math.PI/8,next=point(a,0),b=point(a,.292);
+          this.vertex(centre,inside);this.vertex(prev,inside);this.vertex(next,inside);
+          this.quad(prev,next,b,outer,inside,outside);
+          prev=next;outer=b;
         }
-      }
+      };
+      if(sun)patch(sun*.51,.244);
+      patch(0,o.type?.694:.445);
     }
     return this.f.subarray(0,this.n);
   }
@@ -143,7 +158,9 @@ export class Scene{
     this.solid=program(gl,shaders.solidVert,shaders.solidFrag);
     this.road=program(gl,shaders.roadVert,shaders.roadFrag);
     this.effect=program(gl,shaders.effectVert,shaders.effectFrag);
-    this.textures=[null,...art.map((im,i)=>baseTexture(gl,im,i+1,true))];
+    this.gt=art[2];
+    if(this.gt)this.glass=upload(gl,this.gt.glass);
+    this.textures=[null,...art.slice(0,2).map((im,i)=>baseTexture(gl,im,i+1,true))];
     this.people=new Map();
     this.calipers=[-1,1].map(s=>upload(gl,caliper(s)));
     // Small tiles avoid precision loss when the near plane cuts through
@@ -157,6 +174,7 @@ export class Scene{
     this.base=buffer(gl,new Float32Array(tiles));this.verts=tiles.length/2;
     this.studioBase=buffer(gl,new Float32Array([-39,-39,39,-39,-39,39,-39,39,39,-39,39,39]));
     this.fx=new Effects();this.fxV=buffer(gl,this.fx.f.byteLength,gl.ARRAY_BUFFER,gl.DYNAMIC_DRAW);
+    this.probe=gl.createTexture();
     this.fb=gl.createFramebuffer();this.mirror=gl.createTexture();this.depth=gl.createRenderbuffer();
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,this.mirror);
     for(const cap of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,cap,gl.LINEAR);
@@ -174,15 +192,16 @@ export class Scene{
   }
   tune(custom){
     const gl=this.gl;
-    if(this.custom?.paint!==custom.paint){
-      gl.useProgram(this.solid.prog);
-      gl.uniform3fv(this.solid.bodyPaint,rgb(custom.paint));
-    }
+    const p=this.solid;
+    gl.useProgram(p.prog);
+    gl.uniform3fv(p.bodyPaint,rgb(custom.paint));
+    gl.uniform3fv(p.seatTint,rgb(parseInt((custom.trim||'#948071').slice(1),16)));
+    gl.uniform3fv(p.wheelTint,rgb(parseInt((custom.wheel||'#171d25').slice(1),16)));
+    gl.uniform3fv(p.decalTint,rgb([0,0xf5f2e5,0x192636,0xffc64a][custom.sticker]||0));
     if(!this.hero||this.custom.kit!==custom.kit||this.custom.sticker!==custom.sticker){
-      this.dispose(this.hero);this.hero=upload(gl,player(custom));
-    }
-    if(!this.hood||this.custom.sticker!==custom.sticker){
-      this.dispose(this.hood);this.hood=upload(gl,bonnet(custom.paint,custom.sticker));
+      const gt=this.gt&&assembleGT(this.gt,custom);
+      this.dispose(this.hero);this.hero=upload(gl,gt?gt.body:player(custom));
+      this.dispose(this.hood);this.hood=upload(gl,gt?gt.hood:bonnet(custom.paint,custom.sticker));
     }
     if(this.custom?.rim!==custom.rim){
       this.tyres?.forEach(m=>this.dispose(m));this.tyres=[-1,1].map(s=>upload(gl,tyre(s,true,custom.rim)));
@@ -301,9 +320,51 @@ export class Scene{
     else if(shop==='bus'||shop==='shop')gl.uniform3f(p.shopLight,glow*.313,glow*.79,glow*.84);
     else gl.uniform3f(p.shopLight,glow*.312,glow*.213,glow*.101);
     gl.uniform1f(p.frontLimit,g.route.place.front??-12.85);
+    gl.uniform1f(p.aged,Number(!cam.preview&&g.route.site==='old'));
     gl.uniform1f(p.indoor,Number(cam.preview||!!g.route.place.indoor));
     gl.uniform1f(p.night,Number(!cam.preview&&g.route.light==='night'));
     gl.uniform1f(p.evening,Number(!cam.preview&&g.route.light==='dusk'));
+  }
+  // Render a single six-sided reflection probe per location. Reuse the
+  // mirror framebuffer while it is idle. No readbacks or recursive captures.
+  capture(g){
+    const gl=this.gl,p=this.solid,cam=new Camera(),b=g.route.bay;
+    const size=Math.min(128,2**Math.floor(Math.log2(Math.min(this.rw,this.rh))));
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP,this.probe);
+    const cube=gl.TEXTURE_CUBE_MAP,first=gl.TEXTURE_CUBE_MAP_POSITIVE_X;
+    for(let i=0;i<6;i++)gl.texImage2D(first+i,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(cube,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(cube,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(cube,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(cube,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.fb);
+    gl.viewport(0,0,size,size);gl.scissor(0,0,size,size);
+    gl.clearColor(...(g.route.place.indoor?[.19,.23,.27]:g.route.light==='night'?[.046,.08,.13]:g.route.light==='dusk'?[1,.664,.418]:[.63,.802,.949]),1);
+    cam.u=cam.v=1;cam.offset=0;
+    cam.eye=[b.x,1.16,g.route.street?1.8:-1.05];
+    const axes=[
+      [[1,0,0],[0,0,-1],[0,-1,0]], [[-1,0,0],[0,0,1],[0,-1,0]],
+      [[0,1,0],[1,0,0],[0,0,1]], [[0,-1,0],[1,0,0],[0,0,-1]],
+      [[0,0,1],[1,0,0],[0,-1,0]], [[0,0,-1],[-1,0,0],[0,-1,0]]
+    ];
+    for(let i=0;i<6;i++){
+      [cam.front,cam.right,cam.up]=axes[i];
+      cam.projection();
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      this.common(p,g,cam);
+      gl.uniform1i(p.studio,2);gl.uniform1i(p.signs,3);gl.uniform1i(p.room,5);
+      gl.uniform1f(p.pass,1);gl.uniform1f(p.showroom,0);gl.uniform1f(p.opacity,1);
+      gl.uniform1f(p.cut,0);gl.uniform1f(p.finish,0);gl.uniform1f(p.useProbe,0);
+      for(const batch of this.parked)this.drawParked(batch,cam,false);
+      this.mesh(this.props);this.mesh(this.deck);
+      if(this.roof.n)this.mesh(this.roof);
+      this.endMesh();
+      gl.copyTexSubImage2D(first+i,0,0,0,0,0,size,size);
+    }
+    gl.generateMipmap(cube);
+    gl.texParameteri(cube,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    this.probed=g.route;
   }
   geometry(g,reflected,cam=this.cam){
     const gl=this.gl,q=g.car,p=this.solid;
@@ -313,6 +374,7 @@ export class Scene{
     gl.clearColor(...(cam.preview?[.314,.359,.406]:g.route.place.indoor?[.11,.131,.154]:g.route.light==='night'?[.075,.112,.187]:g.route.light==='dusk'?[1,.72,.51]:[.609,.809,.955]),1);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.common(p,g,cam);gl.uniform1i(p.studio,2);gl.uniform1i(p.signs,3);
+    gl.uniform1i(p.room,5);gl.uniform1f(p.useProbe,Number(!cam.preview));
     gl.uniform1f(p.showroom,Number(!!cam.preview));gl.uniform1f(p.pass,reflected?-1:1);gl.uniform1f(p.cut,0);gl.uniform1f(p.opacity,1);gl.uniform1f(p.finish,this.custom.finish||0);
     if(cam.inside&&!reflected)this.mesh(this.hood,[q.x,0,q.z],model(q.a));
     if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
@@ -325,6 +387,11 @@ export class Scene{
       }
     }
     if(cam.home)this.mesh(this.showroom);
+    if(this.glass&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      this.mesh(this.glass,[q.x,0,q.z],model(q.a));
+      gl.disable(gl.BLEND);
+    }
     if(cam.preview){this.endMesh();return}
     gl.uniform1f(p.cut,cam.eye[1]>3?1:0);
     gl.uniform1f(p.finish,0);
@@ -364,6 +431,7 @@ export class Scene{
       g={...g,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};
     }
     this.layout(g.route);
+    if(this.probed!==g.route)this.capture(g);
     if(cam.inside){
       const blend=this.reduce?1:1-Math.exp(-dt*17);
       cam.look+=((cam.aim||0)-cam.look)*blend;

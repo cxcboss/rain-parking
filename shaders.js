@@ -6,7 +6,7 @@ attribute vec3 aPos, aN, aColor;
 attribute vec3 aKind;
 uniform mat4 vp;
 uniform mat3 model;
-uniform vec3 origin,eye,bodyPaint;
+uniform vec3 origin,eye,bodyPaint,seatTint,wheelTint,decalTint;
 uniform float pass;
 varying vec3 P,N,C,K;
 void main(){
@@ -14,16 +14,28 @@ void main(){
   P=p; N=model*aN; C=aColor; K=aKind;
   // Only custom body panels use the live colour. Keep trim and mirrors intact.
   if(aKind.x==15.){C=bodyPaint;K.x=1.;}
+  if(aKind.x==16.){K.x=2.;K.z=2.;}
+  if(aKind.x==17.){C=seatTint*.60;K.x=0.;}
+  if(aKind.x==18.){C=wheelTint;K.x=0.;}
+  if(aKind.x==19.){C=decalTint;K.x=0.;}
   gl_Position=vp*vec4(p.x,pass*p.y,p.z,1.0);
 }`;
 // Local practical lighting shared by car paint, pedestrians and asphalt.
 const practical=`
 uniform vec3 shopLight;
-uniform float frontLimit,home;
+uniform float frontLimit,home,aged;
+float ceilingPool(vec2 p){
+  vec2 q=vec2(p.x*1.34256,(p.y+3.6)*1.570796);
+  vec2 falloff=.5+.5*cos(q);
+  float a=falloff.x*falloff.y;
+  return a*(.61+.39*a);
+}
 vec3 sunset(vec3 dir){
   float h=clamp(dir.y*2.47,0.,1.);
   vec3 sky=mix(vec3(1.,.53,.281),vec3(.243,.339,.47),pow(h,.78));
   float dist=length(dir.xy-vec2(.15,.137));
+  float banks=sin(dir.x*14.+dir.y*83.)+.55*sin(dir.y*156.-dir.x*23.)+.32*cos(dir.y*218.+dir.x*47.);
+  sky+=vec3(.118,.082,.047)*smoothstep(.35,1.98,banks)*smoothstep(.04,.24,dir.y)*(1.-smoothstep(.28,.59,dir.y));
   sky+=vec3(.535,.266,.044)*exp(-7.41*dist);
   sky+=vec3(.96,.62,.425)*(1.-smoothstep(.03,.031,dist));
   return sky;
@@ -37,6 +49,8 @@ vec3 streetLight(vec2 p){
 export const solidFrag=`
 precision highp float;
 uniform sampler2D studio,signs,ripple;
+uniform samplerCube room;
+uniform float useProbe;
 ${practical}
 uniform float showroom,finish,indoor,evening,night;
 uniform vec3 eye;
@@ -80,10 +94,13 @@ void main(){
   vec3 col=C*shade*occlusion;
   vec3 dusk=mix(vec3(1.),vec3(1.12,.817,.64),evening);
   vec3 ambient=mix(dusk,vec3(.45,.54,.69),night);
-  float pool=pow(max(0.,.5+.25*cos(P.x*1.37)+.25*cos(P.z*1.57)),3.);
+  float pool=ceilingPool(P.xz);
   vec3 spill=streetLight(P.xz);
   ambient+=pool*(night*.33+indoor*.12)+spill;
-  if(indoor>.5&&showroom<.5)ambient*=.83+.15*smoothstep(.0,2.,P.y)+.08*pool;
+  if(indoor>.5&&showroom<.5){
+    ambient*=.78+.17*smoothstep(.0,2.,P.y)+.16*pool;
+    ambient*=mix(vec3(1.),vec3(1.036,.95,.821),aged);
+  }
   if(kind>.5 && kind<3.5){
     float satin=step(1.5,finish);
     float pearl=step(.5,finish)-satin;
@@ -103,7 +120,13 @@ void main(){
     env+=vec3(.24,.268,.31)*(1.-smoothstep(-.52,-.08,r.y));
     if(showroom<.5){
       vec3 real=reflections(r,3.2+1.6*satin);
-      env=mix(env,min(real,vec3(.59)),.26);
+      env=mix(env,min(real,vec3(.59)),.21);
+      if(useProbe>.5){
+        vec3 surroundings=textureCube(room,r,.75+1.6*satin).rgb;
+        float skyMix=smoothstep(-.36,.12,r.y);
+        env=mix(env,surroundings*(1.+.37*skyMix),(.28+.18*step(1.5,kind))*skyMix);
+        env+=max(vec3(0.),surroundings-.69)*.54;
+      }
       float line=abs(fract((r.z+.24*r.x)*1.88)-.5);
       env+=indoor*vec3(.535,.61,.68)*(1.-smoothstep(.016,.046+blur,line))*smoothstep(.23,.76,r.y);
       env+=vec3(.112,.142,.165)*max(0.,r.y)*(1.-indoor);
@@ -138,6 +161,11 @@ void main(){
       col+=env*(.12+.36*fresnel+.11*rim)*rough+lamp*(.32-.16*satin);
       col+=max(env-.51,vec3(0.))*(.37+.25*pearl)*rough;
       col+=C*pow(max(0.,dot(r,key)),9.)*(.18+.17*pearl);
+      if(d<8.){
+        vec2 metalUV=vec2(P.x+P.z*.44,P.y+.39*P.z);
+        float flake=texture2D(ripple,metalUV*3.3).x-.49;
+        col+=flake*(.064+.08*pearl)*(1.-satin)*sun*(1.-smoothstep(3.6,8.,d));
+      }
       col=col/(1.+max(col-.79,vec3(0.))*.83);
     }else if(kind<2.5){
       col=C*.27+env*(.272+.23*rim)+lamp*(.18-.126*showroom);
@@ -157,6 +185,13 @@ void main(){
     vec3 t=texture2D(ripple,uv*.12).rgb;
     col*=.78+.29*t.z+.24*(t.x-.5);
     col+=vec3(.032,.05,.072)*rim;
+    if(aged>.5&&abs(n.y)<.48){
+      float damp=texture2D(ripple,uv*vec2(.648,.077)).z;
+      float bloom=smoothstep(.46,.75,damp+.125*(t.x-.5));
+      float chip=smoothstep(.675,.769,t.z*.62+.38*texture2D(ripple,uv*.847).x);
+      col*=1.-.48*bloom*(.61+.39*cos(P.y*1.63));
+      col=mix(col,vec3(.302,.265,.211)*shade,chip*.78);
+    }
     if(indoor<.5&&n.y>.8&&P.y<.185){
       vec2 tile=abs(fract(P.xz*vec2(1.57,2.41))-.5);
       col*=.76+.21*smoothstep(.004,.028,.5-max(tile.x,tile.y));
@@ -197,7 +232,12 @@ void main(){
     }
   }
   if(P.y<.135) col*=.76;
-  gl_FragColor=vec4(mix(col,vec3(.102,.188,.277),fog),opacity);
+  float alpha=opacity;
+  if(K.z>1.5&&kind>1.5&&kind<2.5){
+    if(dot(n,v)>0.)alpha=.68+.30*rim;
+    else col=vec3(.051,.071,.095);
+  }
+  gl_FragColor=vec4(mix(col,vec3(.102,.188,.277),fog),alpha);
 }`;
 export const roadVert=`
 precision highp float;
@@ -242,8 +282,15 @@ void main(){
   road+=vec3(.065)*(grain.x-.52);
   road*=mix(vec3(1.),vec3(1.16,.829,.633),evening);
   road*=mix(vec3(1.),vec3(.385,.454,.56),night);
-  float pool=pow(max(0.,.5+.25*cos(world.x*1.37)+.25*cos(world.y*1.57)),3.);
-  road+=base*pool*(night*.4+indoor*.14);
+  float pool=ceilingPool(world);
+  road+=base*pool*(night*.38+indoor*.23);
+  if(indoor>.5){
+    road*=mix(vec3(.917,.935,.944),vec3(.869,.807,.715),aged);
+    vec2 lightPoint=world+(eye.xz-world)*3.12/(eye.y+3.12)+noise*.137;
+    vec2 stripe=abs(fract((lightPoint+vec2(0.,3.6))/vec2(4.68,4.)+.5)-.5);
+    float patch=(1.-smoothstep(.23,.39,stripe.x))*(1.-smoothstep(.018,.124,stripe.y));
+    road+=vec3(.112,.126,.144)*patch*polished*(1.-view.y*.71);
+  }
   road+=streetLight(world)*(.458+.22*tex.z);
   if(indoor>.5){
     float edge=min(11.5-abs(world.x),min(world.y-frontLimit,5.82-world.y));
@@ -301,6 +348,11 @@ void main(){
     }
     road+=(reflected-vec3(.314,.359,.406))*(.29*fall);
     ao*=.92;
+  }
+  if(preview<.5&&indoor<.5&&night<.5){
+    vec2 shifted=bodyFrame(world+vec2(.52,-.30)*(1.+1.43*evening));
+    vec2 ext=max(abs(shifted)-vec2(.68,1.67),vec2(0.));
+    road*=1.-.34*exp(-dot(ext,ext)*4.7);
   }
   road*=1.-.87*ao;
   road*=1.-.70*wheel;

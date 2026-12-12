@@ -8,11 +8,12 @@ const html=readFileSync('index.html','utf8');
 const revision=html.match(/game\.js\?v=([a-f0-9]+)/)[1];
 const url=new URL('?v='+revision,process.env.BASE||'https://cxcboss.github.io/rain-parking/');
 const files=Object.values(JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports);
-const expected=new Map([...files,'./dash.css?v='+revision].map(f=>[new URL(f,url).href,f.split('?')[0]]));
+const expected=new Map([...files,'./ling.glb?v='+revision,'./dash.css?v='+revision].map(f=>[new URL(f,url).href,f.split('?')[0]]));
 const browser=await chromium.launch({channel:'chrome'});
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   const errors=[],checks=[];
+  page.on('console',m=>{if(m.text().includes('车模加载失败'))errors.push(m.text())});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{
     const file=expected.get(res.url());

@@ -22,13 +22,13 @@ async function run(name){
       page.setDefaultTimeout(12000);
       page.on('pageerror',e=>report.errors.push(String(e)));
       page.on('console',msg=>{
-        if(msg.type()==='error'||/切换至俯视|WebGL 初始化失败/.test(msg.text()))report.errors.push(msg.text());
+        if(msg.type()==='error'||/切换至俯视|WebGL 初始化失败|车模加载失败/.test(msg.text()))report.errors.push(msg.text());
       });
       await page.route('**/*',route=>{
         const url=route.request().url();
         if(!url.startsWith(origin))return route.abort();
         const file=url.slice(origin.length).split('?')[0]||'index.html';
-        if(!/^[a-z]+\.(js|html|css|webp|mp3)$/.test(file))return route.abort();
+        if(!/^[a-z]+\.(js|html|css|webp|mp3|glb)$/.test(file))return route.abort();
         return route.fulfill({path:resolve(file)});
       });
       // Read the output of the master bus without replacing any audio node.

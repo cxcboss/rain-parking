@@ -33,6 +33,8 @@ function rounded(c,x,y,w,h,r,fill){
 function pendant(c,x,y,len,style,angle){
   c.save();c.translate(x,y);c.rotate(angle);
   c.fillStyle=ink;c.fillRect(-1,0,2,len);
+  c.fillStyle='#cd9759';c.fillRect(-1.8,len*.49,3.6,5);
+  rounded(c,-2.8,len*.66,5.6,6,2.75,'#723726');
   c.translate(0,len);c.scale(len/80,len/80);
   if(style===1){
     path(c,'#922119',0,-4,-15,11,0,26,15,11);
@@ -73,8 +75,20 @@ export class Cabin{
     path(c,chrome,0,base+h*.074,bend,base+h*.046,w,base+h*.074,w,base+h*.078,bend,base+h*.05,0,base+h*.078);
     path(c,custom.trim,0,base+h*.114,bend,base+h*.093,w,base+h*.114,w,base+h*.206,bend,base+h*.164,0,base+h*.206);
     path(c,'#11182055',0,base+h*.18,bend,base+h*.155,w,base+h*.18,w,base+h*.21,bend,base+h*.179,0,base+h*.21);
+    // Double stitching, horizontal vent blades and an inset satin trim.
+    c.save();
+    function trimLine(y,drop,col,width){
+      c.beginPath();c.moveTo(0,base+h*y);c.lineTo(bend,base+h*(y-drop));c.lineTo(w,base+h*y);
+      c.strokeStyle=col;c.lineWidth=width;c.stroke();
+    }
+    for(const y of [.085,.096,.107])trimLine(y,.025,'#343a40',1.26);
+    trimLine(.116,.021,'#e2ddd599',1.8);
+    trimLine(.192,.035,'#0d141ba8',1.5);
+    c.setLineDash([3,3]);
+    for(const y of [.052,.058])trimLine(y,.029,'#a6a9a886',.91);
+    c.restore();
     const [,mirror]=frames[0];
-    c.fillStyle=ink;c.fillRect(mirror[0]+mirror[2]/2-7,0,14,mirror[1]);
+    c.fillStyle=ink;c.fillRect(mirror[0]+mirror[2]/2-7,0,14,mirror[1]+6);
     rounded(c,sx-8,sy-8,sw+16,sh+16,10,chrome);
     rounded(c,sx-7,sy-7,sw+14,sh+14,9,ink);
     for(const [kind,[x,y,a,b]] of frames){
@@ -85,8 +99,9 @@ export class Cabin{
         path(c,ink,u-8,y+b*.7,u+9,y+b*.7,u+23,base+6,u-24,base+6);
       }
       if(side||center){
-        rounded(c,x-7,y-7,a+14,b+14,r+6,edge);
+        rounded(c,x-7,y-7,a+14,b+14,r+6,side?edge:'#545860');
         rounded(c,x-5,y-5,a+10,b+10,r+4,ink);
+        if(center)rounded(c,x+a*.5-2,y+b+1,4,2,1,'#70ceb2');
       }
       c.save();rounded(c,x,y,a,b,r,ink);c.clip();c.clearRect(x,y,a,b);c.restore();
       if(kind==='front'||kind==='back'||kind==='bird'){

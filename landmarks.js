@@ -113,8 +113,23 @@ function planter(m,w,l,seed){
   m.block(0,.517,0,w-.146,.05,l-.146,0x423b29);
   for(let j=0;j<38;j++){
     const x=(random()-.5)*(w-.49),z=(random()-.5)*(l-.49),h=random()*.402;
-    oval(m,x,.61+h,z,.24,.19,.237,[0x336332,0x72933d,0x57893e][j%3]);
-    if(j%3===0)oval(m,x,.806+h,z,.098,.065,.106,[0xffcb59,0xf8efb0,0xf97866][j%5%3]);
+    // Branch whorls, narrow leaves and clusters of five petals.
+    const y=.816+h;
+    for(let k=0;k<12;k++){
+      const a=j*1.66+2.4*k,dx=cos(a),dz=sin(a),r=.242-.009*k,b=y-.182+.019*k;
+      m.quad([x,.532,z],[x+r*.63*dx+.081*dz,b-.055,z+r*.63*dz-.081*dx],
+        [x+r*dx,b+.054,z+r*dz],[x+r*.63*dx-.081*dz,b-.055,z+r*.63*dz+.081*dx],
+        [0x284d35,0x4d7137,0x608035,0x749344,0x478153][(j+k)%5],M.MAT,[dx,.5,dz]);
+    }
+    if(j%3===0){
+      m.tube([x,.54,z],[x,y+.048,z],.012,0x487e36,M.MAT,4,.012,false);
+      for(let k=0;k<5;k++){
+        const a=k*TAU/5,dx=cos(a)*.086,dz=sin(a)*.086;
+        m.quad([x,y+.048,z],[x+.55*dx+.38*dz,y+.073,z+.55*dz-.38*dx],
+          [x+dx,y+.091,z+dz],[x+.55*dx-.38*dz,y+.073,z+.55*dz+.38*dx],
+          [0xfbc76a,0xf5eadb,0xe1896c][j%5%3],M.MAT,[0,1,0]);
+      }
+    }
   }
 }
 export function island(m,o,route){

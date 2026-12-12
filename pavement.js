@@ -58,6 +58,24 @@ export function pavement(route){
       if(place.prop==='bus'||place.key==='block')rect(x,place.front+.46+i*.532,2.39,.263,white);
     }
   }
+  // Access covers, patches and inset trench drains, under the markings.
+  if(curb||site==='lot'||old){
+    const covers=curb?[[-6.38,2.08],[4.62,place.front+1.34]]:old?[[-4.6,-2.2],[6.86,-5.46]]:[[6.86,-2.58]];
+    for(const [x,z] of covers)local({x,z,a:.47},()=>{
+      for(const [r,color] of [[.443,'#47464151'],[.399,'#43464a'],[.368,'#777874'],[.347,'#373c3e'],[.325,'#575959']]){
+        c.beginPath();c.arc(0,0,r,0,2*PI);c.fillStyle=color;c.fill();
+      }
+      for(let k=-4;k<=4;k++)for(let j=-4;j<=4;j++)if(k*k+j*j<19){
+        rect(k*.061-.019,j*.061-.019,.038,.038,'#393a39');
+        rect(k*.061-.019,j*.061-.019,.038,.011,'#919187');
+      }
+      for(const t of [-1,1])rect(.211*t-.027,-.039,.054,.078,'#242829');
+    });
+    if(curb)for(const x of [-9.07,-2.17,5.43,10.62])for(const z of [5.27,place.front+.29]){
+      rect(x-.473,z-.194,.946,.388,'#3b3d3c');
+      for(let j=-5;j<=5;j++)rect(x+.081*j-.012,z-.166,.024,.332,'#87867e');
+    }
+  }
   if(!route.uturn){
     for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
     if(!curb)for(let j=-3;j<=3;j++){
@@ -198,6 +216,19 @@ export function pavement(route){
   if(!route.place.indoor&&route.light!=='night'){
     const long=route.light==='dusk';
     const dx=long?-1.63:-.67,dz=long?.953:.38;
+    // Dappled plane-tree shade follows the sun across the park boundary.
+    if(place.prop==='garden'||curb){
+      const leaves=rnd(353);
+      for(const s of [-1,1])for(let i=0;i<6;i++){
+        if(curb&&i>0&&i<5)continue;
+        const x=(i-2.5)*4.9+dx*3.68,z=(s===1?5.98:place.front??-13)+s*(curb?2.51:3.41)+dz*3.68;
+        for(let j=0;j<112;j++){
+          const a=leaves()*2*PI,r=2.56*Math.sqrt(leaves());
+          c.beginPath();c.arc(x+Math.cos(a)*r*1.28,z+Math.sin(a)*r,.117+leaves()*.528,0,2*PI);
+          c.fillStyle='#1b262d12';c.fill();
+        }
+      }
+    }
     for(const o of [...route.parked,...route.fixtures,...route.posts.map(([x,z])=>({x,z,width:.48,length:.48}))]){
       const h=o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?.14:1.62;
       c.fillStyle=long?'#1917301b':'#1225381b';

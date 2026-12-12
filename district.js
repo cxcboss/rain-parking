@@ -1,3 +1,4 @@
+import {serviceWall,windows,sprinklers} from './architecture.js';
 import {island,facade,sidewalk,waterfront} from './landmarks.js';
 import {sign} from './signs.js';
 import {Mesh,M} from './mesh.js';
@@ -80,8 +81,13 @@ export function furniture(route){
     }else if(kind==='hydrant'){
       b.block(0,.59,0,len,1.18,depth,0xcd3324,M.PAINT);
       for(const s of [-1,1]){
-        sign(b,27,0,.82,(depth*.5+.004)*s,len*.94,.18,s<0?PI:0);
-        b.block(0,.62,depth*.5*s,len*.6,.06,.005,orange,M.LIT);
+        const f=depth*.5*s;
+        b.block(0,.57,f,len*.865,.934,.006,0x651915);
+        b.block(0,.57,f+s*.005,len*.813,.897,.006,0xb8291c);
+        b.block(len*.312*s,.537,f+s*.019,.026,.165,.034,0xb5bdb7,M.CHROME);
+        for(let j=0;j<4;j++)b.block(0,.203+j*.044,f+s*.012,len*.572,.016,.012,0x621917);
+        sign(b,27,0,.82,(depth*.5+.014)*s,len*.94,.18,s<0?PI:0);
+        b.block(0,.62,f+s*.01,len*.6,.06,.005,orange,M.LIT);
       }
       b.tube([0,1.18,0],[0,1.27,0],.129,0xc5372b,M.TRIM,10,.104);
       b.tube([-.17,1.20,0],[.17,1.20,0],.03,white,M.CHROME);
@@ -96,8 +102,11 @@ function tree(m,x,z,random){
     const a=i*2.4,r=random()*1.47,y0=2.81+random()*1.65,k=.64+random()*.72;
     const u=x+r*sin(a),v=z+r*cos(a);
     m.tube([x,1.62,z],[u,y0,v],.068,0x5e4834,M.MAT,5,.041,false);
-    m.surf(8,5,(s,t)=>[u+sin(TAU*s)*sin(PI*t)*k,y0+cos(t*PI)*k,v+cos(s*TAU)*sin(PI*t)*k],
-      [0x557d37,0x769041,0x396040,0x6c8a32][i%4],M.MAT,(s,t)=>[sin(TAU*s)*sin(PI*t),cos(t*PI),cos(s*TAU)*sin(PI*t)]);
+    // Overlapping asymmetric clusters. Keep the seam and both poles closed.
+    m.surf(10,6,(s,t)=>{
+      const theta=TAU*s+.51*t,leaf=sin(PI*t),radius=k*leaf*(1+.14*cos(5*theta+i)+.118*sin(9*theta+14*t));
+      return [u+sin(theta)*radius,y0+k*(.86*cos(PI*t)+.106*leaf*sin(4*theta+10*t)),v+cos(theta)*radius];
+    },[0x608039,0x749348,0x395c36,0x78983c][i%4],M.MAT,(s,t)=>[sin(TAU*s+.51*t)*sin(PI*t),cos(t*PI),cos(s*TAU+.51*t)*sin(PI*t)]);
   }
 }
 function building(m,x,z,a,j,retail,night){
@@ -113,6 +122,7 @@ function building(m,x,z,a,j,retail,night){
   b.block(0,1.44,.07,5.67,2.89,.2,0x243844,M.GLASS);
   for(let i=-2;i<=2;i++)b.block(i*1.32,1.41,.2,.06,2.8,.07,0xb8b8b0);
   b.block(0,3.02,.36,5.89,1.01,.77,night?0x2e3f47:0x757989);
+  windows(b,j,night,retail);
   sign(b,retail?[32,33,34,36,48,49,50,51][j%8]:41,0,3.02,.756,5.75,.96);
   m.join(b,x,0,z,a);
 }
@@ -125,6 +135,10 @@ function outdoors(m,r){
 
     for(let j=curb?-39:-12;j<(curb?39:12);j++)m.block(j+.5,.076,z,.985,.16,.3,j%2||curb?0xb9b6a9:0xeeb839,M.CONCRETE);
     m.block(0,.025,z+1.72*s,curb?78:30,.19,3.12,0xbbaea2,M.CONCRETE);
+    if(curb){
+      for(let k=-2;k<=2;k++)m.block(0,.123,z+s*(.647+.069*k),74,.01,.048,0xc39b55);
+      for(let j=-11;j<=11;j++)m.block(j,.121,z+1.71*s,.013,.002,3.093,0x756c63);
+    }
     if(r.place.prop==='quay'&&s===1){
       waterfront(m,z);
       continue;
@@ -182,6 +196,7 @@ function garage(m,r){
         for(const s of [-1,1])b.block(u+s*1.56,2.87,.26,.13,.09,.1,s>0?0xed3435:0x2bff96,M.LIT);
       }
     }
+    serviceWall(b,r,w);
     m.join(b,x,0,z,a);
   }
 }
@@ -223,6 +238,7 @@ export function overhead(r){
   m.block(0,h,-3.55,24,.18,19.5,0xa4aaa8,M.CONCRETE);
   for(let j=-2;j<=2;j++){
     const z=j*4-3.6;
+    sprinklers(m,h,z);
     m.block(0,h-.23,z,23,.39,.37,0xbebcb4,M.CONCRETE);
     for(const offset of [.46,.71])m.tube([-11.52,h-.45,z+offset],[11.52,h-.45,z+offset],.079,0xb42c22,M.MAT,8);
     for(let i=-2;i<=2;i++){
