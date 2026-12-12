@@ -5,13 +5,15 @@ import {ROUTES,fleet} from '../levels.js';
 import {Camera} from '../camera.js';
 import {coach,fixedCar} from '../mesh.js';
 import {compact} from '../stream.js';
-import {sequence} from './routes.mjs';
+import {sequence,needsHorn} from './routes.mjs';
 import {Sound} from '../sound.js';
 
 function replay(i,fps,jitter=0){
   const g=new Drive(i);
   let nearest=g.near.d;
-  for(const [drive,steer,ms] of sequence(i)){
+  if(needsHorn(i))g.honk();
+  for(const [drive,steer,ms,horn] of sequence(i)){
+    if(horn)g.honk();
     const shift=jitter?30*Math.sin(i*7+ms*3.3+17*jitter)*Math.cos(ms/400+jitter):0;
     for(let t=ms+shift;t>.0001;t-=1000/fps){
       g.update(Math.min(t/1000,1/fps),{drive,steer});
@@ -33,11 +35,11 @@ for(const [i,r] of ROUTES.entries())test(r.number+' '+r.name,()=>{
     assert.ok(polygonGap(o.outline,p.outline)>-.001,o.kind+' intersects '+p.kind);
   }
 });
-test('no invisible success on an edge, at speed, across heading or in the wrong direction',()=>{
+test('no success on an edge, at speed or skewed. Reversed heading counts with a 40 point penalty',()=>{
   for(const r of ROUTES){
     const b=r.bay;
     assert.ok(inspect(b,0,b).inside);
-    assert.ok(!inspect({...b,a:b.a+Math.PI},0,b).inside);
+    const reverse=inspect({...b,a:b.a+Math.PI},0,b);assert.ok(reverse.inside&&reverse.wrong);
     assert.ok(!inspect({...b,a:b.a+8.01*RAD},0,b).inside);
     for(const [u,v] of [[b.half-CAR.half,0],[0,b.halfL-CAR.halfL]]){
       const [x,z]=at(b,u,v);assert.ok(!inspect({x,z,a:b.a},0,b).inside);
@@ -47,9 +49,12 @@ test('no invisible success on an edge, at speed, across heading or in the wrong 
   g.update(3.9,{drive:1,steer:0});
   assert.ok(g.fit.inside&&g.speed>1&&g.hold===0);
   g.update(.25,{brake:true,drive:0,steer:0});assert.equal(g.state,'driving');
-  const parked=new Drive(1);parked.pose={x:0,z:2.28+CAR.arm+.15,a:0};parked.refresh();
+  const parked=new Drive(1);parked.honk();parked.update(1.8);parked.pose={x:0,z:2.28+CAR.arm+.15,a:0};parked.refresh();
   parked.update(.24,{drive:1,steer:0});parked.update(1);
-  assert.ok(parked.fit.inside&&!parked.entered&&parked.state==='driving');
+  assert.ok(parked.fit.inside&&parked.entered&&parked.state==='won');
+  const reverse=new Drive(0);reverse.pose={x:0,z:2.28+CAR.arm+.04,a:0};reverse.refresh();
+  reverse.update(.16,{drive:1,steer:0});reverse.update(1);
+  assert.equal(reverse.state,'won');assert.ok(reverse.points<=60);assert.deepEqual(reverse.deductions[0],['车头反向',40]);
 });
 test('out of time, interrupted inputs and reset',()=>{
   const g=new Drive(9);g.update(15,{drive:0,steer:1});
@@ -114,7 +119,9 @@ test('all detailed bodies, compact fleet and mirrors within solver footprints',(
 test('camera switches do not move the car or invalidate collision, eye inside the cabin',()=>{
   for(const [i] of ROUTES.entries()){
     const g=new Drive(i),cam=new Camera();
-    for(const [drive,steer,ms] of sequence(i)){
+    if(needsHorn(i))g.honk();
+    for(const [drive,steer,ms,horn] of sequence(i)){
+      if(horn)g.honk();
       g.update(ms/1000,{drive,steer});
       const state=JSON.stringify([g.car,g.near,g.hold,g.seconds,g.damage]);
       for(const [w,h] of [[320,568],[390,844],[844,390],[1440,900]]){

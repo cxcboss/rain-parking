@@ -1,7 +1,7 @@
 // Mobile cost controls. Both meshes below use the same footprint and
 // projection as the hero surface. No flat sprites replace 3D cars.
 import {Mesh,M} from './mesh.js';
-import {PI,TAU,cos,sin,abs,mix,max,min,clip,LOT,planters} from './lot.js';
+import {PI,TAU,cos,sin,abs,mix,max,min,clip} from './lot.js';
 const ink=0x12202c,trim=0x394953,rubber=0x1b2228,steel=0x8e9ba4;
 const profiles=[
  [-2.18,.69,.666,.681,.6],[-1.98,.85,.73,.77,.71],[-1.29,.91,.792,.838,.74],
@@ -76,41 +76,3 @@ export function compact(color,suv=0,player=false){
   }
   return m;
 }
-export function compactWheel(side){
-  const m=new Mesh(),c=side*.129;
-  const point=(t,r,d)=>[c+d*side,r*cos(t*TAU),r*sin(t*TAU)];
-  m.tube([side*.027,0,0],[c,0,0],.339,rubber,M.RUBBER,12,.336,true);
-  m.surf(12,1,(u,v)=>point(u,.188+v*.042,.005),steel,M.CHROME,[side,0,0]);
-  for(let i=0;i<6;i++)m.quad(point(i/6-.07,.014,.009),point(i/6-.03,.201,.009),point(i/6+.02,.201,.009),point(i/6+.03,.014,.009),steel,M.CHROME,[side,0,0]);
-  return m;
-}
-export function lightweightDeck(){
-  const m=new Mesh();
-  const slab=(x,z,w,l)=>{
-    m.block(x,.48,z,w,.96,l,0x627785,M.CONCRETE);
-    m.block(x,.978,z,w+.026,.044,l+.027,0x9eafb8,M.TRIM);
-    m.block(x,.37,z,w+.018,.173,l+.023,trim,M.TRIM);
-  };
-  slab(0,LOT.rear+.2,23.7,.4);slab(0,LOT.front-.2,23.7,.4);
-  for(const s of [-1,1]){
-    slab(s*(LOT.x+.2),-3.5,.4,19.12);
-    m.block(s*10.85,.30,-4.1,1.25,.60,3.9,0x697c84,M.CONCRETE);
-    m.block(s*10.85,.62,-4.1,1.10,.10,3.68,0x1b3932,M.MAT);
-    for(let i=0;i<18;i++){
-      const x=s*10.85+(i%2?-.23:.23),z=-5.72+Math.floor(i/2)*.39,h=.93+.263*(.5+.5*sin(i*17));
-      m.tube([x,.645,z],[x+.04,h,z],.306,i%3?0x4c7159:0x70835b,M.MAT,5,.09,false);
-    }
-  }
-  return m;
-}
-export function smallAwning(){
-  const m=new Mesh();
-  for(let j=-3;j<=3;j++)m.block(j*3.18,3.128,-7.067,1.953,.059,.18,0xffc987,M.LIT);
-  for(const z of [-7.27,-9.78,-12.51]){
-    m.block(0,3.32,z,22.9,.33,.303,0x536974,M.CONCRETE);
-    m.block(0,3.486,z,22.9,.045,.388,0x9fafb0,M.CHROME)
-  }
-  for(const x of [-8.01,0,8.01])m.block(x,3.455,-9.93,.28,.278,5.94,trim,M.TRIM);
-  return m;
-}
-

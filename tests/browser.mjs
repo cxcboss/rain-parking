@@ -4,7 +4,7 @@ import {chromium,webkit} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
-import {sequence} from './routes.mjs';
+import {sequence,needsHorn} from './routes.mjs';
 
 const out=resolve('output/playwright'),origin='http://127.0.0.1:8719/';
 mkdirSync(out+'/tmp',{recursive:true});
@@ -92,12 +92,15 @@ async function run(name){
     const when=await p.evaluate(()=>Date.now()+1200);
     await p.clock.pauseAt(new Date(when));
     for(const mode of ['chase','seat']){
-      if(mode==='seat')await p.keyboard.press('c');
-      for(let i=0;i<10;i++){
+      for(let i=0;i<20;i++){
         await choose(i);
+        if(mode==='seat'&&!i){await p.keyboard.press('c');await tick(60)}
+        assert.equal(await p.locator('#cabin').isVisible(),mode==='seat');
         if([2,4,6,7,8,9].includes(i))await shot(p,mode+'-'+(i+1));
+        if(needsHorn(i))await p.keyboard.press('h');
         const held=new Set();
-        for(const [drive,steer,ms] of sequence(i)){
+        for(const [drive,steer,ms,horn] of sequence(i)){
+          if(horn)await p.keyboard.press('h');
           const keys=new Set([drive<0?'s':drive>0?'w':null,steer<0?'a':steer>0?'d':null].filter(Boolean));
           for(const k of held)if(!keys.has(k)){await p.keyboard.up(k);held.delete(k)}
           for(const k of keys)if(!held.has(k)){await p.keyboard.down(k);held.add(k)}
@@ -129,7 +132,7 @@ async function run(name){
     const phone=await open(320,568,true);
     for(const [width,height] of [[320,568],[375,667],[390,844],[568,320],[844,390]]){
       await phone.setViewportSize({width,height});await phone.waitForTimeout(250);
-      const outside=await phone.evaluate(()=>Array.from(document.querySelectorAll('#game button,.clock')).filter(b=>{
+      const outside=await phone.evaluate(()=>Array.from(document.querySelectorAll('#game button,.clock')).filter(b=>b.getClientRects().length).filter(b=>{
         const r=b.getBoundingClientRect();
         return r.left<-.5||r.right>innerWidth+.5||r.top<0||r.bottom>innerHeight+.5||r.width<43.5||b.tagName==='BUTTON'&&r.height<43.5;
       }).map(b=>b.id||b.className));
@@ -139,7 +142,7 @@ async function run(name){
     await phone.setViewportSize({width:320,height:568});
     await phone.locator('#levels').tap();await shot(phone,'stages');
     await phone.locator('#stage02').tap();await phone.locator('#camera').tap();
-    await phone.locator('#reverse').tap();await phone.waitForTimeout(250);
+    await phone.locator('#horn').tap();await phone.waitForTimeout(1800);await phone.waitForTimeout(250);
     await shot(phone,'mobile-seat');
     assert.ok(await phone.locator('#cabin').isVisible());
     const pedal=await phone.locator('#reverse').boundingBox();

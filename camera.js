@@ -1,10 +1,23 @@
-import {RAD,abs,max,min,hypot,clip,mix,sin,cos,wrap,at,posts} from './lot.js';
+import {RAD,abs,max,min,hypot,clip,mix,sin,cos,wrap,at} from './lot.js';
 import {dot,sub,mul} from './mesh.js';
-export const awningOpacity=(q,cam)=>clip(min(q.z+5.02,cam.eye[2]+6.85)/1.26);
+
 export class Camera{
   constructor(){this.mode=0;this.initial=true;this.matrix=new Float32Array(16)}
   get top(){return this.mode===2}
   get inside(){return this.mode===1}
+  lens(g,kind,w,h){
+    const q=g.car,side=kind==='left'?-1:kind==='right'?1:0;
+    this.kind=kind;this.w=w;this.h=h;this.inset=true;
+    this.rear=kind!=='bird'&&kind!=='front';
+    const mirror=kind==='mirror',bird=kind==='bird';
+    const [x,z]=at(q,side*.937,bird?0:side?-.69:mirror?.76:this.rear?2.166:-2.166);
+    const a=q.a+(this.rear?Math.PI:0)-side*.22,s=sin(a),c=cos(a);
+    const angle=bird?Math.PI/2:side?.27:mirror?.119:.59,p=sin(angle),b=cos(angle);
+    this.eye=[x,bird?9.3:side?1.027:mirror?1.30:.82,z];
+    this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
+    this.v=bird?.516:side?.385:mirror?.227:.745;this.u=this.v*w/h;
+    this.offset=0;this.projection();
+  }
   frame(g,w,h,dt){
     this.w=w;this.h=h;
     const q=g.car, r=w/h, wide=r>1.05;
@@ -17,25 +30,28 @@ export class Camera{
     const attn=t*clip(1-(range-7)*.28)*keep*keep*(3-2*keep);
     const entryAngle=!reverse&&g.index===0?.28:0;
     const yaw=this.top?q.a:q.a+(clip(bearing,-.65,.65)*.94+entryAngle)*attn;
-    if(this.inside||this.rear){
-      // Driver eye point and independently projected, laterally mirrored rear lens.
-      const [x,z]=at(q,this.rear?0:-.335,this.rear?2.122:.095);
-      const a=q.a+(this.rear?Math.PI:0),s=sin(a),c=cos(a);
-      const pitch=this.rear?.57:.11,up=sin(pitch),f=cos(pitch);
-      this.eye=[x,this.rear?.89:1.184,z];
-      this.right=[c,0,s];this.up=[s*up,f,-c*up];this.front=[s*f,-up,-c*f];
-      this.u=this.rear?1.28:max(.68,min(1.35,r*.66));
-      this.v=this.rear?.54:clip(this.u/r,.55,1.06);
-      this.offset=this.rear?.0:-.046;
+    if(this.inside||this.preview){
+      const look=this.look||0;
+      if(this.preview){
+        const a=q.a+this.orbit,s=sin(a),c=cos(a),p=.318,b=Math.sqrt(1-p*p);
+        this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
+        this.v=.49;this.u=this.v*r;this.offset=0;
+        this.eye=sub([q.x,.79,q.z],mul(this.front,max(5.55,2.96/this.u)));
+      }else{
+        const [x,z]=at(q,-.335+look*.106,.095);
+        const a=q.a+look*1.17,s=sin(a),c=cos(a),p=.148,b=Math.sqrt(1-p*p);
+        this.eye=[x,1.184,z];this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
+        this.u=clip(r*.662,.64,1.38);this.v=clip(this.u/r,.51,1.02);this.offset=.16;
+      }
       this.initial=false;this.projection();return;
     }
     const approach=this.initial?1:1-Math.exp(-dt*7.25);
     this.yaw=this.initial?yaw:this.yaw+wrap(yaw-this.yaw)*approach;
     const s=sin(this.yaw),c=cos(this.yaw);
-    let tilt=(wide?49:37.5)+(wide?11:13.5)*(1-t)+14*near;
+    let tilt=(wide?46:37.5)+(wide?11:13.5)*(1-t)+14*near;
     // Lift the sight line over a pier behind the car, including the light
     // arm extending from its cap. Never spin to face the opposite direction.
-    for(const [x,z] of posts){
+    for(const [x,z] of g.route.posts){
       const dx=x-q.x,dz=z-q.z,back=dz*c-dx*s,side=abs(dx*c+dz*s);
       const k=clip((2.75-side)/1.27)*clip((back-.55)/1.22);
       const safe=min(reverse?71:55,Math.atan2(3.12,back-2.9)/RAD+4);

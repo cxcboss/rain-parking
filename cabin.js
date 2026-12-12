@@ -1,105 +1,103 @@
-// Screen-space trim frames two live WebGL projections. No player hull is drawn
-// through the seat. The same steering control stays active over the dash.
-import {CAR,TAU,cos,sin,rnd} from './lot.js';
-const ink='#091119',rim='#31404b',silver='#80929c',ice='#bce2e6',amber='#f5ac4a',mint='#7df9df';
-function shape(c,color,...points){
-  c.beginPath();
-  for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+import {clip} from './lot.js';
+
+// CSS pixels. The compositor and WebGL use exactly the same cut-outs.
+export function lenses(w,h,look,reversing,workshop=false){
+  const wide=w/h>1.14,short=h<460,base=h*(wide?.623:.504);
+  const mw=Math.min(w*.365,Math.max(119,h*.32),290),mh=mw*.267;
+  const mx=w*.5-look*w*.29;
+  const center=wide?w*.563:w*.5;
+  const sh=Math.min(h*(wide?.301:workshop?.175:.208),w*(wide?.15:.378));
+  const sw=sh*2.18,sx=center-sw/2,sy=wide?h*.653:base+h*.024;
+  const mirror=[mx-mw/2,short?12:Math.max(64,Math.min(h*.098,76)),mw,mh];
+  const bird=[sx,sy,sh*.65,sh],feed=[sx+sh*.65+3,sy,sw-sh*.65-3,sh];
+  const frames=[['mirror',mirror],['bird',bird],[reversing?'back':'front',feed]];
+  for(const side of [-1,1]){
+    const facing=side*look;
+    if((!wide&&facing<.08)||facing<-.24)continue;
+    const width=Math.min(w*(wide?.129:.36),h*.33)*(1+.51*facing);
+    const x=side<0?0:w-width;
+    frames.push([side<0?'left':'right',[x-side*(w*.025+w*.143*facing),Math.min(base*(short?.62:.65),base-width*.51-8),width,width*.51]]);
+  }
+  return {base,frames,sx,sy,sw,sh,wide};
+}
+const ink='#101317',edge='#303338',chrome='#9da4ab';
+function path(c,color,...pts){
+  c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
   c.closePath();c.fillStyle=color;c.fill();
 }
-function arc(c,x,y,r,a,b,width,color){
-  c.beginPath();c.arc(x,y,r,a,b);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+function rounded(c,x,y,w,h,r,fill){
+  c.beginPath();
+  if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);
+  c.fillStyle=fill;c.fill();
 }
-function radar(c,g,x,y,size){
-  c.save();c.translate(x,y);
-  const r=size*.5;
-  c.fillStyle=ink;c.beginPath();c.rect(-r,-r,size,size);c.fill();c.clip();
-  c.scale(size/11,size/11);
-  const q=g.car,b=g.route.bay;
-  c.save();c.rotate(-q.a);c.translate(-q.x,-q.z);
-  for(const o of g.obstacles){
-    c.beginPath();
-    for(const [x,z] of o.outline)c.lineTo(x,z);
-    c.fillStyle=o===g.near.obj&&g.near.d<.32?'#fc7657':o.type==='coupe'?'#ce5747':'#516370';c.fill();
+function pendant(c,x,y,len,style,angle){
+  c.save();c.translate(x,y);c.rotate(angle);
+  c.fillStyle=ink;c.fillRect(-1,0,2,len);
+  c.translate(0,len);c.scale(len/80,len/80);
+  if(style===1){
+    path(c,'#922119',0,-4,-15,11,0,26,15,11);
+    path(c,'#e84228',0,-1,-12,11,0,23,12,11);
+    c.fillStyle='#ffe596';c.textAlign='center';c.font='bold 13px sans-serif';c.fillText('福',0,15);
+    for(let i=-2;i<=2;i++){c.fillStyle=i%2?'#f29223':'#bd2924';c.fillRect(i*1.6,25,1.6,15-Math.abs(i))}
+  }else{
+    path(c,'#f9e3b5',-14,-4,-4,3,6,3,14,-4,14,19,-14,19);
+    rounded(c,-15,3,30,23,10,'#fff3de');
+    rounded(c,-9,10,4,5,2,ink);rounded(c,5,10,4,5,2,ink);
+    rounded(c,-3,15,6,3,1,'#d6705b');rounded(c,-9,24,18,4,2,'#b52c27');
+    rounded(c,-4,27,8,8,4,'#ffc74b');
   }
-  c.translate(b.x,b.z);c.rotate(b.a);
-  c.strokeStyle=mint;c.lineWidth=.13;
-  if(g.route.paint)c.strokeRect(-b.half,-b.halfL,2*b.half,2*b.halfL);
-  else shape(c,mint,-.25,0,0,-.25,.25,0,0,.25);
-  c.restore();
-  c.fillStyle=amber;c.fillRect(-CAR.half,-CAR.halfL,2*CAR.half,2*CAR.halfL);
-  c.fillStyle=rim;c.fillRect(-.69,-1.26,1.38,.73);
-  shape(c,ice,-.42,-2.52,0,-3.09,.42,-2.52);
   c.restore();
 }
 export class Cabin{
-  constructor(canvas){
-    this.canvas=canvas;this.c=canvas.getContext('2d');
-    const roll=rnd(942);
-    this.drops=Array.from({length:176},()=>[roll(),roll(),.6+roll()*1.52,roll()]);
-  }
+  constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d')}
   draw(scene,g,time){
-    const {w,h,mirrorRect:[mx,my,mw,mh]}=scene,c=this.c,land=w>h;
-    const scale=Math.min(devicePixelRatio||1,1.6,Math.sqrt(1230000/(w*h)));
+    const {w,h,views,custom}=scene,{wide,base,frames,sx,sy,sw,sh}=views,c=this.c;
+    const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(1980000/(w*h)));
     const pw=Math.round(w*scale),ph=Math.round(h*scale);
-    if(this.canvas.width!==pw||this.canvas.height!==ph){
-      this.canvas.width=pw;this.canvas.height=ph;
-    }
+    if(this.canvas.width!==pw||this.canvas.height!==ph){this.canvas.width=pw;this.canvas.height=ph}
     c.setTransform(pw/w,0,0,ph/h,0,0);c.clearRect(0,0,w,h);
-    const base=h*(land?.675:.624),speed=Math.abs(g.speed);
-    const t=scene.reduce?0:time;
-    // Small refractive highlights and a delayed intermittent wiper sweep.
-    const cycle=t%4.6,sweep=cycle<1.64?Math.sin(cycle/1.64*Math.PI)**2:0;
-    for(const [u,v,r,f] of this.drops){
-      const x=u*w,y=((v+t*.012*f)%1)*base;
-      if(x>mx-4&&x<mx+mw+4&&y<my+mh+4)continue;
-      if(u>.12&&u<.91&&v>.22&&f<.76)continue;
-      if(cycle<1.8&&y>base*(1-sweep))continue;
-      arc(c,x,y,r,.18,2.75,1,'#0610199c');
-      arc(c,x,y,r,3.2,4.98,.83,'#daeffbcb');
-    }
-    for(const side of [0,1]){
-      c.save();if(side){c.translate(w,0);c.scale(-1,1)}
-      shape(c,ink,0,0,w*.133,0,w*.018,base,0,base);
-      shape(c,rim,w*.085,0,w*.113,0,w*.013,base,0,base);
-      shape(c,silver,w*.134,0,w*.137,0,w*.02,base,w*.018,base);
+    const look=scene.cam.look||0;
+    for(const s of [-1,1]){
+      c.save();if(s>0){c.translate(w,0);c.scale(-1,1)}
+      const dx=Math.max(0,s*look*w*.52);
+      path(c,edge,w*.014+dx,base,w*.139+dx,0,w*.054+dx,0,dx-w*.029,base);
+      path(c,ink,dx,base,w*.083+dx,0,w*.024+dx,0,dx-w*.03,base);
+      path(c,chrome,dx+w*.014,base,w*.134+dx,0,w*.137+dx,0,dx+w*.019,base);
       c.restore();
     }
-    shape(c,ink,0,0,w,0,w,h*.062,w*.82,h*.041,w*.18,h*.041,0,h*.062);
-    c.fillStyle=ink;c.fillRect(w*.5-9,0,18,my);
-    c.strokeStyle=ink;c.lineWidth=8;c.strokeRect(mx-3,my-3,mw+6,mh+6);
-    c.strokeStyle=g.gear<0?mint:silver;c.lineWidth=1;c.strokeRect(mx-1,my-1,mw+2,mh+2);
-    const y=base+2;
-    const length=Math.min(w*.49,base*.79);
-    // Wipers are outside the glass, behind the interior mirror.
-    c.save();c.beginPath();c.rect(0,0,w,h);
-    c.rect(mx-7,my-7,mw+14,mh+14);c.clip('evenodd');
-    for(const pivot of [.48,.94]){
-      c.save();c.translate(w*pivot,y);c.rotate(.026+sweep*1.12);
-      c.fillStyle=ink;c.fillRect(-length,-3,length,5);
-      c.fillStyle=rim;c.fillRect(-length*.89,-6,length*.78,3);c.restore();
-    }
-    c.restore();
-    shape(c,'#1d303d',0,base,w*.25,base-h*.019,w*.72,base-h*.019,w,base,w,h,0,h);
-    shape(c,ink,0,base+h*.08,w*.15,base+h*.064,w*.57,base+h*.068,w,base+h*.088,w,h,0,h);
-    shape(c,rim,0,base+h*.107,w*.58,base+h*.09,w,base+h*.121,w,base+h*.126,0,base+h*.118);
-    const dashX=w*(land?.30:.24),radius=Math.min(w*.143,h*.137);
-    arc(c,dashX,base+radius*.77,radius*1.29,Math.PI,TAU,radius*.53,ink);
-    for(const s of [-1,1]){
-      const x=dashX+s*radius*.61,y=base+radius*.53,r=radius*.53;
-      arc(c,x,y,r,2.58,6.82,3,silver);
-      arc(c,x,y,r,2.58,2.65+(s<0?speed/1.86:Math.min(.98,.17+speed*.39))*4,4,s<0?mint:amber);
-      for(let i=0;i<17;i++){
-        const a=2.58+.26*i;
-        arc(c,x,y,r*.82,a,a+.034,i%4===0?6:3,ice);
+    path(c,ink,0,0,w,0,w,h*.077,w*.84,h*.04,w*.16,h*.04,0,h*.077);
+    // Stitched dash, recessed full-width vent and continuous interior trim.
+    c.fillStyle=ink;c.fillRect(0,base,w,h-base);
+    const bend=w*.44-look*w*.23;
+    path(c,'#34383c',0,base,bend,base-h*.036,w,base,w,base+h*.074,bend,base+h*.046,0,base+h*.074);
+    path(c,chrome,0,base+h*.074,bend,base+h*.046,w,base+h*.074,w,base+h*.078,bend,base+h*.05,0,base+h*.078);
+    path(c,custom.trim,0,base+h*.114,bend,base+h*.093,w,base+h*.114,w,base+h*.206,bend,base+h*.164,0,base+h*.206);
+    path(c,'#11182055',0,base+h*.18,bend,base+h*.155,w,base+h*.18,w,base+h*.21,bend,base+h*.179,0,base+h*.21);
+    const [,mirror]=frames[0];
+    c.fillStyle=ink;c.fillRect(mirror[0]+mirror[2]/2-7,0,14,mirror[1]);
+    rounded(c,sx-8,sy-8,sw+16,sh+16,10,chrome);
+    rounded(c,sx-7,sy-7,sw+14,sh+14,9,ink);
+    for(const [kind,[x,y,a,b]] of frames){
+      const side=kind==='left'||kind==='right',center=kind==='mirror';
+      const r=side?b*.37:center?Math.min(b*.36,16):4;
+      if(side){
+        const u=kind==='left'?x+a*.72:x+a*.28;
+        path(c,ink,u-8,y+b*.7,u+9,y+b*.7,u+23,base+6,u-24,base+6);
       }
-      const a=2.58+(s<0?speed/1.86:.14+speed*.4)*4;
-      shape(c,amber,x-2,y,x+2,y,x+cos(a)*r*.76,y+sin(a)*r*.76);
+      if(side||center){
+        rounded(c,x-7,y-7,a+14,b+14,r+6,edge);
+        rounded(c,x-5,y-5,a+10,b+10,r+4,ink);
+      }
+      c.save();rounded(c,x,y,a,b,r,ink);c.clip();c.clearRect(x,y,a,b);c.restore();
+      if(kind==='front'||kind==='back'||kind==='bird'){
+        const text=kind==='bird'?'360°':kind==='front'?'前视':'后视';
+        rounded(c,x+4,y+4,36,18,5,'#0d1119cf');
+        c.fillStyle='#fff';c.font='500 12px sans-serif';c.textAlign='center';c.fillText(text,x+22,y+17);
+      }
     }
-    for(let i=0;i<5;i++){
-      c.fillStyle=rim;c.fillRect(w*.73,base+h*.02+i*4,w*.19,2);
+    if(custom.charm){
+      const ang=scene.reduce?0:Math.sin(time*4.2)*.056-g.steer*g.speed*.23;
+      pendant(c,mirror[0]+mirror[2]*.89,mirror[1]+mirror[3]+4,clip(h*.104,36,84),custom.charm,ang);
     }
-    const size=Math.min(w*.24,h*.234);
-    radar(c,g,w*(land?.55:.51),land?h*.831:base+size*.55,size);
   }
 }

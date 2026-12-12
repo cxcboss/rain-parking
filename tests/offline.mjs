@@ -17,10 +17,10 @@ function include(file){
   return key;
 }
 include('./game.js');
-const images=Object.fromEntries(['deck','ripple','studio','city'].map(k=>[k,'data:image/webp;base64,'+readFileSync(k+'.webp').toString('base64')]));
+const images=Object.fromEntries(['ripple','studio'].map(k=>[k,'data:image/webp;base64,'+readFileSync(k+'.webp').toString('base64')]));
 const body='const images='+JSON.stringify(images)+';\n'+[...modules.values()].map(m=>m.code).join('\n');
 const html=read('index.html').replace(/<link rel="(?:modulepreload|preload)".*>/g,'')
   .replace('<link rel="stylesheet" href="./dash.css">',()=>'<style>'+read('dash.css')+'</style>')
   .replace('<script type="module" src="./game.js"></script>',()=>'<script type="module">'+body+'</script>');
 mkdirSync('output/playwright',{recursive:true});
-writeFileSync('output/雨夜泊车.html',html);
+writeFileSync('output/泊车日常.html',html);

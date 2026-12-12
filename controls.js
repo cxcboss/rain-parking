@@ -1,6 +1,10 @@
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
 const icons={
+  horn:'<path d="M4 9h5l7-5v16l-7-5H4zM4 9v6m5 0 1 5H7l-2-5m14-6a5 5 0 010 6m2-9a9 9 0 010 12"/>',
+  paint:'<path d="M3 14v-3l3-6h12l3 6v7h-3v-2H6v2H3zm1-4h16M6 13h2m8 0h2"/>',
+  left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',
+
   levels:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   seat:'<circle cx="12" cy="12" r="9"/><path d="M3 11h18m-9 10v-7m-9-3 9 4 9-4"/><circle cx="12" cy="12" r="2"/>',
   close:'<path d="M5 5l14 14M19 5 5 19"/>',
@@ -44,7 +48,10 @@ const steering=`<svg viewBox="0 0 180 180" aria-hidden="true">
     <circle class="cord" cx="90" cy="90" r="83"/>
     <path class="dash" d="m90 7v14"/>
     <path class="hub" d="M64 77Q64 64 77 63h26q13 1 13 14v17q-10 21-26 21T64 94Z"/>
-    <path class="logo" d="M80 93q10-14 20 0"/>
+    <path class="logo" d="m80 91 6-7 4 5 4-5 6 7"/>
+    <g class="switches"><rect x="37" y="74" width="22" height="12" rx="5"/><rect x="121" y="74" width="22" height="12" rx="5"/></g>
+    <path class="metal" d="M46 76h4v8h-4zm84 0h4v8h-4z"/>
+    <circle class="seam" cx="90" cy="90" r="70"/>
   </g>
   <path class="point left" d="m42 77-11 12 11 12"/>
   <path class="point right" d="m138 77 11 12-11 12"/>
@@ -65,6 +72,15 @@ export class Inputs{
       reverse:button('pedals','reverse','倒车',foot('R','down'),'primary',null,'pedal'),
       brake:button('brakeSlot','brake','刹车',icon('brake')+'<span>刹车</span>','secondary',null,'brake')
     };
+    this.real=false;this.selected=0;this.inside=false;this.turn=0;
+    this.gears=[1,-1].map(n=>button('gears',n===1?'gearD':'gearR',n===1?'前进挡':'倒挡',n===1?'D':'R','secondary',()=>{
+      if(!this.available())return;
+      this.wake();this.step();this.selected=n;this.refresh();
+    }));
+    for(const [id,name] of [['pressure','刹车'],['gas','油门']]){
+      const b=button('analog',id,name,'<i></i><b>0%</b><span>'+name+'</span>','secondary',null,'slider');
+      this.nodes[id]=b;
+    }
     this.rim=this.nodes.wheel.querySelector('.rim');
     this.fingers=new Map();this.down=new Set();this.locked=false;
     this.current={drive:0,steer:0,brake:false};
@@ -82,7 +98,9 @@ export class Inputs{
       e.preventDefault();
       if(e.repeat||this.down.has(e.code))return;
       if(document.activeElement?.matches('#top button'))document.activeElement.blur();
-      this.wake();this.step();this.down.add(e.code);this.refresh()
+      this.wake();this.step();this.down.add(e.code);
+      if(this.real&&isPedal(keys[e.code]))this.selected=keys[e.code]==='forward'?1:-1;
+      this.refresh()
     });
     window.addEventListener('keyup',e=>{
       if(!this.down.has(e.code))return;
@@ -94,10 +112,24 @@ export class Inputs{
     e.preventDefault();this.wake();this.step();
     const b=this.nodes[id],r=b.getBoundingClientRect();
     const f={id,b,x:e.clientX,y:e.clientY,centre:r.x+r.width/2,w:r.width,axis:0,gas:1};
+    if(id==='wheel'&&this.inside){
+      f.cy=r.y+r.height/2;f.start=this.turn;f.rotation=0;f.last=Math.atan2(f.y-f.cy,f.x-f.centre);
+    }
     try{b.setPointerCapture(e.pointerId)}catch{return}
     this.fingers.set(e.pointerId,f);this.updateFinger(f,e);this.refresh();
   }
   updateFinger(f,e){
+    if(f.id==='gas'||f.id==='pressure'){
+      const r=f.b.getBoundingClientRect();
+      f.gas=clip((r.bottom-e.clientY)/r.height);
+      return;
+    }
+    if(f.id==='wheel'&&f.cy!==undefined){
+      const a=Math.atan2(e.clientY-f.cy,e.clientX-f.centre),da=a-f.last;
+      f.rotation+=Math.atan2(Math.sin(da),Math.cos(da));f.last=a;
+      f.axis=clip(f.start+f.rotation/(Math.PI*1.36),-1,1);
+      return;
+    }
     if(isPedal(f.id)){
       const r=this.nodes.brake.parentElement.getBoundingClientRect();
       const inside=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
@@ -124,15 +156,17 @@ export class Inputs{
   clear(){
     const hits=[...this.fingers];this.fingers.clear();this.down.clear();
     for(const [id,f] of hits)try{if(f.b.hasPointerCapture(id))f.b.releasePointerCapture(id)}catch{}
-    this.locked=false;this.refresh();
+    this.locked=false;this.selected=0;this.refresh();
   }
   cancel(){this.step();this.clear();this.interrupt()}
   refresh(){
     const flags=new Set([...this.down].map(k=>keys[k]));
-    let wheel,one=0,power=1;
+    let wheel,one=0,power=1,gas=0,brake=0;
     for(const f of this.fingers.values()){
       if(f.disarmed){if(f.braking)flags.add('brake');continue}
       flags.add(f.id);
+      if(f.id==='pressure')brake=f.gas;
+      if(f.id==='gas')gas=f.gas;
       if(f.id==='wheel')wheel=f.axis;
       if(isPedal(f.id)){one=f.axis;power=f.gas}
     }
@@ -142,10 +176,21 @@ export class Inputs{
     if(!d&&!r)this.locked=false;
     this.current.brake=flags.has('brake')||this.locked;
     this.current.drive=this.current.brake?0:(Number(d)-Number(r))*power;
+    this.current.real=this.real;this.current.gear=this.selected;
+    if(this.real){
+      if(this.current.brake)brake=1;
+      if(d||r)gas=1;
+      this.current.brake=brake;this.current.drive=brake?0:gas*this.selected;
+      this.gears.forEach((b,i)=>b.dataset.variant=this.selected===[1,-1][i]?'primary':'secondary');
+      for(const [id,value] of [['gas',gas],['pressure',brake]]){
+        const b=this.nodes[id],percent=Math.round(value*100)+'%';
+        b.querySelector('i').style.transform='scaleY('+value+')';b.querySelector('b').textContent=percent;
+      }
+    }
     this.current.steer=wheel??((Number(flags.has('right'))-Number(flags.has('left')))||one);
   }
   render(turn,hint){
-    const mark=Math.round(turn*112);
+    this.turn=turn;const mark=Math.round(turn*(this.inside?244.8:112));
     if(this.mark!==mark){this.rim.style.transform='rotate('+mark+'deg)';this.mark=mark}
     const state=hint>0?'right':hint<0?'left':'none';
     if(this.state!==state){this.nodes.wheel.dataset.direction=state;this.state=state}

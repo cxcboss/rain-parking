@@ -1,23 +1,7 @@
+import {sign} from './signs.js';
 import {Mesh,M} from './mesh.js';
 import {PI,TAU,sin,cos,rnd,LOT,planters} from './lot.js';
 const solid=0x64737c,trim=0x31444e,night=0x192c37,white=0xd5e2df,warm=0xffc987,orange=0xffab46;
-function wall(m,x,z,w,length,yaw){
-  function panel(offset,y,depth,width,height,thick,col,style){
-    const ox=cos(yaw)*offset-sin(yaw)*depth,oz=sin(yaw)*offset+cos(yaw)*depth;
-    m.block(x+ox,y,z+oz,width,height,thick,col,style,yaw);
-  }
-  panel(0,.48,0,w,.96,length,solid,M.CONCRETE);
-  panel(0,.975,0,w,.064,length+.035,0x8e9ca3,M.CHROME);
-  panel(0,.369,.008,w,.16,length+.017,0x314f58,M.CONCRETE);
-  panel(0,.497,.012,w,.028,length+.026,0xd0a259,M.MAT);
-  for(let j=-Math.floor(w/4);j<=Math.floor(w/4);j++){
-    panel(2*j,.48,0,.027,.956,length+.008,0x324653,M.CONCRETE);
-    if(j%2===0){
-      panel(2*j,.18,.014,.72,.18,length+.05,0x26343e,M.TRIM);
-      panel(2*j,.193,.04,.53,.044,length+.067,j===0?white:warm,M.LIT);
-    }
-  }
-}
 function barricade(m,x,z){
   m.block(x,.042,z,.392,.084,.392,0x26323a,M.RUBBER);
   for(const [a,b,r,r2,col,style] of [[.07,.24,.147,.106,0xfe7732,M.MAT],[.24,.33,.106,.085,0xf7f6e0,M.MAT],[.33,.442,.085,.056,0xe45420,M.MAT],[.442,.51,.056,.036,0xf7f6e0,M.MAT],[.51,.56,.036,.028,0xf36a28,M.MAT]]){
@@ -33,12 +17,12 @@ function planter(m,x,z,rand){
     m.tube(o,leaf,.132,[0x375646,0x65845c,0x507665,0x314d44][j%4],M.MAT,4,.027,false);
   }
 }
-export function pier(x,z,i){
+function pier(x,z,i,route){
   const m=new Mesh(),edge=.29,depth=.33;
   m.block(x,1.795,z,.534,3.59,.616,0xa3a9a4,M.CONCRETE);
   m.block(x,.54,z,.573,1.08,.654,0x273039,M.MAT);
   m.block(x,.097,z,.58,.194,.66,0x171f24,M.RUBBER);
-  m.block(x,1.226,z,.566,.27,.642,0xd5913d,M.CONCRETE);
+  m.block(x,1.226,z,.566,.27,.642,route.place.accent,M.CONCRETE);
   for(const s of [-1,1]){
     for(let j=0;j<3;j++){
       const y=.238+j*.235;
@@ -59,82 +43,6 @@ export function pier(x,z,i){
   }
   return m;
 }
-export function deck(){
-  const m=new Mesh(),rand=rnd(587);
-  wall(m,0,LOT.rear+.20,23.55,.4,PI);
-  wall(m,0,LOT.front-.20,23.55,.4,0);
-  for(const s of [-1,1]){
-    wall(m,s*(LOT.x+.20),-3.54,18.97,.4,s*PI/2);
-    m.tube([s*11.63,1.05,-12.85],[s*11.63,1.05,5.92],.053,0x84999e,M.CHROME,6,.053,false);
-  }
-
-  for(const [x,z] of planters)planter(m,x,z,rand);
-  for(let i=-5;i<=5;i++){
-    m.block(i*2.12,2.05,-12.906,.072,2.066,.112,trim,M.TRIM);
-    if(i<5)for(let j=0;j<4;j++)m.block(i*2.12+1.06,1.28+j*.48,-12.907,2.12,.033,.054,trim,M.TRIM);
-  }
-  return m;
-}
-export function awning(){
-  const m=new Mesh();
-  for(const x of [-8.01,0,8.01]){
-    m.block(x,3.455,-9.93,.276,.278,5.93,trim,M.TRIM);
-    m.block(x,3.493,-9.93,.361,.058,5.98,0x839195,M.TRIM);
-    m.block(x,3.553,-9.93,.29,.063,5.98,0x708491,M.CONCRETE);
-  }
-  for(const z of [-7.27,-9.78,-12.51]){
-    m.block(0,3.32,z,22.9,.33,.303,0x536974,M.CONCRETE);
-    m.block(0,3.486,z,22.9,.045,.388,0x9fafb0,M.CHROME);
-    m.block(0,3.161,z+.1,22.9,.038,.24,0xb1753a,M.TRIM);
-  }
-  for(let k=-3;k<=3;k++){
-    const x=k*3.18;
-    for(const z of [-7.27,-12.51]){
-      m.block(x,3.135,z+.103,2.24,.085,.285,0x334249,M.TRIM);
-      m.block(x,3.116,z+.203,1.93,.065,.186,warm,M.LIT);
-    }
-    for(let i=0;i<3;i++)m.block(x+i*.18-.18,3.367,-9.94,.059,.048,5.41,0x64767b,M.TRIM);
-  }
-  return m;
-}
-export function towers(){
-  const m=new Mesh(),rand=rnd(200);
-  // Lower service roof and parapet fascia close sightlines beyond the deck.
-  // Side faces only. A second plane just below the road can show through
-  // the near clip in the rear lens on low-precision depth buffers.
-  for(const s of [-1,1]){
-    m.block(0,-2.55,s*9.55-3.5,23.8,5,.32,0x203745,M.CONCRETE);
-    m.block(s*11.72,-2.55,-3.5,.32,5,19.51,0x203745,M.CONCRETE);
-  }
-  for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++){
-    if(Math.abs(x)<2&&Math.abs(z)<2)continue;
-    const u=x*5.8,v=z*5.8-3.5;
-    m.quad([u-2.9,-5.15,v-2.9],[u+2.9,-5.15,v-2.9],[u+2.9,-5.15,v+2.9],[u-2.9,-5.15,v+2.9],0x233847,M.CONCRETE,[0,1,0]);
-  }
-  for(const side of [-1,1])for(let i=-6;i<=6;i++){
-    m.block(i*2,-5.08,side*10.4-3.52,1.93,.18,1.23,0x354955,M.TRIM);
-    m.block(i*2,-4.98,side*10.4-3.52,1.59,.04,.05,0xe0af7c,M.LIT);
-  }
-  // Nearer service buildings close the gap below the distant skyline.
-  for(let j=0;j<28;j++){
-    const t=j*TAU/28,r=21+rand()*3,x=r*sin(t),z=-r*cos(t);
-    const h=3.8+rand()*7,w=.182*r,u=cos(t)*w,v=sin(t)*w;
-    m.quad([x-u,-24,z-v],[x+u,-24,z+v],[x+u,h,z+v],[x-u,h,z-v],j%3?0x8db0c9:0xc0c1b2,M.CITY,[-sin(t),0,cos(t)],[0,0,.68,(h+24)/16]);
-  }
-  for(let k=0;k<58;k++){
-    const a=(k+rand()*.46)*TAU/58, radius=31+(k%2===0?24:0)+rand()*9;
-    const x=sin(a)*radius,z=-cos(a)*radius,w=4+rand()*6,h=3+rand()*24,depth=3+rand()*5;
-    const col=[0xb7dfff,0xe5f2ff,0x8ab5cc,0xefe3c5][k%4];
-    for(const side of [-1,1]){
-      m.quad([x-w/2,-6,z+side*depth/2],[x+w/2,-6,z+side*depth/2],[x+w/2,h,z+side*depth/2],[x-w/2,h,z+side*depth/2],col,M.CITY,[0,0,side],[0,0,w/13,(h+6)/27]);
-      m.quad([x+side*w/2,-6,z-depth/2],[x+side*w/2,-6,z+depth/2],[x+side*w/2,h,z+depth/2],[x+side*w/2,h,z-depth/2],0x8e9fb1,M.CITY,[side,0,0],[0,0,depth/13,(h+6)/27]);
-    }
-    if(k%4===0)m.block(x,h+.073,z,w+.039,.151,depth+.039,k%8?0x81d5f6:0xe8ba90,M.LIT);
-  }
-  return m;
-}
-
-
 // Every solid below uses the same position, angle and footprint as the solver.
 export function furniture(route){
   const m=new Mesh();
@@ -142,7 +50,11 @@ export function furniture(route){
   for(const o of route.fixtures){
     const {width:w,length:l,kind}=o;
     const b=new Mesh(),long=l>w,len=long?l:w,depth=long?w:l;
-    if(kind==='stop'){
+    if(kind==='post'){m.join(pier(o.x,o.z,0,route));continue}
+    if(kind==='island'){
+      b.block(0,.165,0,len,.33,depth,0xcec7b2,M.CONCRETE);
+      b.block(0,.45,0,len-.22,.31,depth-.22,0x507438);
+    }else if(kind==='stop'){
       b.block(0,.085,0,len,.17,depth,night,M.RUBBER);
       for(const side of [-1,1])b.block(side*.19,.097,0,.13,.15,depth+.001,orange,M.MAT);
     }else if(kind==='rail'){
@@ -165,7 +77,7 @@ export function furniture(route){
     }else if(kind==='hydrant'){
       b.block(0,.59,0,len,1.18,depth,0xcd3324,M.PAINT);
       for(const s of [-1,1]){
-        b.block(0,.83,depth*.5*s,len*.79,.16,.005,white,M.MAT);
+        sign(b,27,0,.82,(depth*.5+.004)*s,len*.94,.18,s<0?PI:0);
         b.block(0,.62,depth*.5*s,len*.6,.06,.005,orange,M.LIT);
       }
       b.tube([0,1.18,0],[0,1.27,0],.129,0xc5372b,M.TRIM,10,.104);
@@ -173,16 +85,138 @@ export function furniture(route){
     }
     m.join(b,o.x,0,o.z,o.a+(long?PI/2:0));
   }
-  // Wall lamps identify the target and its width even after the paint is gone.
-  const bay=route.bay,sideways=route.goal==='侧方';
-  const spacing=sideways?bay.halfL:bay.half;
+  return m;
+}
+function tree(m,x,z,random){
+  m.tube([x,0,z],[x,3.3,z],.17,0x604233,M.MAT,7,.084);
+  for(let i=0;i<12;i++){
+    const a=i*2.4,r=random()*1.47,y0=2.81+random()*1.65,k=.64+random()*.72;
+    const u=x+r*sin(a),v=z+r*cos(a);
+    m.tube([x,1.62,z],[u,y0,v],.068,0x5e4834,M.MAT,5,.041,false);
+    m.surf(8,5,(s,t)=>[u+sin(TAU*s)*sin(PI*t)*k,y0+cos(t*PI)*k,v+cos(s*TAU)*sin(PI*t)*k],
+      [0x557d37,0x769041,0x396040,0x6c8a32][i%4],M.MAT,(s,t)=>[sin(TAU*s)*sin(PI*t),cos(t*PI),cos(s*TAU)*sin(PI*t)]);
+  }
+}
+function building(m,x,z,a,j,retail,night){
+  const b=new Mesh(),tone=[0xbbb5a9,0xdacdad,0xaca29b,0xe5dfd0][j%4];
+  b.block(0,8,-2,5.9,16,4,tone,M.CONCRETE);
+  for(let i=0;i<4;i++)for(const s of [-1,1]){
+    const h=i*3+5.14;
+    b.block(s*1.4,h,.04,1.76,1.49,.11,night&&i%2?0xffda93:0x456475,night&&i%2?M.LIT:M.GLASS);
+    b.block(s*1.4,h,.14,.07,1.5,.09,0xb6c2bf);
+    b.block(s*1.4,h-.84,.18,2,.15,.43,0xe3dece);
+    b.block(s*2,h-.54,.37,.81,.55,.35,0xb1afa8);
+  }
+  b.block(0,1.44,.07,5.67,2.89,.2,0x243844,M.GLASS);
+  for(let i=-2;i<=2;i++)b.block(i*1.32,1.41,.2,.06,2.8,.07,0xb8b8b0);
+  b.block(0,3.02,.36,5.89,1.01,.77,night?0x2e3f47:0x757989);
+  sign(b,retail?[32,33,34,36][j%4]:41,0,3.02,.756,5.75,.96);
+  m.join(b,x,0,z,a);
+}
+function outdoors(m,r){
+  const random=rnd(300),curb=r.site==='curb';
+  // Sidewalk, shopfronts and apartment windows beyond the kerb.
+  m.block(0,-.2,-3.5,61,.29,51,0x85857d,M.CONCRETE);
   for(const s of [-1,1]){
-    const x=bay.x+s*spacing;
-    const rise=(sideways||route.setup) ? .91 : 0;
-    if(rise)m.block(x,1.3,6.04,.14,.97,.15,trim,M.TRIM);
-    m.block(x,.72+rise,5.96,.28,.49,.28,night,M.TRIM);
-    m.block(x,.74+rise,5.916,.12,.36,.202,0x75e7d5,M.LIT);
-    m.block(x,.98+rise,5.95,.31,.054,.28,white,M.CHROME);
+    const z=s===1?5.98:-13;
+    for(let j=-12;j<12;j++)m.block(j+.5,.076,z,.985,.16,.3,j%2||curb?0xb9b6a9:0xeeb839,M.CONCRETE);
+    m.block(0,.025,z+1.72*s,30,.19,3.12,0xbbaea2,M.CONCRETE);
+    for(let i=0;i<6;i++){
+      building(m,(i-2.5)*6,z+s*(curb?3.7:8),s>0?PI:0,i,curb,r.light==='night');
+      if(i%2===0||!curb)tree(m,(i-2.5)*4.9,z+s*1.46,random);
+    }
+    for(const x of [-8,8]){
+      m.tube([x,0,z],[x,4.6,z],.067,trim);
+      m.block(x,4.6,z-.38*s,.28,.18,1.12,trim);
+      m.block(x,4.5,z-.5*s,.24,.04,.82,0xffe6b4,M.LIT);
+    }
+    for(let i=0;i<4;i++)building(m,s*18.5,i*6-12,s*PI/2,i,curb,r.light==='night');
+    m.block(11.68*s,.13,-3.5,.36,.26,19.5,0xa6a098,M.CONCRETE);
+    if(!curb)m.block(11.97*s,.65,-3.5,.43,.79,19.5,0x457139);
+  }
+  m.block(0,1.15,6.19,.095,2.3,.095,trim);
+  sign(m,curb?30:41,0,2.18,6.11,2.58,.68,PI);
+  if(curb)sign(m,35,0,1.6,6.1,1.75,.42,PI);
+}
+function garage(m,r){
+  const old=r.site==='old',accent=r.place.accent;
+  // Each wall uses a common local frame, facing inward.
+  for(const [x,z,a,w] of [[0,6.02,PI,23.8],[0,-13.05,0,23.8],[11.7,-3.5,PI/2,19],[-11.7,-3.5,-PI/2,19]]){
+    const b=new Mesh();
+    b.block(0,1.87,0,w,3.74,.4,old?0xbcb39b:0xe3e5df,M.CONCRETE);
+    b.block(0,.57,.21,w,1.14,.025,old?0x5c766c:accent,M.CONCRETE);
+    b.block(0,1.26,.21,w,.075,.03,accent);
+    b.block(0,.15,.22,w,.3,.045,0x373f43);
+    for(let i=-1;i<=1;i++){
+      const u=i*6.34;
+      sign(b,i===0?26:i>0?25:old?37:r.site==='lift'?39:38,u,2.24,.23,3.3,.83);
+      b.block(u,3.05,.29,2.6,.11,.23,trim);
+      b.block(u,3.02,.42,2.41,.065,.055,old?0xffdb9c:0xe6ffff,M.LIT);
+      if(old){
+        b.tube([u+2.45,.04,.28],[u+2.45,3.38,.28],.083,0x943731,M.MAT);
+        for(let j=0;j<5;j++)b.block(u+2.45,j*.66+.22,.28,.21,.057,.215,0x504c45);
+      }else{
+        for(const s of [-1,1])b.block(u+s*1.56,2.87,.26,.13,.09,.1,s>0?0xed3435:0x2bff96,M.LIT);
+      }
+    }
+    m.join(b,x,0,z,a);
+  }
+}
+export function surroundings(r){
+  const m=new Mesh(),rand=rnd(48);
+  if(r.place.indoor)garage(m,r);else outdoors(m,r);
+  for(const [x,z] of planters){
+    if(!r.place.indoor)planter(m,x,z,rand);
+    else{
+      m.block(x,1.72,z,1.24,3.44,3.9,0xc8c9c3,M.CONCRETE);
+      m.block(x,.61,z,1.25,1.22,3.91,r.place.accent);
+      sign(m,28,x-Math.sign(x)*.636,2.04,z,2.42,.6,Math.sign(x)*PI/2);
+    }
+  }
+  for(const [i,[x,z]] of r.posts.entries()){
+    if(r.place.indoor)m.join(pier(x,z,i,r));
+    else{
+      m.block(x,.33,z,.58,.66,.66,0x898986,M.CONCRETE);
+      m.tube([x,.32,z],[x,2.15,z],.052,trim);
+      for(const side of [0,PI])sign(m,r.site==='lot'?43:30,x,2,z+cos(side)*.07,1.39,.38,side);
+    }
+  }
+  if(r.site==='lift')for(let j=-3;j<=3;j++){
+    const x=j*2.68;
+    for(const dx of [-1.34,1.34]){
+      m.block(x+dx,1.49,5.57,.13,2.98,.22,trim);
+      m.block(x+dx,1.66,4.98,.07,.09,1.33,0xb8b9bb);
+    }
+    m.block(x,1.63,5.56,2.64,.14,.26,0xd89b2c);
+    sign(m,31,x,1.89,5.38,1.44,.38,PI);
+  }
+  return m;
+}
+// Ceiling and upper decks are hidden only from cameras above the roof.
+export function overhead(r){
+  const m=new Mesh();
+  if(!r.place.indoor)return m;
+  const lift=r.site==='lift',h=lift?5.28:3.61;
+  m.block(0,h,-3.55,24,.18,19.5,0xa4aaa8,M.CONCRETE);
+  for(let j=-2;j<=2;j++){
+    const z=j*4-3.6;
+    m.block(0,h-.23,z,23,.39,.37,0xbebcb4,M.CONCRETE);
+    for(const offset of [.46,.71])m.tube([-11.52,h-.45,z+offset],[11.52,h-.45,z+offset],.079,0xb42c22,M.MAT,8);
+    for(let i=-2;i<=2;i++){
+      m.block(i*4.68,h-.49,z,2.67,.096,.17,0x505359);
+      m.block(i*4.68,h-.55,z,2.54,.065,.16,0xf6fcff,M.LIT);
+    }
+  }
+  for(const s of [-1,1]){
+    m.block(s*5.8,h-.55,-3,.56,.24,19,0x7d898d);
+    sign(m,s>0?25:29,0,2.63,-6.8+.01*s,3.15,.69,s>0?0:PI);
+  }
+  if(lift)for(let j=-3;j<=3;j++){
+    const x=j*2.68;
+    m.block(x,2.27,2.48,2.66,.16,5.45,0x65747f);
+    for(const s of [-1,1])m.block(x+1.29*s,2.39,2.48,.082,.32,5.45,0xe2a11b);
+    for(let k=-5;k<=5;k++)m.block(x+.228*k,2.26,-.26,.11,.156,.03,0xf3bc2e);
+    sign(m,39,x,2.54,-.19,1.72,.4,PI);
   }
   return m;
 }

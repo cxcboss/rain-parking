@@ -5,12 +5,14 @@ import {Camera} from '../camera.js';
 import {fixedCar,coach} from '../mesh.js';
 import {compact} from '../stream.js';
 import {ROUTES,fleet} from '../levels.js';
-import {sequence} from './routes.mjs';
+import {sequence,needsHorn} from './routes.mjs';
 const vals=[];
 let count=0;
 for(let j=0;j<6;j++)for(const [i] of ROUTES.entries()){
   const g=new Drive(i),cam=new Camera();
-  for(const [drive,steer,ms] of sequence(i)){
+  if(needsHorn(i))g.honk();
+  for(const [drive,steer,ms,horn] of sequence(i)){
+    if(horn)g.honk();
     for(let left=ms;left>1e-6&&!g.ended;left-=1000/60){
       const dt=Math.min(1/60,left/1000);
       const start=performance.now();

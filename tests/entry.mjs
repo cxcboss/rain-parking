@@ -6,9 +6,9 @@ import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {createCanvas,Image} from '@napi-rs/canvas';
-import {sequence} from './routes.mjs';
+import {sequence,needsHorn} from './routes.mjs';
 
-const html=readFileSync('output/雨夜泊车.html','utf8'),store=new Map();
+const html=readFileSync('output/泊车日常.html','utf8'),store=new Map();
 async function open(){
   const {document,window}=parseHTML(html);
   const id=k=>document.getElementById(k);
@@ -56,10 +56,12 @@ async function open(){
   return {id,click,tick,key,hold,choose,pointer,event,window};
 }
 let {id,click,tick,key,hold,choose,pointer,event,window}=await open();
-for(let i=0;i<10;i++){
+for(let i=0;i<20;i++){
   choose(i);
   assert.equal(id('number').textContent,String(i+1).padStart(2,'0'));
-  for(const [drive,steer,ms] of sequence(i)){
+  if(needsHorn(i))click('horn');
+  for(const [drive,steer,ms,horn] of sequence(i)){
+    if(horn)click('horn');
     const keys=[drive<0?'KeyS':drive>0?'KeyW':null,steer<0?'KeyA':steer>0?'KeyD':null].filter(Boolean);
     for(const code of keys)key(code,true);
     tick(ms);
@@ -69,7 +71,7 @@ for(let i=0;i<10;i++){
   assert.ok(id('results').open);
   console.log('DOM',i+1,id('details').textContent,id('score').textContent);
 }
-click('next');tick(40);assert.equal(id('number').textContent,'01');
+assert.ok(id('next').hidden);click('choose');tick(40);assert.ok(id('stages').open);assert.equal(id('completed').textContent,'20 / 20');click('stage01');tick(40);assert.equal(id('number').textContent,'01');
 pointer('forward','pointerdown');tick(3580);pointer('forward','pointerup');tick(1500);
 assert.ok(id('results').open);assert.equal(id('headline').textContent,'入库成功');
 click('repeat');tick(20);
@@ -102,4 +104,4 @@ const refreshed=await open();
 assert.equal(refreshed.id('number').textContent,'05');
 assert.equal(refreshed.id('volume').getAttribute('aria-label'),'打开声音');
 refreshed.click('levels');assert.match(refreshed.id('stage10').textContent,/100 分/);
-console.log('PASS 10/10 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');
+console.log('PASS 20/20 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');

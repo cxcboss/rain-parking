@@ -10,7 +10,7 @@ export const CAR={half:0.943,halfL:2.201,arm:1.292,base:2.64,maxSteer:32*RAD};
 import {ROUTES} from './levels.js';
 export const SETTLE=.6;
 export const LOT={x:11.5,rear:5.82,front:-12.85};
-export const posts=[[-8.01,-7.27],[0,-7.27],[8.01,-7.27],[-10.75,-.53],[10.75,-.53]];
+
 export const planters=[[-10.85,-4.1],[10.85,-4.1]];
 export const box=(x,z,w,h,a=0,kind='wall')=>({x,z,hw:w*.5,hl:h*.5,c:cos(a),s:sin(a),kind});
 function layout(route){
@@ -18,7 +18,7 @@ function layout(route){
     box(0,LOT.rear+.24,25,.48),box(0,LOT.front-.24,25,.48),
     ...[-1,1].map(d=>box(d*(LOT.x+.23),-3.55,.46,20)),
     ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
-    ...posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
+    ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
     ...route.cones.map(([x,z])=>box(x,z,.392,.392,0,'cone')),
     ...planters.map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
     ...route.fixtures.map(({x,z,a,width,length,kind})=>box(x,z,width,length,a,kind))
@@ -124,7 +124,8 @@ function contact(q,turn,obstacle){
 }
 export function inspect(q,turn,bay){
   const x=q.x-bay.x,z=q.z-bay.z,cs=cos(bay.a),sn=sin(bay.a);
-  const dx=abs(x*cs+z*sn),dz=abs(z*cs-x*sn),angle=abs(wrap(q.a-bay.a));
+  const dx=abs(x*cs+z*sn),dz=abs(z*cs-x*sn),heading=abs(wrap(q.a-bay.a));
+  const wrong=heading>PI/2,angle=wrong?PI-heading:heading;
   const c=abs(cos(angle)),s=abs(sin(angle));
   let edgeX=bay.half-.042-dx-CAR.half*c-CAR.halfL*s;
   let edgeZ=bay.halfL-.042-dz-CAR.halfL*c-CAR.half*s;
@@ -132,13 +133,47 @@ export function inspect(q,turn,bay){
     edgeX=min(edgeX,bay.half-.042-abs((px-bay.x)*cs+(pz-bay.z)*sn));
     edgeZ=min(edgeZ,bay.halfL-.042-abs((pz-bay.z)*cs-(px-bay.x)*sn));
   }
-  return {dx,dz,angle,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
+  return {dx,dz,angle,wrong,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
+}
+function actor(spec){
+  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.44,spec.a,spec.type?'car':'person');
+  const o={...spec,b,sx:spec.x,sz:spec.z,distance:hypot(spec.toX-spec.x,spec.toZ-spec.z),
+    path:0,walking:false,retreat:false,nextBeep:1.25,startYaw:spec.a};
+  b.type=o.type;
+  b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,!!o.type);
+  return o;
+}
+function moveTraffic(g,dt){
+  let moved=false;
+  for(const o of g.traffic){
+    o.walking=false;
+    if(o.wait||g.seconds<o.delay)continue;
+    const {b}=o;
+    if(o.push&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
+      g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
+    }
+    const goal=o.retreat?0:o.distance;
+    if(goal===o.path)continue;
+    const path=stepTo(o.path,goal,dt*o.speed),t=path/o.distance;
+    const turning=o.type&&o.sx!==o.toX&&o.sz!==o.toZ;
+    const x=mix(o.sx,o.toX,turning?t*t*(3-2*t):t),z=mix(o.sz,o.toZ,t);
+    const yaw=turning?-Math.atan2((o.toX-o.sx)*6*t*(1-t),o.toZ-o.sz):o.startYaw;
+    // Leave a margin for a stopped driver. Cars also yield to crossing people.
+    const next={...b,x,z,c:cos(yaw),s:sin(yaw)};
+    if(gap(g.car,next)<(o.type?.17:.04)&&gap(g.car,next)<gap(g.car,b))continue;
+    if(g.obstacles.some(p=>p!==b&&gap({x,z,a:yaw},p,b.hw,b.hl)<.015))continue;
+    o.a=yaw;b.c=next.c;b.s=next.s;o.path=path;o.x=b.x=x;o.z=b.z=z;o.walking=moved=true;
+    b.outline=worldShape(x,z,b.c,b.s,b.hw,b.hl,!!o.type);
+  }
+  if(moved){g.near=g.clear(g.car,g.steer);g.revision++}
 }
 const stopInput={drive:0,steer:0,brake:false};
 export class Drive {
   constructor(index=0){ this.reset(index) }
   reset(index=this.index){
-    this.route=ROUTES[index];this.obstacles=lots[index];this.limit=this.route.limit;
+    this.route=ROUTES[index];this.traffic=this.route.actors.map(actor);
+    this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
+    this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
     this.index=index; this.pose=startPose(index);this.contact=null;
     this.seconds=0; this.speed=0; this.steer=0; this.gear=0; this.travel=0;
@@ -149,12 +184,47 @@ export class Drive {
   refresh(){
     this.car=centre(this.pose); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
   }
-  get ended(){return this.state==='won'||this.state==='impact'||this.state==='expired'}
-  get points(){
-    if(this.state!=='won') return 0;
-    const {dx,dz,angle}=this.fit;
+  get ended(){return this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
+  honk(){
+    if(this.ended||this.seconds-this.honkTime<.4)return false;
+    this.honkTime=this.seconds;
+    if(this.state==='ready')this.state='driving';
+    for(const o of this.traffic){
+      if(gap(this.car,o.b)>6)continue;
+      if(o.wait){o.wait=false;o.delay=this.seconds+.32}
+      if(o.push)o.retreat=true;
+    }
+    return true;
+  }
+  get deductions(){
+    const {dx,dz,angle,wrong}=this.fit;
     const extra=max(0,this.shifts-Number(!!this.route.setup||this.route.goal==='侧方'));
-    return max(1,Math.round(100-this.damage-32*dx-18*dz-1.45*angle/RAD-2.4*extra-.42*max(0,this.seconds-10)));
+    const items=[['碰擦',this.damage]];
+    if(this.state==='won'){
+      items.push(['车头反向',wrong?40:0],['横向偏移',Math.round(32*dx)],['前后偏移',Math.round(18*dz)],
+        ['车身偏斜',Math.round(1.45*angle/RAD)],['多次换挡',Math.round(2.4*extra)],
+        ['耗时',Math.round(.42*max(0,this.seconds-max(10,this.limit*.21)))]);
+    }else items.push([this.state==='pedestrian'?'未避让行人':this.state==='impact'?'损伤超限':'超时',100]);
+    let remaining=100;
+    return items.map(([name,cost])=>{
+      const loss=min(remaining,cost);remaining-=loss;return [name,loss];
+    }).filter(([,n])=>n);
+  }
+  get points(){
+    if(this.state!=='won')return 0;
+    return this.deductions.reduce((score,[,loss])=>score-loss,100);
+  }
+  get review(){
+    if(this.state==='pedestrian')return '行人先走，这把重考。';
+    if(this.state==='expired')return '停车费都涨两轮了。';
+    if(this.state==='impact')return '修理厂给你留了专座。';
+    if(this.fit.wrong)return '车头和箭头闹掰了。';
+    if(this.damage)return this.hit.type==='coupe'?'跑车车主加你微信了。':'漆留下了，车开走吧。';
+    if(this.shifts>3)return '挡把都快搓出火了。';
+    if(this.fit.angle>3*RAD)return '车停好了，地球有点歪。';
+    if(this.points>=98)return ['车位照着你画的吧？','教练把这段设成了课件。','强迫症邻居点了个赞。'][this.index%3];
+    if(this.seconds>25)return '后车已经听完两首歌。';
+    return this.fit.dx>.16?'隔壁得从天窗出来了。':'停得不错，下次还找你。';
   }
   interrupt(){
     if(this.state==='driving'&&this.speed)this.cancelled=true;
@@ -162,12 +232,13 @@ export class Drive {
   }
   update(duration,input=stopInput){
     if(this.ended) return;
-    if(input.drive||input.brake)this.cancelled=false;
-    if(this.state==='ready'&&input.drive&&!input.brake)this.state='driving';
+    const real=!!input.real;
+    if(input.drive||input.brake||real&&input.gear)this.cancelled=false;
+    if(this.state==='ready'&&(input.brake||(real?input.gear:input.drive)))this.state='driving';
     // Never leap over an obstacle after a delayed compositor frame.
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
       const dt=min(left,1/120);
-      const target=clip(input.steer,-1,1)*CAR.maxSteer;
+      const target=clip(input.steer||0,-1,1)*CAR.maxSteer;
       const turn=stepTo(this.steer,target,dt*(target===0?1.65:1.16));
       if(turn!==this.steer){
         const near=this.clear(this.car,turn);
@@ -178,14 +249,18 @@ export class Drive {
       this.flash=max(0,this.flash-dt);
       if(!this.flash)this.contact=null;
       if(this.seconds>=this.limit){this.state='expired';this.speed=0;this.seconds=this.limit;break}
-      const dir=Math.sign(input.drive), opposite=dir*this.speed<0;
-      if(dir&&!opposite&&!input.brake&&dir!==this.gear){
+      if(this.traffic.length)moveTraffic(this,dt);
+      const dir=real?input.gear:Math.sign(input.drive||0),opposite=dir*this.speed<0;
+      if(dir&&!opposite&&(real||!input.brake)&&dir!==this.gear){
         if(this.gear)this.shifts++;
         this.gear=dir;
       }
       this.brake=!!input.brake||opposite||!dir;
-      const goal=this.brake?0:input.drive*(dir<0?1.50:1.86);
-      const accel=input.brake?6.7:opposite?4.15:!dir?3.1:abs(goal)<abs(this.speed)?2.2:1.55;
+      // In drive or reverse an unloaded drivetrain tends toward walking pace.
+      const pressure=clip(Number(input.brake)||0),throttle=clip(abs(input.drive||0));
+      const goal=this.brake?0:real?dir*(.52+throttle*(dir<0?1.73:2.62)):input.drive*(dir<0?1.50:1.86);
+      const accel=real?(opposite?3.5:pressure?.24+pressure*5.7:abs(goal)<abs(this.speed)?.54:.74+1.52*throttle)
+        :input.brake?6.7:opposite?4.15:!dir?3.1:abs(goal)<abs(this.speed)?2.2:1.55;
       const newV=stepTo(this.speed,goal,accel*dt), ds=(this.speed+newV)*dt*.5;
       this.speed=newV;
       if(ds!==0){
@@ -203,6 +278,9 @@ export class Drive {
           if(this.blocked!==nearest.obj){
             this.hit=this.blocked=nearest.obj;
             this.heavy=impact>=1.08;
+            if(this.hit.kind==='person'){
+              this.loss=0;this.state='pedestrian';this.strikes++;break;
+            }
             this.loss=(this.heavy?18:6)*(this.hit.type==='coupe'?2:1);
             this.damage+=this.loss;this.strikes++;this.flash=1.26;
             this.contact=contact(this.car,this.steer,this.hit);
@@ -218,7 +296,7 @@ export class Drive {
       // Remember the approach through the mouth even when a parallel park
       // ends with a short correction in the opposite gear.
       if(this.fit.edgeX<-.52||this.fit.edgeZ<-.66||this.fit.angle>24*RAD)this.entered=false;
-      else if(ds*this.route.dir>0)this.entered=true;
+      else if(ds!==0)this.entered=true;
       this.hold=!this.cancelled&&this.fit.inside&&this.entered&&this.speed===0&&(!dir||input.brake)?this.hold+dt:0;
       if(this.hold>=SETTLE){this.state='won';this.hold=SETTLE}
     }

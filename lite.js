@@ -1,12 +1,12 @@
 // Canvas recovery for unavailable/lost WebGL. Same bounds, controls, physics,
 // timer and score as the full renderer. The camera icon identifies plan view.
 import {pavement} from './pavement.js';
-import {posts,planters,LOT,at,arc,CAR,rnd} from './lot.js';
+import {planters,LOT,at,arc,CAR} from './lot.js';
 export class Plan{
-  constructor(canvas,art){
-    this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.art=art;
-    this.isLite=true;this.cam={top:true};const random=rnd(3034);
-    this.drops=Array.from({length:77},()=>[random(),random(),random()]);
+  constructor(canvas){
+    this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});
+    this.isLite=true;this.cam={top:true};
+
   }
   size(w,h){
     this.w=w;this.h=h;this.s=Math.min(1.6,devicePixelRatio||1);
@@ -15,7 +15,7 @@ export class Plan{
   draw(g,dt,t){
     const {w,h,s,c}=this,q=g.car,look=.38;
     const {bay,parked,cones,fixtures}=g.route;
-    if(this.route!==g.route){this.route=g.route;this.road=pavement(this.art[0],g.route)}
+    if(this.route!==g.route){this.route=g.route;this.road=pavement(g.route)}
     c.setTransform(s,0,0,s,0,0);c.fillStyle='#162936';c.fillRect(0,0,w,h);c.save();
     const k=Math.min(w/Math.max(8.85,Math.abs(q.x-bay.x)*1.4+7.7),h/Math.max(13,Math.abs(q.z-bay.z)*1.5+9.8));
     c.translate(w*.5,h*.44); c.scale(k,k);c.translate(-q.x*(1-look)-bay.x*look,-q.z*(1-look)-bay.z*look);
@@ -27,7 +27,7 @@ export class Plan{
     for(const s of [-1,1])rect(s*(LOT.x+.28),-3.5,.56,19.78,0,'#9ba5ae');
     for(const z of [LOT.front-.28,LOT.rear+.28])rect(0,z,24,.56,0,'#9ba5ae');
     for(const [x,z] of planters)rect(x,z,1.25,3.9,.12,'#4a735d');
-    for(const [x,z] of posts){rect(x,z,.586,.74,.04,'#fca237');rect(x,z,.44,.45,.06,'#35434e')}
+    for(const [x,z] of g.route.posts){rect(x,z,.586,.74,.04,'#fca237');rect(x,z,.44,.45,.06,'#35434e')}
     for(const [x,z] of cones){rect(x,z,.40,.40,.07,'#ec752f');rect(x,z,.23,.23,.12,'#f3f6f7')}
     for(const f of fixtures){
       c.save();c.translate(f.x,f.z);c.rotate(f.a);
@@ -66,12 +66,11 @@ export class Plan{
       }
       c.restore();
     }
-    for(const o of parked)car(o.x,o.z,o.a,'#'+o.color.toString(16).padStart(6,'0'),false,o.type,o.width,o.length);
-    car(q.x,q.z,q.a,'#e79835',true);c.restore();
-    for(const [u,v,m] of this.drops){
-      const x=u*w,y=((v+t*(.45+m*.26))%1)*h;
-      c.fillStyle='#cbe8f61f';c.fillRect(x,y,.94,m*9);
+    for(const o of [...parked,...g.traffic.filter(o=>o.type)])car(o.x,o.z,o.a,'#'+o.color.toString(16).padStart(6,'0'),false,o.type,o.width,o.length);
+    for(const o of g.traffic)if(!o.type){
+      rect(o.x,o.z,.49,.42,.19,o.wait?'#fa9129':'#e25149');rect(o.x,o.z,.25,.25,.12,'#261910');
     }
+    car(q.x,q.z,q.a,'#'+this.custom.paint.toString(16).padStart(6,'0'),true);c.restore();
   }
+  tune(custom){this.custom=custom}
 }
-

@@ -1,3 +1,4 @@
+import {sign} from './signs.js';
 import {fleet} from './levels.js';
 import {bodyWidth,CAR,PI,TAU,abs,max,min,sin,cos,hypot,clip,mix} from './lot.js';
 export const M={MAT:0,PAINT:1,GLASS:2,CHROME:3,RUBBER:4,LIT:5,HEAD:6,REV:7,STOP:8,CITY:9,CONCRETE:10,PRISM:11,TRIM:12};
@@ -225,16 +226,18 @@ export function coach(paint=0xe69b39,suv=0,hero=true){
   }
   return m;
 }
-export function tyre(side,hero=true){
+export function tyre(side,hero=true,style=0){
   const m=new Mesh(), n=hero?24:12;
   const point=(x,r,t)=>[side*x,r*cos(t*TAU),r*sin(t*TAU)];
   const section=hero?[[-.106,.27],[-.105,.312],[-.082,.340],[-.032,.345],[.04,.345],[.083,.34],[.103,.318],[.108,.278],[.103,.238]]:[[-.10,.286],[-.07,.345],[.078,.345],[.109,.295],[.105,.205]];
   m.surf(n,section.length-1,(u,v,i,j)=>point(...section[j],u),0x20252a,M.RUBBER,(u,v)=>[side*(v-.47)*2,cos(u*TAU),sin(u*TAU)]);
   m.tube([side*.058,0,0],[side*.096,0,0],.242,0x394247,M.TRIM,n,.242,true);
   m.surf(n,1,(u,v)=>point(.109,.219+v*.023,u),chrome,M.CHROME,[side,0,0]);
-  for(let k=0;k<(hero?10:5);k++){
-    const ang=k/(hero?10:5);
-    m.quad(point(.113,.054,ang-.06),point(.113,.222,ang-.011),point(.113,.222,ang+.021),point(.113,.054,ang+.015),k%2&&hero?0x89969d:chrome,M.CHROME,[side,0,0]);
+  const spokes=hero?[10,5,16,6][style]:5;
+  if(hero)m.block(side*.101,.05,.143,.012,.178,.075,0xc53420);
+  for(let k=0;k<spokes;k++){
+    const ang=k/spokes,t=hero?[.014,.048,.009,.055][style]:.02;
+    m.quad(point(.113,.054,ang-.06),point(.113,.222,ang-t),point(.113,.222,ang+t),point(.113,.054,ang+.015),style?[0,0x34373b,0xaf8758,0xf0eee0][style]:k%2&&hero?0x89969d:chrome,style?M.MAT:M.CHROME,[side,0,0]);
   }
   if(hero){
     m.tube([side*.105,0,0],[side*.121,0,0],.071,0x596267,M.CHROME,12,.062,true);
@@ -249,10 +252,17 @@ export function tyre(side,hero=true){
 }
 // Secondary cars share a chassis. Reshape each glasshouse and roof by station,
 // then fit equipment, glazing and wheelbase to the physical dimensions.
-export function fixedCar({type,color},small=null){
-  const suv=type==='suv',van=type==='van',sport=type==='coupe';
+export function fixedCar({type,color,plate=1},small=null){
+  const van=type==='van',sport=type==='coupe',mini=type==='mini',mpv=type==='mpv',trail=type==='trail';
+  const suv=type==='suv'||mini||trail||mpv;
   const m=small||coach(color,suv||van?1:0,false),d=m.data;
-  const stations=van?[
+  const stations=mini?[
+    [-2.18,.85],[-1.4,.99],[-.52,1.49],[.03,1.55],[1.21,1.55],[1.86,1.43],[2.18,.97]
+  ]:mpv?[
+    [-2.18,.81],[-1.3,1.04],[-.38,1.68],[.16,1.83],[1.77,1.83],[2.18,1.14]
+  ]:trail?[
+    [-2.18,1.01],[-.88,1.08],[-.35,1.82],[.2,1.86],[1.91,1.86],[2.18,1.26]
+  ]:van?[
     [-2.18,.8],[-1.15,.99],[-.64,1.90],[-.32,2.08],[1.93,2.08],[2.085,2.0],[2.18,1.81]
   ]:suv?[
     [-2.18,.73],[-1.05,.94],[-.21,1.59],[.18,1.67],[1.50,1.66],[1.86,1.54],[2.18,1.02]
@@ -306,6 +316,30 @@ export function fixedCar({type,color},small=null){
       m.block(s*.756,1.02,2.16,.065,.47,.06,0xb42b26,M.MAT);
       m.block(s*.227,1.03,2.187,.16,.044,.012,black,M.RUBBER);
     }
+  }else if(trail||mpv||mini){
+    const top=mini?1.55:mpv?1.83:1.86;
+    m.block(0,top-.037,.624,1.36,.123,2.36,mini?0xf3ede6:0x212935,M.TRIM);
+    m.block(0,top+.028,.599,1.166,.009,1.64,glass,M.GLASS);
+    m.block(0,top-.105,1.774,1.48,.088,.31,0x1e282e,M.TRIM);
+    for(const s of [-1,1]){
+      m.block(s*.876,.5,.049,.059,.156,1.83,trail?black:color,M.TRIM);
+      m.block(s*.692,.812,2.144,.118,.347,.083,0xaa2133,M.MAT);
+      if(!mini)m.tube([s*.612,top+.019,-.33],[s*.612,top+.019,1.63],.027,trail?rubber:chrome,M.CHROME);
+      if(trail||mini){
+        m.tube([s*.544,.705,-2.148],[s*.544,.705,-2.184],.14,black,M.TRIM,18);
+        m.tube([s*.544,.705,-2.184],[s*.544,.705,-2.191],.105,0xd2e4e7,M.CHROME,16);
+      }
+    }
+    if(mpv){
+      m.block(0,.521,-2.187,1,.478,.015,black);
+      for(let i=-7;i<=7;i++)m.block(i*.063,.51,-2.198,.025,.438,.005,chrome,M.CHROME);
+    }else if(trail){
+      m.block(0,.794,-2.17,.749,.279,.042,0x15191e);
+      for(let j=-3;j<=3;j++)m.block(j*.09,.796,-2.195,.024,.26,.01,chrome,M.CHROME);
+      m.block(0,1.24,2.073,1.39,.522,.1,glass,M.GLASS);
+      m.tube([0,.994,2.058],[0,.994,2.19],.39,0x25282a,M.RUBBER,22);
+      m.tube([0,.994,2.19],[0,.994,2.195],.32,color,M.PAINT,22);
+    }
   }else if(suv){
     for(const side of [-1,1]){
       m.tube([side*.56,1.665,-.02],[side*.56,1.665,1.54],.031,chrome,M.CHROME,6);
@@ -323,6 +357,16 @@ export function fixedCar({type,color},small=null){
     m.block(0,.96,1.94,1.69,.044,.173,black,M.TRIM);
     for(let j=0;j<6;j++)m.block(0,1.018-j*.035,.966+j*.116,1.06,.025,.056,black,M.TRIM);
   }
+  if(type==='taxi'){
+    m.block(0,1.514,0,.55,.16,.21,0xffd65f);
+    for(const s of [-1,1]){
+      sign(m,40,0,1.514,.107*s,.49,.15,s<0?PI:0);
+      m.block(s*.895,.57,0,.032,.28,1.79,0x108b89);
+      sign(m,40,s*.919,.57,0,.54,.16,-s*PI/2);
+    }
+  }
+  if(type==='sedan')for(let j=0;j<5;j++)m.block(0,.468+j*.044,-2.187,.64,.011,.015,chrome,M.CHROME);
+  plates(m,plate);
   if(small){
     m.block(0,.303,0,1.452,.34,4.02,black,M.RUBBER);
     for(const side of [-1,1])for(const zz of wheelZ)
@@ -339,18 +383,103 @@ export function fixedCar({type,color},small=null){
   return m;
 }
 
-export function bonnet(color){
+export function bonnet(color,sticker){
   const m=new Mesh();
   const p=(u,v)=>{
     const z=-2.11+1.71*v,[width,h,y]=sample(min(-1.03,z));
     return [width*u,y-(y-h)*u*u,z];
   };
   m.surf(18,12,(u,v)=>p(u*2-1,v),color,M.PAINT,U);
+  if(sticker)for(const s of [-1,1])for(const j of [0,1]){
+    m.surf(1,12,(u,v)=>{
+      const z=-2.11+1.71*v,x=s*(.032+j*.166+u*(j?.031:.134));
+      const [w,h,y]=sample(min(-1.03,z));
+      return [x,y-(y-h)*(x/w)**2+.006,z];
+    },[0,0xf5f2e5,0x172536,0xf9bf3c][sticker],M.MAT,U);
+  }
   for(const side of [-1,1]){
     m.surf(1,12,(u,v)=>{
       const q=p(side*(.74+.10*v+.018*u),v);
       q[1]+=.003;return q;
     },black,M.TRIM,U);
+  }
+  return m;
+}
+function plates(m,plate){
+  for(const s of [-1,1])sign(m,plate,0,s>0?.415:.327,s*2.201,.463,.148,s>0?0:PI);
+}
+// Sport hatch. Keep tyre positions and every accessory within the solver hull.
+export function player({paint,sticker,kit}){
+  const m=coach(paint,.58,true);
+  const top=z=>sample(z,.58)[2];
+  for(const s of [-1,1]){
+    m.block(s*.892,.204,0,.074,.12,1.77,0x24292c,M.TRIM);
+    m.block(s*.888,.157,-.01,.074,.029,1.74,kit?0xf14724:chrome,M.MAT);
+    // Split spoiler and a swept lamp on each shoulder.
+    m.quad([s*.14,1.533,.91],[s*.66,1.48,.91],[s*.67,1.455,1.415],[s*.34,1.486,1.363],black,M.TRIM,U);
+    m.block(s*.488,1.455,1.341,.384,.042,.118,black,M.TRIM,-s*.096);
+    m.block(s*.51,1.386,1.273,.116,.15,.12,black,M.TRIM);
+    m.tube([s*.44,.76,2.171],[s*.788,.84,2.105],.029,0xfe272c,M.STOP,8);
+    m.tube([s*.779,.84,2.116],[s*.88,.901,1.793],.026,0xf52921,M.STOP,8);
+    m.quad([s*.33,.642,-2.164],[s*.79,.681,-2.102],[s*.832,.769,-1.88],[s*.48,.735,-2.052],0xdcf6ff,M.HEAD);
+    if(kit){
+      m.block(s*.492,.944,1.95,.057,.187,.104,black,M.TRIM);
+      m.block(s*.603,.166,-1.964,.38,.042,.204,black,M.TRIM);
+    }
+    if(sticker){
+      const accent=[0,0xf5f2e5,0x172536,0xf9bf3c][sticker];
+      sign(m,43+sticker,s*.925,.59,-.275,.91,.242,-s*PI/2);
+      for(let j=0;j<3;j++){
+        const z=.39+j*.155;
+        m.quad([s*.923,.28,z],[s*.923,.28,z+.091],[s*.922,.757,z+.28],[s*.922,.757,z+.195],accent);
+      }
+      for(const [a,b] of [[-2.14,-1.024],[1.94,2.123]]){
+        for(let j=0;j<2;j++)m.surf(1,20,(u,v)=>{
+          const z=mix(a,b,v),x=s*(.032+j*.166+u*(j?.031:.134));
+          return [x,top(z)+.012-.034*x*x,z]
+        },accent,M.MAT,U);
+      }
+    }
+  }
+  if(kit)m.block(0,1.054,1.925,1.58,.048,.164,0x242933,M.TRIM);
+  plates(m,0);return m;
+}
+
+// Articulated walking cycle. Cache these poses and share them across all cameras.
+export function walker(frame,variant){
+  const m=new Mesh(),phase=TAU*frame/12,step=frame<0?0:sin(phase);
+  const coat=[0xd45735,0x289895,0xdca43b,0xeae0cf][variant%4],skin=0xe7ae81,hair=0x292325;
+  const y=.88+.036*Math.abs(step);
+  function ball(x,y,z,w,h,l,col){
+    m.surf(10,7,(u,v)=>[x+w*cos(TAU*u)*sin(PI*v),y+h*cos(PI*v),z+l*sin(TAU*u)*sin(PI*v)],col,M.MAT,
+      (u,v)=>[cos(TAU*u)*sin(PI*v),cos(PI*v),sin(TAU*u)*sin(PI*v)]);
+  }
+  m.tube([0,y-.085,0],[0,y+.423,-.027],.166,coat,M.MAT,10,.203);
+  ball(0,y+.391,-.026,.227,.112,.161,coat);
+  m.tube([0,y+.39,-.039],[0,y+.572,-.065],.078,skin);
+  ball(0,y+.607,-.074,.119,.157,.124,skin);
+  ball(0,y+.687,-.044,.131,.106,.142,hair);
+  ball(0,y+.605,.032,.115,.106,.082,hair);
+  if(variant%2)ball(0,y+.55,.098,.066,.151,.085,hair);
+  for(const s of [-1,1]){
+    ball(s*.061,y+.622,-.179,.011,.009,.009,hair);
+    ball(s*.114,y+.591,-.051,.023,.04,.032,skin);
+    const swing=s*step;
+    const hip=[s*.1,y-.06,0],knee=[s*.106,.44,-.081-.154*swing],ankle=[s*.108,.102+.092*Math.max(0,-s*cos(phase))*Number(frame>=0),-.29*swing];
+    m.tube(hip,knee,.105,0x2e3c51,0,8,.08);m.tube(knee,ankle,.079,0x2e3c51,0,8,.058);
+    ball(ankle[0],ankle[1]-.024,ankle[2]-.06,.079,.067,.14,0xf1e8de);
+    const elbow=[.226*s,y+.153,.11*swing],hand=[.21*s,y+(frame<0?.345:-.078),frame<0?-.307:.188*swing-.067];
+    m.tube([.155*s,y+.394,-.031],elbow,.083,coat,0,8,.063);m.tube(elbow,hand,.067,coat,0,8,.048);
+    ball(...hand,.048,.067,.056,skin);
+    if(s>0&&frame>=0){
+      m.block(.245,hand[1]-.22,hand[2],.15,.278,.245,0xe1bd85);
+      for(const u of [-1,1])m.tube(hand,[.236,hand[1]-.094,hand[2]+u*.09],.011,0x643f24);
+    }
+  }
+  ball(0,y+.58,-.196,.019,.023,.019,skin);
+  if(frame<0){
+    m.block(.15,y+.38,-.311,.1,.16,.024,0x243349);
+    m.block(.15,y+.38,-.298,.083,.133,.004,0x92c5e5,M.LIT);
   }
   return m;
 }

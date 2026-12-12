@@ -212,3 +212,198 @@ button,input{font:inherit;color:inherit}
   #stageGrid{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.control,#results[open],#stages[open],.spinner{animation:none;transition:none}}
+
+/* Driving HUD and workshop */
+:root{
+  --night:#15191e;--ink:#171b1d;--panel:#191d21ed;--panel-faint:#171b20e6;--face:#272d32;
+  --bay:#ffbd5e;--stage-on:#403427;--glass:#171b20fa;--menu-shade:#06090e8c;
+  --control-width:1320px;--menu-width:624px;--panel-width:min(344px,36vw);--sheet:clamp(216px,30dvh,260px);
+  --column:clamp(44px,12vw,72px);--stroke-strong:2px;--soft-shade:#0c1013bf;--scrim:#080a0e54;
+  --seat-wheel:clamp(108px,min(34vw,40dvh),352px);--seat-x:23%;--seat-note:calc(var(--safe-t) + var(--lg) + var(--s2));
+  --color-alert:#ba4338;--color-power:#267860;
+}
+#top,#controls{max-width:var(--control-width)}
+#top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+#tools{justify-self:end}
+#routeSlot{min-width:0}
+#levels{max-width:100%;background:var(--panel-faint)}
+#place{font-size:var(--body);font-weight:500;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#place::before{content:"";border-left:var(--stroke) solid var(--line);margin-right:var(--s2)}
+.clock{height:var(--lg);background:var(--panel-faint);min-width:var(--lg)}
+#hornSlot{position:absolute;left:0;bottom:calc(var(--wheel) + var(--s3))}
+#horn{padding:0;background:var(--panel-faint)}
+#horn.needed{background:var(--color-accent);color:var(--ink);border-color:var(--edge)}
+#look,#realControls,.real #pedals,.real #brakeSlot,#game.shopping :is(#top,#hornSlot,#note,#pedals,#dash,#realControls,#look,#locator),#game.shopping:not(.inside) #controls{display:none}
+#game.inside:not(.shopping) #look{display:block;position:absolute;inset:0;z-index:var(--z-sticky);pointer-events:none}
+#look .control{position:absolute}
+#lookL,#lookR{top:28%}
+#lookL{left:var(--safe-l)}
+#lookR{right:var(--safe-r)}
+#look #feed{min-width:var(--lg);height:var(--lg);padding:0;font-size:var(--caption);background:var(--soft-shade);border-radius:var(--r-md)}
+#game.inside #steer .leather{stroke:var(--leather);stroke-width:19}
+#game.inside #steer .hub{fill:var(--leather)}
+#game.inside #steer .body{fill:var(--leather)}
+#game.inside #steer .metal{fill:var(--inlay)}
+.wheel .switches{fill:var(--night);stroke:var(--thread);stroke-width:.6}
+.wheel .seam{stroke:var(--thread);stroke-width:.75;stroke-dasharray:2 2}
+.wheel .cord{stroke-width:.9}
+.inside .wheel .dash{stroke-width:3}
+#steer{position:relative}
+#game.inside #steer #hornSlot{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%)}
+#game.inside #steer #horn{background:transparent;border:none;color:var(--text)}
+#game.inside #steer #horn.needed{color:var(--gold);background:var(--ink)}
+#game.inside #steer .logo{display:none}
+#game.inside #steer #horn svg{stroke:var(--text);fill:var(--ink);width:var(--s5)}
+#game.inside #steer #horn.needed svg{stroke:var(--gold)}
+#game.inside.real #realControls{margin-left:auto}
+#top .clock,#game .velocity{min-width:var(--lg);flex-shrink:0}
+#game.inside #controls{right:var(--safe-r)}
+#game.inside #dash{margin-left:auto}
+#game.inside #wheel{width:var(--seat-wheel);height:var(--seat-wheel)}
+#game.inside:not(.shopping) #street{cursor:grab}
+#game.inside:not(.shopping) #street:active{cursor:grabbing}
+#game.real #realControls,#analog,#gears,#modes,#angles,#shopHead,#tabs,#choices{display:flex;gap:var(--s2);min-width:0;min-height:0}
+#realControls{flex-direction:column;flex-shrink:0}
+#gears>.control,.slider.control{width:var(--column);padding:0}
+.slider.control{height:clamp(96px,19dvh,172px);isolation:isolate;overflow:hidden;flex-direction:column;justify-content:space-between;touch-action:none;padding:var(--s2) 0;background:var(--panel);font-size:var(--caption)}
+.slider i{position:absolute;inset:0;z-index:var(--z-base);transform-origin:bottom;transform:scaleY(0);background:var(--color-power)}
+#pressure i{background:var(--color-alert)}
+.slider b,.slider span{position:relative;flex:none}
+#stageHead,#shopHead{align-items:center;justify-content:space-between}
+#modes{margin-bottom:var(--s4)}
+#modes button{flex:1}
+.stageName{font-weight:600}
+#stages #stageGrid{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr))}
+#stages{scroll-padding:var(--s4)}
+#stages .stage{background:var(--face)}
+#stages .stage[aria-current=true]{background:var(--stage-on)}
+#shop{margin:0;position:fixed;inset:0 0 0 auto;width:var(--panel-width);max-width:none;height:100dvh;max-height:none;padding:var(--s6) var(--s4);overflow:auto;overscroll-behavior:contain;border:0;background:var(--night);color:var(--text);z-index:var(--z-modal)}
+#shop::backdrop{background:transparent}
+#shop[open]{animation:appear var(--enter) both}
+#game.shopping{width:calc(100% - var(--panel-width))}
+#shopHead h1{font-size:var(--title);font-weight:600;line-height:1.3;margin:0}
+#tabs,#choices,#angles{flex-wrap:wrap;margin-top:var(--s6)}
+#choices .control,#tabs .control{padding:0 var(--s3);min-width:var(--lg)}
+#tabs .control[aria-pressed=true]{background:var(--stage-on)}
+#choices .swatch{width:var(--lg);height:var(--lg);padding:var(--s1)}
+.swatch i{display:block;border-radius:var(--r-sm);width:100%;height:100%;background:var(--swatch)}
+#choices .swatch[aria-pressed=true]{border:var(--stroke-strong) solid var(--color-accent)}
+#customColor{height:var(--lg);width:var(--lg);background:var(--face);border:var(--stroke) solid var(--line);border-radius:var(--r-md);cursor:pointer;padding:var(--s1);transition:transform var(--response),opacity var(--response);user-select:text;-webkit-user-select:text}
+#customColor:enabled:hover{opacity:.89}
+#customColor:enabled:active{transform:scale(.97);opacity:.85}
+#customColor:disabled{opacity:.45;cursor:not-allowed}
+#customColor:focus-visible{outline:var(--stroke-strong) solid var(--bay)}
+#results{inset:0;margin:auto;max-width:calc(100% - var(--s6));width:min(396px,calc(100% - var(--s6)));background:var(--glass)}
+#results::backdrop{background:var(--scrim)}
+#recap{gap:var(--s3);padding:var(--s5)}
+#headline,#score{font-size:var(--title)}
+#review{margin:0;font-size:var(--label);font-weight:600;line-height:1.4}
+#losses{display:grid;gap:var(--s1);border-top:var(--stroke) solid var(--line);padding-top:var(--s3);color:var(--text-dim)}
+#losses>div{display:flex;justify-content:space-between;gap:var(--s2);min-width:0}
+#losses b{color:var(--bad);flex:none}
+#review,#losses,#details{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#details{font-size:var(--caption)}
+@media(max-width:820px){
+  #place{display:none}
+  #top{display:flex}
+  #stages #stageGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #shop{padding:var(--s3)}
+  #tabs,#choices,#angles{margin-top:var(--s3)}
+  #choices .control,#tabs .control{padding:0 var(--s2)}
+}
+@media(max-width:510px){
+  #top .clock svg,#levels svg{display:none}
+  #top .clock{font-size:var(--label);padding:0 var(--s1)}
+  #levels{padding:0 var(--s2)}
+  #game.inside #note{top:calc(var(--safe-t) + var(--lg) + 11dvh)}
+}
+@media(max-width:365px){
+  #levels #goal{display:none}
+  #levels svg{display:block}
+  #levels{padding:0 var(--s1)}
+  #top,#tools{gap:var(--s1)}
+  #stages .stage{gap:var(--s1);padding:var(--s1)}
+  .stage .slot{width:var(--s6)}
+  .stage small{white-space:normal}
+  #recap{padding:var(--s3)}
+}
+@media(max-width:319px){
+  #volume{display:none}
+  #stages #stageGrid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-aspect-ratio:114/100){
+  #shop{inset:auto 0 0;width:100%;height:var(--sheet);padding:var(--s3) var(--s3) var(--safe-b)}
+  #game.shopping{width:100%;height:calc(100% - var(--sheet))}
+  #tabs,#choices,#angles{margin-top:var(--s2);flex-wrap:nowrap;overflow:auto;overscroll-behavior:contain;padding:var(--s1)}
+  #customColor{flex-shrink:0}
+  #game.inside #controls{left:var(--safe-l)}
+  #game.inside #steer{position:relative;left:auto;bottom:auto;transform:none}
+
+  #game.inside #dash{margin-left:0}
+  #game.inside{--seat-wheel:min(42vw,22dvh)}
+  #game.inside #pedals{gap:var(--s2)}
+  #game.inside .pedal{height:clamp(44px,9dvh,80px)}
+  #game.real #dash{position:absolute;right:0;bottom:calc(100% + var(--s1))}
+  #game.real .velocity{width:auto;flex-wrap:nowrap;padding:var(--s1) var(--s2);align-items:baseline}
+  #game.real .velocity small{flex-basis:auto}
+  #game.inside.real .slider{height:clamp(76px,13dvh,128px)}
+  #game.inside.real #dash{bottom:0;right:calc(var(--column)*2 + var(--s4))}
+  #game.inside.real .velocity small{display:none}
+}
+@media(orientation:landscape) and (min-aspect-ratio:115/100){
+  #game.inside.real #dash{position:absolute;bottom:calc(100% + var(--s2));right:0}
+  #game.inside.real .velocity{width:auto;flex-wrap:nowrap;padding:var(--s1) var(--s2)}
+  #game.inside .velocity small{display:none}
+  #game.inside #dash{gap:var(--s2)}
+  #game.inside:not(.real) #dash,#game.inside .brake,#game.inside .velocity{width:var(--lg)}
+  #game.inside .brake span{display:none}
+  #game.inside .velocity b{font-size:var(--label)}
+  #game.inside.real #dash{width:auto}
+  #game.inside #pedals{--pedal-w:clamp(60px,9vw,104px)}
+  #game.inside #controls{gap:var(--s1)}
+
+}
+@media(max-height:440px) and (orientation:landscape){
+
+  #game.inside #pedals{gap:var(--s2)}
+  #game.inside .pedal .stria{display:none}
+  #game.inside .pedal{font-size:var(--label)}
+  #game.real #realControls{--column:var(--lg)}
+  #game.real #realControls,.real #analog,.real #gears{gap:var(--s1)}
+  .real .slider{height:clamp(68px,27dvh,112px)}
+  .real #dash{gap:var(--s1)}
+  #game.inside.real #dash{bottom:calc(100% + var(--s1))}
+  #game.inside #note{left:var(--safe-l);top:calc(var(--safe-t) + var(--lg) + var(--s1))}
+  #game.inside #lookL,#game.inside #lookR{top:24%}
+  #game.inside .clock{position:absolute;top:var(--s0);left:24%;padding:0 var(--s1);font-size:var(--label)}
+  #game.inside .clock svg,#game.inside #place{display:none}
+  #game.inside.real #dash{top:calc(var(--safe-t) + var(--lg));right:var(--safe-r);bottom:auto;position:fixed}
+  #game.inside #steer{left:22%}
+  #game.inside #lookR,#game.inside #lookL{top:32%}
+}
+@media(prefers-reduced-motion:reduce){#shop[open],#customColor{animation:none;transition:none}}
+
+@media(max-width:380px) and (orientation:portrait){
+  #game.inside.real #realControls,.inside.real #analog,.inside.real #gears{gap:var(--s1)}
+  #game.inside.real .slider{height:clamp(64px,12dvh,108px)}
+}
+@media(max-height:460px) and (orientation:landscape){
+  #game.inside #tools{gap:0}
+  #game.inside .clock{left:23%}
+}
+#completed{font-size:var(--label);color:var(--bay);margin-right:auto}
+#tools{grid-column:3}
+#steer #wheel.held{opacity:1}
+#game.shopping #steer .logo{display:block}
+@media(min-aspect-ratio:115/100){
+  #game.shopping.inside #steer{left:19%}
+  #game.shopping.inside #wheel{width:min(19vw,var(--seat-wheel));height:min(19vw,var(--seat-wheel))}
+}
+@media(max-height:460px) and (orientation:landscape){
+  #game.inside #lookL,#game.inside #lookR{top:23%}
+  #game.inside #note{left:50%;top:calc(16dvh + var(--s2));transform:translateX(-50%)}
+}
+@media(max-aspect-ratio:114/100){
+  #game.shopping.inside{--seat-wheel:min(40vw,calc((100dvh - var(--sheet)) * .235))}
+  #game.shopping.inside #controls{bottom:var(--s2)}
+}

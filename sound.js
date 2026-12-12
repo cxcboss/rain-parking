@@ -3,7 +3,7 @@
 import {clip,rnd,abs,min,max} from './lot.js';
 export class Sound{
   constructor(muted){this.muted=muted;this.live=true;this.rand=rnd(18661);this.reset()}
-  reset(){this.strikes=0;this.next=0;this.dropAt=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
+  reset(){this.strikes=0;this.next=0;this.beepCount=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
   setMute(m){this.muted=m;this.level()}
   activate(){
     if(this.muted)return;
@@ -39,7 +39,7 @@ export class Sound{
       src.connect(f);f.connect(g);g.connect(bus);src.start(0,offset);
       return g.gain;
     };
-    this.rain=bed('bandpass',3230,.73,.041,0);
+    bed('lowpass',420,.56,.014,0);
     this.spray=bed('bandpass',812,.58,0,.62);
     this.rolling=bed('lowpass',253,.2,0,1.51);
     this.motor=[1,2.02].map((multiple,i)=>{
@@ -55,6 +55,11 @@ export class Sound{
     osc.type=type;osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(end,t+length);
     g.gain.setValueAtTime(.00001,t);g.gain.linearRampToValueAtTime(amp,t+min(.014,length*.21));g.gain.exponentialRampToValueAtTime(.00001,t+length);
     osc.connect(g);g.connect(this.master);osc.start(t);osc.stop(t+length+.012);
+  }
+  horn(other=false){
+    for(const delay of other?[0,.195]:[0]){
+      for(const hz of other?[345,435]:[405,501])this.tone(hz,hz*.98,other?.41:.58,other?.091:.119,delay,'sawtooth');
+    }
   }
   crush(){
     const c=this.ctx,t=c.currentTime,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
@@ -94,11 +99,7 @@ export class Sound{
       this.next=t+max(.183,.922-warn*.782);
     }
     if(!g.ended&&g.seconds>g.limit-5&&Math.floor(g.seconds)>Math.floor(this.last))this.tone(465,465,.14,.11);
-    if(t>=this.dropAt){
-      const hz=1360+this.rand()*960;
-      this.tone(hz,hz*1.3,.06,.009+this.rand()*.012);
-      this.dropAt=t+.075+this.rand()*.38;
-    }
+    if(g.beepCount!==this.beepCount){this.beepCount=g.beepCount;this.horn(true)}
     this.spray.setTargetAtTime(v*(.074+.038*abs(g.steer)),t,.061);
     this.rolling.setTargetAtTime(v*.266,t,.085);
     for(const m of this.motor){
