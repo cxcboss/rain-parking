@@ -1,0 +1,150 @@
+import {abs,clip,max} from './lot.js';
+export const el=id=>document.getElementById(id);
+const icons={
+  sound:'<path d="M3 9h4l5-4v14l-5-4H3zm12.7-.3a5 5 0 0 1 0 6.6M19 5.7a9 9 0 0 1 0 12.6"/>',
+  mute:'<path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5"/>',
+  camera:'<path d="M2 9a2 2 0 0 1 2-2h3l1.8-3h6.4L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/>',
+  above:'<path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4"/><rect x="8.3" y="6" width="7.4" height="12" rx="2"/>',
+  reset:'<path d="M4.25 8a8.5 8.5 0 1 1 .11 8M3 3v6h6"/>',
+  up:'<path d="m5 11 7-7 7 7M12 5v15"/>',
+  down:'<path d="m5 13 7 7 7-7M12 19V4"/>',
+  brake:'<circle cx="12" cy="12" r="7"/><path d="M12 8.5v4m0 3v.1M4 5a10 10 0 0 0 0 14M20 5a10 10 0 0 1 0 14"/>',
+  next:'<path d="M4 12h15m-6-6 6 6-6 6"/>'
+};
+export const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[name]+'</svg>';
+export function button(parent,id,name,content,variant='ghost',onClick=null,css='',size='lg'){
+  const b=document.createElement('button');
+  b.type='button';b.id=id;b.className='control '+css;b.dataset.variant=variant;b.dataset.size=size;
+  b.setAttribute('aria-label',name);b.innerHTML=content;
+  if(onClick){
+    // A held accelerator may be covered by the result dialog mid-press.
+    // Accept a pointer click only if it also began on this exact button.
+    let pressed=null,valid=false;
+    b.addEventListener('pointerdown',e=>{pressed=e.pointerId;valid=false});
+    b.addEventListener('pointercancel',()=>{pressed=null;valid=false});
+    b.addEventListener('pointerup',e=>{valid=pressed===e.pointerId;pressed=null});
+    b.addEventListener('click',e=>{
+      e.stopPropagation();
+      if((e.detail>0||e.pointerType)&&!valid)return;
+      valid=false;onClick();
+    });
+  }
+  el(parent).append(b);return b;
+}
+const steering=`<svg viewBox="0 0 180 180" aria-hidden="true">
+  <g class="rim">
+    <path class="body" d="M16 70q30 9 49 0h50q19 9 49 0l2 21q-48 1-55 17l-8 55H77l-8-55Q62 92 14 91Z"/>
+    <path class="metal" d="M23 75 70 83v4L23 80zm134 0-47 8v4l47-7zM80 112h20l-3 45H83Z"/>
+    <path class="body" d="M85 116h10l-1 27h-8Z"/>
+    <circle class="tire" cx="90" cy="90" r="76"/>
+    <circle class="leather" cx="90" cy="90" r="76"/>
+    <circle class="cord" cx="90" cy="90" r="83"/>
+    <path class="dash" d="m90 7v14"/>
+    <path class="hub" d="M64 77Q64 64 77 63h26q13 1 13 14v17q-10 21-26 21T64 94Z"/>
+    <path class="logo" d="M80 93q10-14 20 0"/>
+  </g>
+  <path class="point left" d="m42 77-11 12 11 12"/>
+  <path class="point right" d="m138 77 11 12-11 12"/>
+</svg>`;
+const foot=(k,svg)=>'<i class="stria"></i>'+k+icon(svg)+'<i class="stria"></i>';
+const keys={ArrowUp:'forward',KeyW:'forward',ArrowDown:'reverse',KeyS:'reverse',Space:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+const isPedal=id=>id==='forward'||id==='reverse';
+function axis(x,range,dead){
+  const v=clip((abs(x)-dead)/max(1,range-dead));
+  return Math.sign(x)*v*(.60+.40*v);
+}
+export class Inputs{
+  constructor({wake,step,interrupt,available}){
+    this.wake=wake;this.step=step;this.interrupt=interrupt;this.available=available;
+    this.nodes={
+      wheel:button('steer','wheel','方向盘',steering,'ghost',null,'wheel'),
+      forward:button('pedals','forward','前进',foot('D','up'),'secondary',null,'pedal'),
+      reverse:button('pedals','reverse','倒车',foot('R','down'),'primary',null,'pedal'),
+      brake:button('brakeSlot','brake','刹车',icon('brake')+'<span>刹车</span>','secondary',null,'brake')
+    };
+    this.rim=this.nodes.wheel.querySelector('.rim');
+    this.fingers=new Map();this.down=new Set();this.locked=false;
+    this.current={drive:0,steer:0,brake:false};
+    for(const [id,b] of Object.entries(this.nodes)){
+      b.addEventListener('pointerdown',e=>this.begin(e,id));
+      b.addEventListener('pointermove',e=>this.move(e));
+      b.addEventListener('pointerup',e=>this.end(e));
+      for(const type of ['pointercancel','lostpointercapture'])b.addEventListener(type,e=>{
+        if(this.fingers.has(e.pointerId))this.cancel()
+      });
+    }
+    window.addEventListener('keydown',e=>{
+      if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||!keys[e.code]||!this.available())return;
+      if(e.code==='Space'&&document.activeElement?.matches('#tools button'))return;
+      e.preventDefault();
+      if(e.repeat||this.down.has(e.code))return;
+      this.wake();this.step();this.down.add(e.code);this.refresh()
+    });
+    window.addEventListener('keyup',e=>{
+      if(!this.down.has(e.code))return;
+      this.step();this.down.delete(e.code);this.refresh()
+    })
+  }
+  begin(e,id){
+    if(e.button!==0||!this.available())return;
+    e.preventDefault();this.wake();this.step();
+    const b=this.nodes[id],r=b.getBoundingClientRect();
+    const f={id,b,x:e.clientX,y:e.clientY,centre:r.x+r.width/2,w:r.width,axis:0,gas:1};
+    try{b.setPointerCapture(e.pointerId)}catch{return}
+    this.fingers.set(e.pointerId,f);this.updateFinger(f,e);this.refresh();
+  }
+  updateFinger(f,e){
+    if(isPedal(f.id)){
+      const r=this.nodes.brake.parentElement.getBoundingClientRect();
+      const inside=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+      // A captured pedal touch can hit the brake without a new pointerdown.
+      // Leaving it releases the brake, but only a fresh press re-arms gas.
+      if(inside){f.disarmed=true;f.axis=0;f.gas=0}
+      if(f.disarmed){f.braking=inside;return}
+    }
+    if(f.id==='wheel')f.axis=axis(e.clientX-f.centre,f.w*.313,5);
+    else if(isPedal(f.id)){
+      f.axis=axis(e.clientX-f.x,Math.min(54,f.w*.46),8);
+      const inward=(e.clientY-f.y)*(f.id==='reverse'?-1:1);
+      f.gas=1-clip((inward-17)/50)*.747;
+    }
+  }
+  move(e){
+    const f=this.fingers.get(e.pointerId);if(!f)return;
+    e.preventDefault();this.step();this.updateFinger(f,e);this.refresh();
+  }
+  end(e){
+    const f=this.fingers.get(e.pointerId);if(!f)return;
+    e.preventDefault();this.step();this.fingers.delete(e.pointerId);this.refresh();
+  }
+  clear(){
+    const hits=[...this.fingers];this.fingers.clear();this.down.clear();
+    for(const [id,f] of hits)try{if(f.b.hasPointerCapture(id))f.b.releasePointerCapture(id)}catch{}
+    this.locked=false;this.refresh();
+  }
+  cancel(){this.step();this.clear();this.interrupt()}
+  refresh(){
+    const flags=new Set([...this.down].map(k=>keys[k]));
+    let wheel,one=0,power=1;
+    for(const f of this.fingers.values()){
+      if(f.disarmed){if(f.braking)flags.add('brake');continue}
+      flags.add(f.id);
+      if(f.id==='wheel')wheel=f.axis;
+      if(isPedal(f.id)){one=f.axis;power=f.gas}
+    }
+    for(const [id,b] of Object.entries(this.nodes))b.classList.toggle('held',flags.has(id));
+    const d=flags.has('forward'),r=flags.has('reverse');
+    if(d&&r)this.locked=true;
+    if(!d&&!r)this.locked=false;
+    this.current.brake=flags.has('brake')||this.locked;
+    this.current.drive=this.current.brake?0:(Number(d)-Number(r))*power;
+    this.current.steer=wheel??((Number(flags.has('right'))-Number(flags.has('left')))||one);
+  }
+  render(turn,hint){
+    const mark=Math.round(turn*112);
+    if(this.mark!==mark){this.rim.style.transform='rotate('+mark+'deg)';this.mark=mark}
+    const state=hint>0?'right':hint<0?'left':'none';
+    if(this.state!==state){this.nodes.wheel.dataset.direction=state;this.state=state}
+  }
+}
+
