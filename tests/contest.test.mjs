@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Drive,rnd,gap,polygonGap} from '../lot.js';
 import {RACES,ROUTES} from '../levels.js';
 import {fixedCar} from '../mesh.js';
-import {races} from './race-routes.mjs';
+import {races,raceInputs} from './race-routes.mjs';
 
 const base=ROUTES.length;
 test('low rubber stops hold the wheels without a damage event; high stops hit the bumper',()=>{
@@ -39,8 +39,8 @@ test('traffic rolls and steers with a rear axle that does not skid sideways',()=
   }
   assert.ok(positive&&negative&&changes===540);
 });
-test('race starts at the gate and all ten can be taken by rivals without player input',()=>{
-  assert.equal(RACES.length,10);
+test('race starts at the gate and all stages can be taken by rivals without player input',()=>{
+  assert.equal(RACES.length,15);
   for(const [j,r] of RACES.entries())for(const seed of [4,37,627]){
     const g=new Drive(base+j,rnd(seed));
     assert.ok(g.car.z< -9&&g.near.d>0);
@@ -49,7 +49,7 @@ test('race starts at the gate and all ten can be taken by rivals without player 
       if(p.kind==='wall'&&b.kind==='wall')continue;
       assert.ok(polygonGap(b.outline,p.outline)>0,r.name+' '+b.kind+' / '+p.kind);
     }
-    g.update(21);
+    g.update(r.lane?r.limit:21);
     assert.equal(g.state,'lost',r.name);
     assert.equal(g.contest.left,0);assert.equal(g.points,0);
     for(const {owner,bay} of g.contest.bays)assert.ok(owner.parked&&Math.hypot(owner.x-bay.x,owner.z-bay.z)<.01);
@@ -60,9 +60,10 @@ test('race starts at the gate and all ten can be taken by rivals without player 
 test('contest driver can win in either mode with actual inputs and no collision',()=>{
   for(const [j,steps] of races.entries())for(const real of [false,true])for(const seed of [17,9333]){
     const g=new Drive(base+j,rnd(seed));
-    for(const [drive,steer,ms] of steps){
+    if(real)assert.ok(g.shift(1,1));
+    for(const [drive,steer,ms] of real?raceInputs(j,true):steps){
       if(real&&drive&&g.gear!==drive)assert.ok(g.shift(drive,.5));
-      g.update(ms/1000,{drive:real?drive*.51:drive,steer,real,brake:real&&!drive?.5:0});
+      g.update(ms/1000,{drive,steer,real,brake:real&&!drive?1:0});
     }
     if(real){assert.equal(g.state,'driving');assert.ok(g.shift(0,.5));g.update(.7,{real})}
     assert.equal(g.state,'won',g.route.name+' '+real);
@@ -80,4 +81,17 @@ test('a signal can divert a nearby undecided driver, and a hint can cycle availa
   assert.ok(Math.hypot(other.x-point[0],other.z-point[1])<.12);
   assert.equal(g.contest.changed,other.target.bay.mark);
   assert.equal(RACES[2].bay,original);
+});
+
+test('long winding entrances accelerate progressively, with pedestrians and moving cross traffic',()=>{
+  for(const [i,r] of RACES.entries()){
+    if(i<10)continue;
+    assert.ok(r.lane.length>=3&&r.start.z<=-58);
+    assert.ok(r.actors.some(o=>o.crossing&&!o.type));
+    assert.ok(r.actors.some(o=>o.type&&!o.rival&&!o.leaving));
+    const g=new Drive(base+i,rnd(1234));
+    g.update(.5,{drive:1});const first=g.speed;
+    g.update(.8,{drive:1});const second=g.speed;
+    g.update(.65,{drive:1});assert.ok(first>0&&second>first&&g.speed>second&&g.speed>g.spec.forward);
+  }
 });

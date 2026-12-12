@@ -36,7 +36,7 @@ try{
   await p.mouse.move(351,321);await p.waitForTimeout(650);
   assert.ok(await p.evaluate(()=>!window.horns[2].ended));await p.mouse.up();
   await p.waitForFunction(()=>window.horns[2].ended);
-  await click('levels');await click('browse');await click('chapter6');await click('stage60');await p.keyboard.press('f');
+  await click('levels');await click('browse');await click('stage60');await p.keyboard.press('f');
   await p.waitForSelector('#beacon:not([hidden])');
   assert.equal(await id('beacon').textContent(),'A160');
   await p.waitForSelector('#beacon[hidden]',{state:'attached',timeout:5000});
@@ -45,7 +45,7 @@ try{
   await id('customPlate').pressSequentially('whcrg');
   assert.ok(await id('shop').isVisible());
   await p.keyboard.press('Enter');assert.equal(await id('customPlate').inputValue(),'京ADWHCRG');
-  await p.keyboard.press('Escape');await click('levels');await click('real');await click('resume');await click('levels');await click('browse');await click('chapter1');await click('stage01');
+  await p.keyboard.press('Escape');await click('levels');await click('setup');await click('real');await click('resume');await click('levels');await click('browse');await click('stage01');
   await p.keyboard.press('2');assert.equal(await id('gear').textContent(),'P');
   await p.keyboard.down('Space');await p.keyboard.press('2');await p.waitForTimeout(90);
   assert.equal(await id('gear').textContent(),'R');

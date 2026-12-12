@@ -29,11 +29,14 @@ try{
   },duration);
   const rows=[];
   let view=0;
-  for(const [stage,mode] of [[1,0],[1,1],[3,1],[22,0],[22,1],[60,0],[60,1]]){
-    if(entries<stage)continue;
+  const views=[[1,0],[1,1],[3,1],[22,0],[22,1],[60,0],[60,1]];
+  if(process.env.EXTRA)views.push([28,1],[46,0],[71,0],[75,1]);
+  for(const [stage,mode] of views){
     await p.locator('#levels').click();await p.locator('#browse').click();
-    await p.locator('#chapter'+Math.ceil(stage/10)).click();
-    await p.locator('#stage'+String(stage).padStart(2,'0')).click();
+
+    if(stage>entries)await p.locator('#raceTab').click();
+    const button=stage>entries?'#race'+(stage-entries):'#stage'+String(stage).padStart(2,'0');
+    await p.locator(button).click();
     while(view!==mode){await p.keyboard.press('c');view=(view+1)%3}
     await p.waitForTimeout(700);
     if(stage===22)await p.keyboard.press('f');
@@ -45,5 +48,27 @@ try{
     if(stage===3)await p.keyboard.up('d');
     rows.push({stage,mode,...results});
   }
-  console.log(JSON.stringify({entries,...data,rows,errors}));
+  // Submit mouse movement at display cadence while a real pointer is held.
+  // Count the game's actual floor draw calls, independently of browser RAF.
+  await p.locator('#garage').click();await p.waitForTimeout(650);
+  await p.mouse.move(225,320);await p.mouse.down();
+  const garage=await p.evaluate(async()=>{
+    const surface=document.querySelector('#orbit'),gl=document.querySelector('#street').getContext('webgl');
+    const draw=gl.drawArrays,upload=gl.bufferData;
+    let frames=0,uploads=0;
+    gl.drawArrays=function(...a){frames++;return draw.apply(this,a)};
+    gl.bufferData=function(...a){uploads++;return upload.apply(this,a)};
+    const raf=()=>new Promise(requestAnimationFrame);
+    const start=await raf();let now=start;
+    while(now-start<2450){
+      surface.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,buttons:1,pointerType:'mouse',
+        clientX:225+166*Math.sin((now-start)/279),clientY:320,bubbles:true}));
+      now=await raf();
+    }
+    gl.drawArrays=draw;gl.bufferData=upload;
+    return {frames,fps:Math.round(frames*1e4/(now-start))/10,uploads};
+  });
+  await p.mouse.up();
+  console.log(JSON.stringify({entries,...data,rows,garage,errors}));
+  if(!garage.frames||garage.uploads||errors.length)throw Error('garage or browser error');
 }finally{await browser.close()}

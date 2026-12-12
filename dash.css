@@ -10,19 +10,21 @@
   --sm:32px;--md:40px;--lg:44px;--stroke:1px;--icon:22px;
   --z-base:0;--z-sticky:100;--z-popover:200;--z-modal:300;--z-toast:400;
   --response:100ms cubic-bezier(.2,0,0,1);--soft:150ms cubic-bezier(.2,0,0,1);--enter:240ms cubic-bezier(.22,1,.36,1);
-  --wheel:clamp(124px,min(44vw,23dvh),188px);
-  --pedal-w:clamp(76px,23vw,108px);--pedal-h:clamp(56px,min(19vw,11dvh),88px);
-  --brake-w:clamp(64px,19vw,92px);--brake-h:clamp(44px,7dvh,60px);
+  --wheel:clamp(124px,min(44cqw,23cqh),188px);
+  --pedal-w:clamp(76px,23cqw,108px);--pedal-h:clamp(56px,min(19cqw,11cqh),88px);
+  --brake-w:clamp(64px,19cqw,92px);--brake-h:clamp(44px,7cqh,60px);
   --pad-x:var(--s4);--pad-y:var(--s6);--safe-t:max(var(--s3),env(safe-area-inset-top));--safe-b:max(var(--pad-y),env(safe-area-inset-bottom));
   --safe-l:max(var(--pad-x),env(safe-area-inset-left));--safe-r:max(var(--pad-x),env(safe-area-inset-right));
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;
   color:var(--text);font-size:var(--body);font-weight:500;line-height:1.5;font-variant-numeric:tabular-nums;
 }
 *{box-sizing:border-box}
+html{container-type:size}
 html,body{margin:0;width:100%;height:100%;background:var(--night);overscroll-behavior:none;overflow:hidden}
+html{height:100dvh}
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
-#game{position:relative;width:100%;height:100%;height:100dvh;isolation:isolate;overflow:hidden}
+#game{position:relative;width:100%;height:100%;height:100cqh;isolation:isolate;overflow:hidden}
 #game[aria-busy="true"]:not(.priming) #top,#game[aria-busy="true"]:not(.priming) #controls{visibility:hidden}
 #game.priming #loading{background:var(--warm);pointer-events:auto}
 #game.priming #controls .control,.wheel .rim{will-change:transform,opacity}
@@ -91,7 +93,7 @@ button,input{font:inherit;color:inherit}
 #loading{inset:0;display:grid;place-items:center;z-index:var(--z-modal);background:var(--night);color:var(--text-dim)}
 .spinner{width:var(--sm);height:var(--sm);border-radius:var(--round);border:3px solid var(--rail);border-top-color:var(--gold);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
-#results{position:fixed;inset:auto 0 var(--safe-b);z-index:var(--z-modal);margin:0 auto;padding:0;color:var(--text);background:var(--panel);border:var(--stroke) solid var(--line);border-radius:var(--r-lg);width:min(420px,calc(100% - var(--s8)));max-height:calc(100dvh - var(--safe-t) - var(--safe-b));overscroll-behavior:contain;overflow:auto}
+#results{position:fixed;inset:auto 0 var(--safe-b);z-index:var(--z-modal);margin:0 auto;padding:0;color:var(--text);background:var(--panel);border:var(--stroke) solid var(--line);border-radius:var(--r-lg);width:min(420px,calc(100% - var(--s8)));max-height:calc(100cqh - var(--safe-t) - var(--safe-b));overscroll-behavior:contain;overflow:auto}
 #results[open]{animation:appear var(--enter) both}
 #results::backdrop{background:var(--drape)}
 @keyframes appear{from{transform:translateY(var(--s2));opacity:0}to{transform:none;opacity:1}}
@@ -107,30 +109,30 @@ button,input{font:inherit;color:inherit}
 #game.done #tools .control{pointer-events:none}
 #results:not([open]){display:none}
 #game.done #note{display:none}
-@media(max-width:387px){
-  :root{--pad-x:var(--s2);--pad-y:var(--s4);--icon:20px;--wheel:clamp(112px,42vw,144px)}
+@container (max-width:387px){
+  body{--pad-x:var(--s2);--pad-y:var(--s4);--icon:20px;--wheel:clamp(112px,42cqw,144px)}
   .goal,.clock{padding:0 var(--s2);gap:var(--s1)}
   #top,#controls,#tools{gap:var(--s1)}
   .goal{font-size:var(--body)}
   .control.brake,.control.pedal{padding:0 var(--s1);gap:var(--s1)}
   .control.brake svg{display:none}
 }
-@media(max-width:329px){
+@container (max-width:329px){
   .clock svg{display:none}
 }
-@media(max-width:315px){
+@container (max-width:315px){
   .clock svg,.slot{display:none}
-  :root{--wheel:108px;--pedal-w:68px;--brake-w:56px}
+  body{--wheel:108px;--pedal-w:68px;--brake-w:56px}
 }
-@media(orientation:landscape){
-  :root{--wheel:clamp(120px,40dvh,180px);--pedal-w:clamp(84px,21dvh,112px);--pedal-h:clamp(48px,17dvh,84px);--pad-y:var(--s4)}
+@container (orientation:landscape){
+  body{--wheel:clamp(120px,40cqh,180px);--pedal-w:clamp(84px,21cqh,112px);--pedal-h:clamp(48px,17cqh,84px);--pad-y:var(--s4)}
   #controls{justify-content:space-between}
   #dash{margin-left:auto;align-self:flex-end}
   #results{inset:auto var(--safe-r) var(--safe-b) auto;max-width:max(46%,min(312px,86%));margin:0}
   #headline,#score{font-size:var(--label)}
 }
-@media(max-height:440px) and (orientation:landscape){
-  :root{--pad-x:var(--s3);--safe-t:max(var(--s2),env(safe-area-inset-top))}
+@container (max-height:440px) and (orientation:landscape){
+  body{--pad-x:var(--s3);--safe-t:max(var(--s2),env(safe-area-inset-top))}
   #controls{gap:var(--s2)}
   .control.brake{width:var(--lg)}
   .control.brake span{display:none}
@@ -139,15 +141,15 @@ button,input{font:inherit;color:inherit}
   .velocity b{font-size:var(--label)}
   .control.pedal{gap:var(--s1)}
 }
-@media(max-width:680px) and (orientation:landscape){
+@container (max-width:680px) and (orientation:landscape){
   #actions>.control{padding:0 var(--s2)}
   #actions>.control svg{display:none}
   #recap{padding:var(--s3)}
   #details{font-size:var(--caption);line-height:1.4;text-wrap:balance}
 }
 @supports not (height:100dvh){
-  :root{--wheel:clamp(112px,min(42vw,23vh),178px);--pedal-h:clamp(52px,min(19vw,11vh),88px);--brake-h:clamp(44px,7vh,60px)}
-  #results{max-height:calc(100vh - var(--safe-t) - var(--safe-b))}
+  body{--wheel:clamp(112px,min(42cqw,23cqh),178px);--pedal-h:clamp(52px,min(19cqw,11cqh),88px);--brake-h:clamp(44px,7cqh,60px)}
+  #results{max-height:calc(100cqh - var(--safe-t) - var(--safe-b))}
 }
 #locator{position:absolute;top:0;left:0;z-index:var(--z-popover);pointer-events:none;display:grid;place-items:center;width:var(--sm);height:var(--sm);border:var(--stroke) solid var(--bay);background:var(--panel);color:var(--bay);border-radius:var(--r-md);font-weight:600}
 #locator svg{position:absolute;width:var(--lg);height:var(--lg);overflow:visible;fill:var(--bay)}
@@ -156,60 +158,44 @@ button,input{font:inherit;color:inherit}
 
 
 :root{
-  --menu-width:480px;--menu-max:calc(100dvh - var(--safe-t) - var(--safe-b));
+  --menu-width:480px;--menu-max:calc(100cqh - var(--safe-t) - var(--safe-b));
   --menu-shade:#030a12a6;--glass:#172836ef;--stage-on:#234448;
-  --seat-wheel:clamp(108px,min(32vw,33dvh),260px);
-  --seat-x:30%;--seat-note:calc(var(--safe-t) + var(--lg) + min(23dvh,184px) + var(--s6));
+  --seat-wheel:clamp(108px,min(32cqw,33cqh),260px);
+  --seat-x:30%;--seat-note:calc(var(--safe-t) + var(--lg) + min(23cqh,184px) + var(--s6));
 }
 #cabin{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:var(--z-base)}
 #routeSlot{display:flex;flex:none}
 .control.goal{gap:var(--s2);padding:0 var(--s3);background:var(--panel);line-height:1.4}
 .goal svg{width:var(--s4);height:var(--s4)}
-#stages{padding:var(--s4);margin:auto;width:min(var(--menu-width),calc(100% - var(--s6)));max-height:var(--menu-max);overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--glass);border:var(--stroke) solid var(--line);border-radius:var(--r-lg);z-index:var(--z-modal)}
+#stages{padding:var(--s4);margin:auto;width:min(var(--menu-width),calc(100cqw - var(--s6)));max-height:var(--menu-max);overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--glass);border:var(--stroke) solid var(--line);border-radius:var(--r-lg);z-index:var(--z-modal)}
 #stages::backdrop{background:var(--menu-shade)}
 #stages[open]{animation:appear var(--enter) both}
 #stageHead{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s3)}
 #menuTitle{font-size:var(--title);font-weight:600;line-height:1.3;min-width:0;margin:0}
-#stageGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
-.control.stage{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:0 var(--s2);padding:var(--s2);text-align:left;border-radius:var(--r-md);min-width:0}
-.control.stage[aria-current=true]{border-color:var(--bay);background:var(--stage-on)}
-.stage .slot{grid-row:span 2;background:var(--side);color:var(--bay);width:var(--sm);height:var(--sm)}
-.stage[aria-current=true] .slot{background:var(--bay);color:var(--ink)}
-.stage small{font-size:var(--caption);font-weight:400;line-height:1.4;color:var(--text-dim)}
-.stageName,.stage small{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.stage:not(:disabled):is(:active,.held){transform:scale(.985)}
 #details,#score,#headline,#loading{-webkit-user-select:text;user-select:text}
 #loading .control{pointer-events:auto}
 #actions>.control{padding:0 var(--s2);min-width:var(--lg);gap:var(--s1)}
 #actions>.control svg{width:var(--s4)}
-#game.inside #note{top:var(--seat-note)}
 #game.inside #steer .point{display:none}
-@media (orientation:landscape){
+@container (orientation:landscape){
   #game.inside #controls{max-width:none;left:0}
   /* #controls already clears the safe area. Keep the focus ring inside it too. */
   #game.inside #steer{position:absolute;left:var(--seat-x);transform:translateX(-50%);bottom:var(--s2)}
   #game.inside .control.wheel{height:var(--seat-wheel);width:var(--seat-wheel)}
-  #game.inside #note{left:var(--safe-l);top:calc(var(--safe-t) + var(--lg) + var(--s2));transform:none}
 }
-@media (max-width:440px){
+@container (max-width:440px){
   .control.goal{padding:0 var(--s2);gap:var(--s1)}
   #top,#tools{gap:var(--s1)}
-  #stages{padding:var(--s3)}
-  .stage .slot{width:var(--s6);height:var(--s6)}
-  .control.stage{gap:0 var(--s1)}
   #actions>.control svg{display:none}
 }
-@media (max-width:350px){
+@container (max-width:350px){
   #top .clock svg{display:none}
   .control.goal{padding:0 var(--s1)}
   .control.goal svg{width:var(--body)}
-  #stages{padding:var(--s2)}
-  .control.stage{padding:var(--s2) var(--s1)}
 }
-@media(max-width:305px){
+@container (max-width:305px){
   #top .goal svg{display:none}
   #top .clock{padding:0 var(--s1);font-size:var(--label)}
-  #stageGrid{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.control,#results[open],#stages[open],.spinner{animation:none;transition:none}}
 
@@ -217,9 +203,9 @@ button,input{font:inherit;color:inherit}
 :root{
   --night:#15191e;--ink:#171b1d;--panel:#191d21ed;--panel-faint:#171b20e6;--face:#272d32;
   --bay:#ffbd5e;--stage-on:#403427;--glass:#171b20fa;--menu-shade:#06090e8c;
-  --control-width:1320px;--menu-width:670px;--panel-width:clamp(312px,34vw,408px);--sheet:clamp(316px,47dvh,452px);
-  --column:clamp(44px,12vw,72px);--stroke-strong:2px;--soft-shade:#0c1013bf;--scrim:#080a0e54;
-  --seat-wheel:clamp(108px,min(34vw,40dvh),352px);--seat-x:23%;--seat-note:calc(var(--safe-t) + var(--lg) + var(--s2));
+  --control-width:1320px;--menu-width:670px;--panel-width:clamp(312px,34cqw,408px);--sheet:clamp(316px,47cqh,452px);
+  --column:clamp(44px,12cqw,72px);--stroke-strong:2px;--soft-shade:#0c1013bf;--scrim:#080a0e54;
+  --seat-wheel:clamp(108px,min(34cqw,40cqh),352px);--seat-x:23%;--seat-note:calc(var(--safe-t) + var(--lg) + var(--s2));
   --color-alert:#ba4338;--color-power:#267860;
 }
 #top,#controls{max-width:var(--control-width)}
@@ -265,7 +251,7 @@ button,input{font:inherit;color:inherit}
 #game.real #realControls,#analog,#gears,#modes,#angles,#shopHead,#tabs,#choices{display:flex;gap:var(--s2);min-width:0;min-height:0}
 #realControls{flex-direction:column;flex-shrink:0}
 #gears>.control,.slider.control{width:var(--column);padding:0}
-.slider.control{height:clamp(96px,19dvh,172px);isolation:isolate;overflow:hidden;flex-direction:column;justify-content:space-between;touch-action:none;padding:var(--s2) 0;background:var(--panel);font-size:var(--caption)}
+.slider.control{height:clamp(96px,19cqh,172px);isolation:isolate;overflow:hidden;flex-direction:column;justify-content:space-between;touch-action:none;padding:var(--s2) 0;background:var(--panel);font-size:var(--caption)}
 .slider i{position:absolute;inset:0;z-index:var(--z-base);transform-origin:bottom;transform:scaleY(0);background:var(--color-power)}
 #pressure i{background:var(--color-alert)}
 .slider b,.slider span{position:relative;flex:none}
@@ -273,22 +259,14 @@ button,input{font:inherit;color:inherit}
 #series{display:flex;gap:var(--s2);flex:none;margin-bottom:var(--s2)}
 #series .control[aria-pressed=true]{background:var(--stage-on)}
 #series button,#modes button{flex:1}
-.stageName{font-weight:600}
-#stages #stageGrid{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr))}
 #stages[open]{display:flex;flex-direction:column;overflow:hidden}
 #stageHead,#modes{flex-shrink:0}
 #stageGrid{min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--s2);scroll-padding:var(--s2)}
-#stageGrid>.stage{min-height:var(--lg)}
-#stages .stage{background:var(--face)}
 #stages .stage[aria-current=true]{background:var(--stage-on)}
-#shop{margin:0;position:fixed;inset:0 0 0 auto;width:var(--panel-width);max-width:none;height:100dvh;max-height:none;padding:var(--s6) var(--s4);overflow:auto;overscroll-behavior:contain;border:0;background:var(--night);color:var(--text);z-index:var(--z-modal)}
+#shop{margin:0;position:fixed;inset:0 0 0 auto;width:var(--panel-width);max-width:none;height:100cqh;max-height:none;padding:var(--s6) var(--s4);overflow:auto;overscroll-behavior:contain;border:0;background:var(--night);color:var(--text);z-index:var(--z-modal)}
+#game.shopping{width:calc(100% - var(--panel-width))}
 #shop::backdrop{background:transparent}
 #shop[open]{animation:appear var(--enter) both}
-#game.shopping{width:calc(100% - var(--panel-width))}
-#shopHead h1{font-size:var(--title);font-weight:600;line-height:1.3;margin:0}
-#tabs,#choices,#angles{flex-wrap:wrap;margin-top:var(--s6)}
-#choices .control,#tabs .control{padding:0 var(--s3);min-width:var(--lg)}
-#tabs .control[aria-pressed=true]{background:var(--stage-on)}
 #choices .swatch{width:var(--lg);height:var(--lg);padding:var(--s1)}
 .swatch i{display:block;border-radius:var(--r-sm);width:100%;height:100%;background:var(--swatch)}
 #choices .swatch[aria-pressed=true]{border:var(--stroke-strong) solid var(--color-accent)}
@@ -297,7 +275,7 @@ button,input{font:inherit;color:inherit}
 #customColor:enabled:active{transform:scale(.97);opacity:.85}
 #customColor:disabled{opacity:.45;cursor:not-allowed}
 #customColor:focus-visible{outline:var(--stroke-strong) solid var(--bay)}
-#results{inset:0;margin:auto;max-width:calc(100% - var(--s6));width:min(396px,calc(100% - var(--s6)));background:var(--glass)}
+#results{inset:0;margin:auto;max-width:calc(100cqw - var(--s6));width:min(396px,calc(100% - var(--s6)));background:var(--glass)}
 #results::backdrop{background:var(--scrim)}
 #recap{gap:var(--s3);padding:var(--s5)}
 #headline,#score{font-size:var(--title)}
@@ -307,54 +285,40 @@ button,input{font:inherit;color:inherit}
 #losses b{color:var(--bad);flex:none}
 #review,#losses,#details{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 #details{font-size:var(--caption)}
-@media(max-width:820px){
+@container (max-width:820px){
   #place{display:none}
   #top{display:flex}
-  #stages #stageGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #shop{padding:var(--s3)}
-  #tabs,#choices,#angles{margin-top:var(--s3)}
-  #choices .control,#tabs .control{padding:0 var(--s2)}
 }
-@media(max-width:510px){
+@container (max-width:510px){
   #top .clock svg,#levels svg{display:none}
   #top .clock{font-size:var(--label);padding:0 var(--s1)}
   #levels{padding:0 var(--s2)}
-  #game.inside #note{top:calc(var(--safe-t) + var(--lg) + 11dvh)}
 }
-@media(max-width:365px){
+@container (max-width:365px){
   #levels #goal{display:none}
   #levels svg{display:block}
   #levels{padding:0 var(--s1)}
   #top,#tools{gap:var(--s1)}
-  #stages .stage{gap:var(--s1);padding:var(--s1)}
-  .stage .slot{width:var(--s6)}
-  .stage small{white-space:normal}
   #recap{padding:var(--s3)}
 }
-@media(max-width:319px){
-  #volume{display:none}
-  #stages #stageGrid{grid-template-columns:minmax(0,1fr)}
-}
-@media(max-aspect-ratio:114/100){
-  #shop{inset:auto 0 0;width:100%;height:var(--sheet);padding:var(--s3) var(--s3) var(--safe-b)}
+@container (max-aspect-ratio:114/100){
+  #shop{inset:auto 0 0;width:100cqw;height:var(--sheet);padding:var(--s3) var(--s3) var(--safe-b)}
   #game.shopping{width:100%;height:calc(100% - var(--sheet))}
-  #tabs,#choices,#angles{margin-top:var(--s2);flex-wrap:nowrap;overflow:auto;overscroll-behavior:contain;padding:var(--s1)}
-  #customColor{flex-shrink:0}
   #game.inside #controls{left:var(--safe-l)}
   #game.inside #steer{position:relative;left:auto;bottom:auto;transform:none}
 
   #game.inside #dash{margin-left:0}
-  #game.inside{--seat-wheel:min(42vw,22dvh)}
+  #game.inside{--seat-wheel:min(42cqw,22cqh)}
   #game.inside #pedals{gap:var(--s2)}
-  #game.inside .pedal{height:clamp(44px,9dvh,80px)}
+  #game.inside .pedal{height:clamp(44px,9cqh,80px)}
   #game.real #dash{position:absolute;right:0;bottom:calc(100% + var(--s1))}
   #game.real .velocity{width:auto;flex-wrap:nowrap;padding:var(--s1) var(--s2);align-items:baseline}
   #game.real .velocity small{flex-basis:auto}
-  #game.inside.real .slider{height:clamp(76px,13dvh,128px)}
+  #game.inside.real .slider{height:clamp(76px,13cqh,128px)}
   #game.inside.real #dash{bottom:0;right:calc(var(--column)*2 + var(--s4))}
   #game.inside.real .velocity small{display:none}
 }
-@media(orientation:landscape) and (min-aspect-ratio:115/100){
+@container (orientation:landscape) and (min-aspect-ratio:115/100){
   #game.inside.real #dash{position:absolute;bottom:calc(100% + var(--s2));right:0}
   #game.inside.real .velocity{width:auto;flex-wrap:nowrap;padding:var(--s1) var(--s2)}
   #game.inside .velocity small{display:none}
@@ -363,23 +327,19 @@ button,input{font:inherit;color:inherit}
   #game.inside .brake span{display:none}
   #game.inside .velocity b{font-size:var(--label)}
   #game.inside.real #dash{width:auto}
-  #game.inside #pedals{--pedal-w:clamp(60px,9vw,104px)}
+  #game.inside #pedals{--pedal-w:clamp(60px,9cqw,104px)}
   #game.inside #controls{gap:var(--s1)}
 
 }
-@media(max-height:440px) and (orientation:landscape){
+@container (max-height:440px) and (orientation:landscape){
 
   #game.inside #pedals{gap:var(--s2)}
   #game.inside .pedal .stria{display:none}
   #game.inside .pedal{font-size:var(--label)}
   #game.real #realControls{--column:var(--lg)}
   #game.real #realControls,.real #analog,.real #gears{gap:var(--s1)}
-  .real .slider{height:clamp(68px,27dvh,112px)}
+  .real .slider{height:clamp(68px,27cqh,112px)}
   .real #dash{gap:var(--s1)}
-  #game.inside.real #dash{bottom:calc(100% + var(--s1))}
-  #game.inside #note{left:var(--safe-l);top:calc(var(--safe-t) + var(--lg) + var(--s1))}
-  #game.inside #lookL,#game.inside #lookR{top:24%}
-  #game.inside .clock{position:absolute;top:var(--s0);left:24%;padding:0 var(--s1);font-size:var(--label)}
   #game.inside .clock svg,#game.inside #place{display:none}
   #game.inside.real #dash{top:calc(var(--safe-t) + var(--lg));right:var(--safe-r);bottom:auto;position:fixed}
   #game.inside #steer{left:22%}
@@ -387,28 +347,25 @@ button,input{font:inherit;color:inherit}
 }
 @media(prefers-reduced-motion:reduce){#shop[open],#customColor{animation:none;transition:none}}
 
-@media(max-width:380px) and (orientation:portrait){
+@container (max-width:380px) and (orientation:portrait){
   #game.inside.real #realControls,.inside.real #analog,.inside.real #gears{gap:var(--s1)}
-  #game.inside.real .slider{height:clamp(64px,12dvh,108px)}
+  #game.inside.real .slider{height:clamp(64px,12cqh,108px)}
 }
-@media(max-height:460px) and (orientation:landscape){
-  #game.inside #tools{gap:0}
-  #game.inside .clock{left:23%}
+@container (max-height:460px) and (orientation:landscape){
 }
 #completed{font-size:var(--label);color:var(--bay);margin-right:auto}
 #tools{grid-column:3}
 #steer #wheel.held{opacity:1}
 #game.shopping #steer .logo{display:block}
-@media(min-aspect-ratio:115/100){
+@container (min-aspect-ratio:115/100){
   #game.shopping.inside #steer{left:19%}
-  #game.shopping.inside #wheel{width:min(19vw,var(--seat-wheel));height:min(19vw,var(--seat-wheel))}
+  #game.shopping.inside #wheel{width:min(19cqw,var(--seat-wheel));height:min(19cqw,var(--seat-wheel))}
 }
-@media(max-height:460px) and (orientation:landscape){
+@container (max-height:460px) and (orientation:landscape){
   #game.inside #lookL,#game.inside #lookR{top:23%}
-  #game.inside #note{left:50%;top:calc(16dvh + var(--s2));transform:translateX(-50%)}
 }
-@media(max-aspect-ratio:114/100){
-  #game.shopping.inside{--seat-wheel:min(40vw,calc((100dvh - var(--sheet)) * .235))}
+@container (max-aspect-ratio:114/100){
+  #game.shopping.inside{--seat-wheel:min(40cqw,calc((100cqh - var(--sheet)) * .235))}
   #game.shopping.inside #controls{bottom:var(--s2)}
 }
 
@@ -430,7 +387,6 @@ button,input{font:inherit;color:inherit}
 #beacon::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);border:var(--pin-tip) solid transparent;border-top-color:var(--gold)}
 #game.shopping #beacon,#game.done #beacon{display:none}
 #game #lookL,#game #lookR{top:max(29%,calc(var(--safe-t) + 3 * var(--lg) + var(--s8)))}
-#game.inside #note{left:50%;transform:translateX(-50%)}
 #game.real #gears .control{flex:1 0 var(--lg);width:auto}
 #game.real #analog .slider{flex:1 0 var(--column)}
 #game.real #realControls{min-width:calc(3 * var(--lg) + 2 * var(--s2))}
@@ -462,22 +418,21 @@ button,input{font:inherit;color:inherit}
   #tools{gap:var(--s3)}
   #angles{padding:var(--s2)}
 }
-@media(max-width:480px){
+@container (max-width:480px){
   #views .control{padding:0 var(--s2);gap:var(--s1);font-size:var(--caption)}
   #views .control svg{display:none}
-  #game.inside #note,#note{max-width:60%;left:55%;overflow:hidden;text-overflow:ellipsis}
   #game.real #realControls{min-width:calc(3 * var(--lg) + 2 * var(--s1))}
   #game.real #dash{position:absolute;bottom:calc(100% + var(--s1));right:0}
-  #game.real #wheel{max-width:calc(100vw - 3 * var(--lg) - 3 * var(--s4));height:auto;aspect-ratio:1}
+  #game.real #wheel{max-width:calc(100cqw - 3 * var(--lg) - 3 * var(--s4));height:auto;aspect-ratio:1}
 }
-@media(max-height:510px) and (orientation:landscape){
+@container (max-height:510px) and (orientation:landscape){
   #views{flex-direction:row;top:calc(var(--lg) + var(--s1));gap:var(--s1)}
   #views .control{font-size:var(--caption);padding:0 var(--s2);gap:var(--s1)}
   #views .control svg{display:none}
   #game.inside #lookL,#game.inside #lookR{top:calc(var(--safe-t) + 2 * var(--lg) + var(--s2))}
   #game:not(.inside) #hornSlot{left:calc(var(--wheel) + var(--s2));bottom:var(--s1)}
 }
-@media(max-height:350px) and (orientation:landscape){
+@container (max-height:350px) and (orientation:landscape){
   #game.inside #lookL{left:var(--safe-l);top:calc(var(--safe-t) + 2 * var(--lg) + var(--s2))}
   #game.inside.real .velocity{margin-top:var(--s1)}
   #game.real #realControls{min-width:calc(3 * var(--lg) + 2 * var(--s1))}
@@ -485,14 +440,14 @@ button,input{font:inherit;color:inherit}
 #beacon.inset{font-size:var(--caption);padding:0 var(--s1);border-radius:var(--r-sm)}
 #locator{font-size:var(--caption);width:var(--md);margin-left:calc(-1 * var(--s1))}
 #levels #goal{flex:none}
-@media(max-width:740px){
+@container (max-width:740px){
   #game.inside .clock{position:static}
   #game.inside #top{justify-content:space-between}
-  #game.inside #routeSlot{max-width:36vw}
+  #game.inside #routeSlot{max-width:36cqw}
   #game.inside #levels{overflow:hidden}
   #game.inside #levels #goal{display:none}
 }
-@media(max-width:480px){
+@container (max-width:480px){
   #game.inside.real #dash{bottom:calc(100% + var(--s1));right:0}
   #game.inside.real #realControls{gap:var(--s1)}
   #game.inside.real #analog .slider{padding:var(--s1) 0;gap:0}
@@ -500,29 +455,23 @@ button,input{font:inherit;color:inherit}
   #game.inside.real #dash .velocity{padding:0 var(--s1);gap:var(--s1)}
   #game.inside.real #dash .velocity b{font-size:var(--body)}
 }
-@media(max-width:740px) and (max-height:460px){
+@container (max-width:740px) and (max-height:460px){
   #game.inside #top{display:grid;grid-template-columns:auto auto 1fr}
   #game.inside #tools{justify-self:end}
   #game.inside.real #realControls{min-width:calc(3 * var(--lg) + 2 * var(--s1))}
   #game.inside #levels{gap:var(--s1);padding:0 var(--s1)}
   #game.inside #levels svg{display:none}
   #game.inside #views{gap:var(--s1)}
-  #game.inside #note{top:calc(var(--safe-t) + var(--lg) + var(--s2))}
 }
 @media(max-width:365px) and (pointer:fine){
   #tools{gap:var(--s1)}
   #levels[data-key]::after{position:absolute;bottom:var(--key-offset);right:var(--key-offset)}
   #game.inside #levels{overflow:visible}
 }
-@media(max-width:500px) and (orientation:portrait){
+@container (max-width:500px) and (orientation:portrait){
   #game.inside.real #dash{position:fixed;right:var(--safe-r);top:calc(var(--safe-t) + var(--lg) + var(--s2));bottom:auto}
-  #game.inside.real #note{top:calc(var(--safe-t) + var(--lg) + var(--s6) + 10dvh);left:50%}
 }
-@media(max-height:420px){
-  #stages{padding:var(--s2)}
-  #stageHead,#modes{margin-bottom:var(--s1)}
-}
-@media(max-height:310px) and (orientation:landscape){
+@container (max-height:310px) and (orientation:landscape){
   #game.inside #lookL{left:var(--s1)}
   #game.inside #lookR{top:calc(var(--safe-t) + var(--lg) + var(--s1))}
   #game.inside.real #dash{right:calc(var(--safe-r) + var(--lg) + var(--s2))}
@@ -530,11 +479,11 @@ button,input{font:inherit;color:inherit}
 
 /* Title screen. Layout breakpoints are shared with the projection in Camera. */
 :root{
-  --home-x:clamp(var(--s6),6.25vw,136px);
-  --home-y:clamp(var(--s5),5.4dvh,76px);
-  --word-width:clamp(204px,24vw,416px);
-  --entry-width:clamp(224px,21vw,320px);
-  --entry-height:clamp(52px,7.6dvh,64px);
+  --home-x:clamp(var(--s6),6.25cqw,136px);
+  --home-y:clamp(var(--s5),5.4cqh,76px);
+  --word-width:clamp(204px,24cqw,416px);
+  --entry-width:clamp(224px,21cqw,320px);
+  --entry-height:clamp(52px,7.6cqh,64px);
   --lobby-muted:#c3c7c8;
   --lobby-bar:#191e24e6;
   --lobby-line:#f2f5fb3d;
@@ -562,7 +511,7 @@ button,input{font:inherit;color:inherit}
 #homeTools .control{border-radius:var(--r-md);background:var(--lobby-bar);border-color:var(--lobby-line)}
 #homeTools #mode{font-size:var(--body);padding:0 var(--s3);gap:var(--s2)}
 #mode svg{width:var(--s5)}
-#homeMain{display:flex;flex-direction:column;align-self:center;align-items:start;gap:clamp(var(--s6),7dvh,76px);min-height:0}
+#homeMain{display:flex;flex-direction:column;align-self:center;align-items:start;gap:clamp(var(--s6),7cqh,76px);min-height:0}
 .wordmark{margin:0;color:var(--text);width:var(--word-width);line-height:1;user-select:none}
 .wordmark svg{width:100%;display:block;overflow:visible}
 .wordmark text{font:italic 900 var(--body) Arial,sans-serif;letter-spacing:2px}
@@ -592,13 +541,13 @@ button,input{font:inherit;color:inherit}
 #homePlate,#homePlace{padding-left:var(--s3);border-left:var(--stroke) solid var(--line)}
 #homeLink{padding:0 var(--s3);gap:var(--s1);border-radius:var(--r-md);font-size:var(--body)}
 #homeLink svg{width:var(--s4);height:var(--s4)}
-@media (min-aspect-ratio:108/100) and (max-width:820px){
-  :root{--home-x:var(--s6);--entry-width:clamp(164px,28vw,208px);--word-width:clamp(164px,29vw,232px)}
+@container (min-aspect-ratio:108/100) and (max-width:820px){
+  body{--home-x:var(--s6);--entry-width:clamp(164px,28cqw,208px);--word-width:clamp(164px,29cqw,232px)}
   #mainMenu .control{padding:0 var(--s3);gap:var(--s2)}
 }
-@media (aspect-ratio < 108/100){
-  :root{--home-x:clamp(var(--s4),6vw,52px);--home-y:var(--s6);--word-width:clamp(196px,60vw,328px);--entry-width:min(100%,420px);--entry-height:clamp(var(--lg),6.6dvh,60px)}
-  #homeMain{height:100%;justify-content:space-between;align-items:center;padding:clamp(var(--s6),5dvh,68px) 0 var(--s6);gap:var(--s2)}
+@container (aspect-ratio < 108/100){
+  body{--home-x:clamp(var(--s4),6cqw,52px);--home-y:var(--s6);--word-width:clamp(196px,60cqw,328px);--entry-width:min(100%,420px);--entry-height:clamp(var(--lg),6.6cqh,60px)}
+  #homeMain{height:100%;justify-content:space-between;align-items:center;padding:clamp(var(--s6),5cqh,68px) 0 var(--s6);gap:var(--s2)}
   #mainMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #mainMenu #play{height:var(--entry-height)}
   #mainMenu .control{justify-content:center;padding:0 var(--s3);gap:var(--s2);letter-spacing:normal}
@@ -610,15 +559,15 @@ button,input{font:inherit;color:inherit}
   .progress{gap:var(--s1)}
   .progress>span:first-of-type{display:none}
 }
-@media (max-height:660px) and (aspect-ratio < 108/100){
-  :root{--home-y:var(--s3);--word-width:clamp(148px,48vw,204px)}
+@container (max-height:660px) and (aspect-ratio < 108/100){
+  body{--home-y:var(--s3);--word-width:clamp(148px,48cqw,204px)}
   #homeMain{padding:var(--s3) 0}
   .homeBottom{padding-top:var(--s2)}
   #mainMenu{gap:var(--s2)}
   #mainMenu .control{font-size:var(--body)}
 }
-@media (max-height:520px) and (min-aspect-ratio:108/100){
-  :root{--home-y:var(--s2);--entry-height:var(--lg);--word-width:clamp(144px,25vw,220px);--entry-width:clamp(156px,27vw,224px)}
+@container (max-height:520px) and (min-aspect-ratio:108/100){
+  body{--home-y:var(--s2);--entry-height:var(--lg);--word-width:clamp(144px,25cqw,220px);--entry-width:clamp(156px,27cqw,224px)}
   #homeMain{gap:var(--s3)}
   #mainMenu{gap:var(--s2)}
   #mainMenu .control{font-size:var(--body);padding:0 var(--s3);gap:var(--s2)}
@@ -626,9 +575,9 @@ button,input{font:inherit;color:inherit}
   .homeBottom{padding-top:var(--s2)}
   #home .control[data-key]::after{display:none}
 }
-@media (max-height:360px){
+@container (max-height:360px){
   #homeMain{gap:var(--s2)}
-  #mainMenu{grid-template-columns:repeat(2,minmax(0,1fr));display:grid;width:min(52vw,320px)}
+  #mainMenu{grid-template-columns:repeat(2,minmax(0,1fr));display:grid;width:min(52cqw,320px)}
   #mainMenu .control{justify-content:center;padding:0 var(--s1)}
   #mainMenu .control svg{display:none}
   .progress,.homeBottom{display:none}
@@ -638,23 +587,19 @@ button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){
   #game.atHome:not(.shopping)[aria-busy="false"] #home{animation:none}
 }
-@media(max-width:360px){
+@container (max-width:360px){
   #homeTools #mode svg:last-of-type{display:none}
   #homeTools #mode{font-size:var(--caption);gap:var(--s1)}
   #homeTools,.homeTop{gap:var(--s1)}
   #homeTools #mode svg{width:var(--s4)}
   #homeLink{font-size:var(--caption);padding:0 var(--s2)}
 }
-@media(max-height:360px) and (max-width:479px){
+@container (max-height:360px) and (max-width:479px){
   #homeTools #mode svg{display:none}
   #homeTools{gap:var(--s1)}
 }
 
-@media(max-height:440px){
-  #series,#modes{margin-bottom:var(--s1)}
-  #stages{padding:var(--s2)}
-}
-@media(max-height:580px) and (min-aspect-ratio:108/100){
+@container (max-height:580px) and (min-aspect-ratio:108/100){
   #homeMain{gap:var(--s2)}
   #mainMenu{gap:var(--s2)}
   #mainMenu .control,#mainMenu #play{height:var(--lg)}
@@ -671,8 +616,8 @@ button,input{font:inherit;color:inherit}
 /* A shared instrument panel for setup, pause, stage selection and results. */
 dialog{
   --surface:#181d22;--plate:#242b32;--separator:#37424a;--secondary:#b3c1ca;
-  --display:clamp(32px,6vmin,48px);--compact:420px;--accent-width:4px;
-  --panel-pad:clamp(var(--s3),3vmin,var(--s6));--row-gap:var(--s3);
+  --display:clamp(32px,6cqmin,48px);--compact:420px;--accent-width:4px;
+  --panel-pad:clamp(var(--s3),3cqmin,var(--s6));--row-gap:var(--s3);
   --face:var(--plate);--line:var(--separator);--text-dim:var(--secondary);
   --select:#ffd08a;--tint:#3b3024;--button:#f6a63d;
   font-variant-numeric:tabular-nums;
@@ -691,7 +636,7 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #progressCount b{font-weight:600;color:var(--text);margin-left:var(--s1)}
 #backMenu,#carCount{margin-left:auto}
 #stages[open]{gap:var(--row-gap);padding:var(--panel-pad);overflow:auto}
-#stages:not([data-view=browse]),#results{width:min(var(--compact),calc(100% - var(--s6)))}
+#stages:not([data-view=browse]),#results{width:min(var(--compact),calc(100cqw - var(--s6)))}
 #stages[data-view=browse]{overflow:hidden}
 #pauseBody,#layoutBody{display:grid;gap:var(--row-gap);flex:none}
 #pauseInfo{display:grid;gap:var(--s1);padding-bottom:var(--s2)}
@@ -701,21 +646,9 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #pauseActions,#pauseLinks,#layouts,#angles,#shopActions{display:flex;gap:var(--s2)}
 #pauseActions button,#pauseLinks button,#layouts button,#tabs button,#shopActions button{flex:1;min-width:0;padding:0 var(--s1)}
 #pauseLinks .control{border:0;background:transparent}
-#pauseLinks .control svg,#pauseActions .control svg{width:var(--s5);color:var(--secondary)}
-#modeTip{font-size:var(--caption);margin-top:calc(-1 * var(--s2));min-height:1.5em}
 #series,#tabs,#modes{margin:0;flex-wrap:nowrap;background:var(--night);padding:var(--s1);gap:var(--s1);border-radius:var(--r-md);flex:none}
 :is(#series,#tabs,#modes) .control{border:none;background:transparent;color:var(--secondary);border-radius:var(--r-sm);padding:0 var(--s1)}
 :is(#series,#tabs,#modes) .control[aria-pressed=true]{background:var(--separator);color:var(--select)}
-#chapters,#subtabs{display:flex;gap:var(--s1);overflow:auto;overscroll-behavior:contain;flex:none}
-:is(#chapters,#subtabs) .control{flex:1 0 auto;border:0;border-radius:var(--r-sm);padding:0 var(--s2);color:var(--secondary);background:transparent;font-weight:500}
-:is(#chapters,#subtabs) .control[aria-pressed=true]{color:var(--bay);background:var(--tint);font-weight:600}
-:is(#chapters,#subtabs,#choices,#stageGrid) .control:focus-visible{outline-offset:calc(-2 * var(--stroke-strong))}
-#stages #stageGrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;scroll-padding:0;align-content:start}
-#stages #stageGrid .stage{grid-template-columns:auto minmax(0,1fr) auto;gap:0 var(--s3);padding:var(--s3);border-color:transparent}
-#stages #stageGrid .stage[aria-current=true]{border-color:var(--bay)}
-.stage .slot{font-size:var(--label);background:transparent;color:var(--secondary)}
-.stage b{color:var(--good);font-size:var(--caption);grid-row:1/3;grid-column:3}
-.stage small{grid-column:2;white-space:nowrap}
 #menuBottom{flex:none}
 #resume,#vibration{width:100%}
 #resume{font-size:var(--label)}
@@ -738,7 +671,10 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #actions #choose[data-variant=secondary]{order:-1}
 
 /* The rendered car remains interactive outside the side sheet. */
-#shop[open]{display:flex;flex-direction:column;gap:var(--row-gap);padding:var(--panel-pad);padding-bottom:max(var(--panel-pad),env(safe-area-inset-bottom));overflow:hidden}
+#shop[open]{display:flex;flex-direction:column;gap:var(--row-gap);padding:var(--panel-pad);padding-bottom:max(var(--panel-pad),env(safe-area-inset-bottom));overflow:visible}
+#orbit{position:absolute;right:100%;top:0;width:calc(100cqw - var(--panel-width));height:100%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#orbit:active{cursor:grabbing}
+#shop[data-page=cabin] #orbit{cursor:default}
 #shopHead{min-height:var(--sm)}
 #specs{display:grid;gap:var(--s1);flex:none}
 #modelName{font-size:var(--title);font-weight:600;line-height:1.3;margin-right:var(--s2);color:var(--select)}
@@ -768,54 +704,20 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
   #angles .control{padding:0 var(--s2)}
   dialog .control:not(:disabled):hover{border-color:var(--secondary);opacity:.9}
 }
-@media(max-width:620px){
-  #stages #stageGrid{grid-template-columns:minmax(0,1fr)}
-  #stages #stageGrid .stage{padding:var(--s2)}
+@container (max-width:620px){
   #stageHead{gap:var(--s2)}
   #menuTitle,#shopHead #shopTitle{font-size:var(--label)}
   #score{font-size:var(--s8)}
   #headline{font-size:var(--s5)}
   #actions .control[data-key]::after{display:none}
 }
-@media(max-aspect-ratio:114/100){
-  #shop[open]{--row-gap:var(--s2);border-radius:var(--r-lg) var(--r-lg) 0 0;padding-top:var(--s3)}
-  #shopHead{display:none}
-  #specs{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--s2);justify-content:space-between}
-  #modelName{font-size:var(--label)}
-  #choices.fleet{grid-template-columns:repeat(6,minmax(136px,1fr));grid-template-rows:repeat(2,auto);grid-auto-flow:column}
-  #choices .model{padding:var(--s2)}
-  #choices.palette{grid-template-columns:repeat(12,minmax(68px,1fr))}
-  #angles{order:-1}
-  #shop:has(#subtabs:not([hidden])) #figures{display:none}
-  #swapNotice{display:none}
-}
-@media(max-height:540px){
-  dialog{--row-gap:var(--s2);--panel-pad:var(--s3)}
-  #menuTitle,#modelName{font-size:var(--label)}
-  #stages:not([data-view=browse]) #menuBottom{position:sticky;bottom:0;background:var(--surface)}
-  #stages[data-view=browse]{display:grid;grid-template-columns:35% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  #stageHead{grid-column:1/3}
-  #stages #stageGrid{grid-column:2;grid-row:2;grid-template-columns:minmax(0,1fr)}
-  #series{padding:0;background:transparent}
-  #stages #series{grid-column:1;grid-row:2;flex-direction:column;align-self:start;gap:0}
-  #chapters{grid-row:2;grid-column:1;align-self:stretch;margin-top:calc(2 * var(--lg) + var(--s2));flex-wrap:wrap;align-content:start}
-  #chapters .control{font-size:var(--caption);padding:0 var(--s1)}
-  #shopHead,#figures,#swapNotice{display:none}
-  #shop[open]{gap:var(--s1);padding:var(--s2)}
-  #choices .model{padding:var(--s1)}
-  #shopActions,#angles{gap:var(--s1)}
-  #angles .control{padding:0 var(--s1)}
-  #layouts .control{flex-direction:row;padding:var(--s1)}
-  #layoutTip{font-size:var(--caption)}
-}
-
 /* Button steering. Preserve the turning wheel and centre horn in the cabin. */
 #arrows,.buttons:not(.inside) #steer{display:none}
 #game.buttons:not(.shopping) #arrows{
-  --turn-btn:clamp(48px,15vw,80px);
+  --turn-btn:clamp(48px,15cqw,80px);
   display:grid;grid-template-columns:repeat(2,var(--turn-btn));gap:var(--s2);flex:none;position:relative;pointer-events:auto;
 }
-#arrows .control{touch-action:none;padding:0;height:clamp(60px,11dvh,80px);background:var(--panel)}
+#arrows .control{touch-action:none;padding:0;height:clamp(60px,11cqh,80px);background:var(--panel)}
 #arrows .control svg{width:var(--s7);height:var(--s7)}
 #arrows .control.held{background:var(--bay);color:var(--ink)}
 #lockScale{grid-column:span 2;position:relative;height:var(--s2);background:var(--soft-shade);border-radius:var(--r-sm);pointer-events:none}
@@ -824,54 +726,316 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #game.buttons:not(.inside) #hornSlot{bottom:calc(100% + var(--s3));left:0}
 #game.buttons.inside:not(.shopping) #controls{left:var(--safe-l)}
 #game.buttons.inside:not(.shopping) #steer{position:absolute;left:19%;bottom:calc(100% + var(--s2));transform:translateX(-50%)}
-#game.buttons.inside:not(.shopping) #wheel{width:clamp(72px,17vmin,168px);height:clamp(72px,17vmin,168px);pointer-events:none}
-@media(max-width:380px){
-  #game.buttons #controls{gap:var(--s1)}
-  #game.buttons:not(.shopping) #arrows{--turn-btn:var(--lg);gap:var(--s1)}
-  #game.buttons:not(.real) #dash,#game.buttons:not(.real) .velocity,#game.buttons .brake{width:var(--lg)}
-  #game.buttons:not(.real) #pedals{--pedal-w:clamp(60px,20vw,72px);gap:var(--s1)}
-}
-@media(max-height:420px){
-  #game.buttons:not(.shopping) #arrows{--turn-btn:clamp(48px,11vw,72px)}
-  #game.buttons.inside:not(.shopping) #steer{left:31%;bottom:0}
-}
-@media(max-height:420px) and (max-width:620px) and (orientation:landscape){
-  #game.buttons.inside:not(.shopping) #steer{left:calc(2 * var(--lg) + var(--lg));bottom:var(--s2)}
-  #game.buttons.inside:not(.shopping) #wheel{width:var(--lg);height:var(--lg)}
-  #game.buttons.inside #steer #horn{width:var(--lg);height:var(--lg)}
-  #game.buttons.inside:not(.shopping) #arrows{--turn-btn:clamp(44px,9vw,52px)}
-  #game.buttons.inside:not(.shopping) #steer #hornSlot{pointer-events:auto}
-  #game.buttons:not(.inside) #hornSlot{bottom:var(--s1);left:calc(2 * clamp(48px,11vw,72px) + var(--s4))}
-}
-#stages #stageGrid{grid-auto-rows:max-content}
-#stages #stageGrid .stage{line-height:1.4;min-height:calc(var(--lg) + var(--s3))}
-#stages #stageGrid .stage small{line-height:1.5}
-#stages #stageGrid .stage b{font-weight:500}
-@media(max-width:620px){
-  #chapters{display:grid;grid-template-columns:repeat(3,1fr)}
-  #chapters .control{padding:0 var(--s1)}
-}
-@media(max-height:540px){
-  #stages[data-view=pause]{width:min(620px,calc(100% - var(--s6)))}
-  #pauseBody{grid-template-columns:1fr 1fr;gap:var(--s2) var(--s4)}
-  #pauseInfo,#pauseActions{grid-column:1;align-self:center;padding:0}
-  #modes,#modeTip{grid-column:2;grid-row:1}
-  #modes{align-self:start}
-  #modeTip{margin-top:calc(var(--lg) + var(--s3))}
-  #pauseLinks{grid-column:2;grid-row:2}
-  #stages:not([data-view=browse]) #menuBottom{position:static}
-  #pauseBody .control{font-size:var(--caption)}
-  #pauseBody .control svg{display:none}
-  #stages #chapters{display:flex}
-  #stages #chapters[hidden]{display:none}
-  #choices .model{min-height:calc(var(--lg) + var(--s1))}
-  #shop:has(#subtabs:not([hidden])) #specs{display:none}
-}
-@media(max-aspect-ratio:114/100){
-  #game.buttons.inside:not(.shopping) #steer{left:18%;bottom:calc(clamp(60px,11dvh,80px) + var(--s4))}
-  #game.buttons.inside:not(.shopping) #wheel{width:clamp(46px,calc(16dvh - var(--lg)),84px);height:clamp(46px,calc(16dvh - var(--lg)),84px)}
-  #game.buttons.inside #steer #horn{width:var(--lg);height:var(--lg)}
-}
+#game.buttons.inside:not(.shopping) #wheel{width:clamp(72px,17cqmin,168px);height:clamp(72px,17cqmin,168px);pointer-events:none}
 #outputSpec,#plateTip{color:var(--secondary);font-size:var(--caption)}
 #plateTip{grid-column:1/-1;user-select:text;-webkit-user-select:text}
-@media(max-height:755px),(max-aspect-ratio:114/100){#outputSpec{display:none}}
+@container (max-height:755px),(max-aspect-ratio:114/100){#outputSpec{display:none}}
+
+/* Pause and browse share one modal. Keep the action row outside the scroller. */
+#stages{--row-gap:var(--s3);--panel-pad:var(--s4);--stage-columns:10}
+#stages[open]{overflow:hidden}
+#stageHead{gap:var(--s2)}
+#stages #backMenu{margin-left:0}
+#menuTitle{margin-right:auto}
+#stages:not([data-view=pause]) #stageHeadRotate{display:none}
+.rotate.control{padding:0 var(--s2);gap:var(--s1)}
+#stageHeadRotate{background:transparent;border:0;color:var(--secondary)}
+#pauseBody,#layoutBody{overflow:auto;min-height:0;overscroll-behavior:contain;flex:1 1 auto}
+#pauseInfo{padding:0}
+#cameras,#sites,#subtabs{display:flex;gap:var(--s1);min-width:0;flex:none}
+#cameras{padding:var(--s1);border-radius:var(--r-md);background:var(--night)}
+#cameras button,#sites button,#subtabs button{
+  flex:1 1 0;min-width:var(--lg);gap:var(--s1);padding:0;border:0;background:transparent;
+  border-radius:var(--r-sm);color:var(--secondary);
+}
+#cameras button[aria-pressed=true]{color:var(--select);background:var(--separator)}
+#cameras svg,#pauseActions svg{color:inherit;width:var(--s5)}
+#pauseActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#pauseActions button{justify-content:start;padding-left:var(--s4);gap:var(--s3);height:calc(var(--lg) + var(--s2))}
+#pauseActions button svg{color:var(--secondary)}
+#pauseActions #homeLink{font-size:var(--body)}
+#modeTip,#layoutTip{font-size:var(--caption);color:var(--secondary);margin:0;text-align:center}
+#stages #sites{overflow:auto;overscroll-behavior:contain;gap:0}
+#sites button[aria-pressed=true],#subtabs button[aria-pressed=true]{background:var(--tint);color:var(--select)}
+#stageGrid{display:grid;grid-template-columns:repeat(var(--stage-columns),minmax(0,1fr));gap:var(--s2);padding:0;align-content:start}
+#stageGrid .stage{min-width:var(--lg);padding:0;font-size:var(--label);height:clamp(var(--lg),7cqh,56px);border-color:transparent}
+#stageGrid .passed{color:var(--good)}
+#stageGrid button:focus-visible,#sites button:focus-visible,#layoutBody button:focus-visible,#pauseBody button:focus-visible,
+#choices button:focus-visible,#subtabs button:focus-visible{outline-offset:calc(-2 * var(--stroke-strong))}
+@container (max-width:610px){
+  #stages{--stage-columns:5;--row-gap:var(--s2);--panel-pad:var(--s3)}
+  #stageGrid .stage{height:var(--lg)}
+}
+@container (max-width:364px){
+  #stageHead{gap:var(--s1)}
+  #stageHeadRotate,#pauseActions button{padding:0 var(--s1);gap:var(--s1)}
+  #pauseActions button{justify-content:center}
+  #stageGrid{gap:var(--s1)}
+  #sites button,#cameras button{font-size:var(--caption)}
+  #cameras button svg{display:none}
+  #progressCount span{display:none}
+}
+@container (max-height:520px) and (orientation:landscape){
+  #stages{--row-gap:var(--s2);--panel-pad:var(--s2)}
+  #stages:not([data-view=browse]){width:min(700px,calc(100cqw - var(--s6)))}
+  #stages[data-view=browse]{display:grid;grid-template-columns:var(--menu-left) 1fr;grid-template-rows:auto auto 1fr;--menu-left:clamp(152px,27cqw,204px);--stage-columns:5}
+  #stages[data-view=browse] #stageHead{grid-column:1/-1}
+  #stages[data-view=browse] #sites{display:grid;grid-template-columns:repeat(2,1fr);gap:0;align-content:start;min-height:0}
+  #stages[data-view=browse] #stageGrid{grid-area:2/2/4/3}
+  #pauseActions{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pauseActions button{justify-content:center;height:var(--lg);gap:var(--s2);padding:0 var(--s1)}
+  #stages[data-view=pause]{display:grid;grid-template-columns:1fr 2fr;grid-template-rows:auto 1fr auto}
+  #stages[data-view=pause] #stageHead{grid-column:1/-1}
+  #pauseBody:not([hidden]){display:contents}
+  #pauseInfo{grid-area:2/1/3/2;align-self:center}
+  #pauseActions{grid-area:2/2/4/3;grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto;gap:var(--s1)}
+  #cameras{grid-area:4/2/5/3}
+  #stages[data-view=pause] #menuBottom{grid-area:4/1/5/2;align-self:center}
+  #layoutBody{grid-template-columns:1fr 1fr;align-items:center}
+  #layouts{grid-area:1/1}
+  #layouts .control{padding:var(--s1);flex-direction:row}
+  #layouts .control strong{font-size:var(--caption)}
+  #layouts span svg{width:var(--s6)}
+  #layoutTip{grid-area:2/1}
+  #modes{grid-area:1/2}
+  #modeTip{grid-area:2/2}
+  #tactile{grid-column:2;grid-row:3}
+  #layoutBody:has(#modes[hidden]) #tactile{grid-row:1}
+}
+@container (max-height:335px) and (orientation:landscape){
+  #stages{--row-gap:var(--s1);--panel-pad:var(--s1);--menu-max:calc(100cqh - var(--s2))}
+  #stages #cameras{padding:0}
+  #cameras button svg{display:none}
+  #stages #roundState{font-size:var(--caption)}
+  #pauseActions button{font-size:var(--caption)}
+  #layouts .control>svg{width:var(--s6)}
+  #layouts span svg{width:var(--s4);padding:0}
+}
+@container (max-height:520px) and (min-width:960px){
+  #stages[data-view=browse]{width:min(840px,calc(100% - var(--s6)));--stage-columns:10}
+}
+
+/* Driving: leave the top centre for sight lines. No persistent menu bar on touch. */
+#game #top{display:flex;justify-content:flex-end;gap:var(--s4)}
+#game #routeSlot{margin-right:auto;max-width:32%}
+#game #levels #place{display:none}
+#game #top .clock{position:static;font-size:var(--label);padding:0 var(--s2)}
+#game #note{left:auto;right:max(var(--safe-r),calc(50% - var(--control-width)/2));top:calc(var(--safe-t) + var(--lg) + var(--s3));transform:none;max-width:28%;white-space:normal;text-align:center}
+#game #steer #wheel.held{opacity:1;transform:scale(.97)}
+#game #wheel.held .leather{stroke:var(--gold)}
+#game #wheel.held .point{stroke:var(--ink)}
+#game:not(.shopping) #controls .control.held:not(.wheel),#game #horn.held{
+  color:var(--ink);background:var(--bay);border-color:var(--edge);opacity:1;transform:scale(.97);
+}
+#game #controls :is(#pressure,#brake).held{background:var(--color-alert);color:var(--text);border-color:var(--bad)}
+#game #controls #gas.held{background:var(--color-power);color:var(--text)}
+#game #controls .slider.held i{background:var(--shadow)}
+#game #horn.held svg{stroke:var(--ink)}
+#game.inside #horn.held{background:var(--bay)}
+#game #controls .control.held{outline:var(--stroke-strong) solid var(--edge);outline-offset:calc(-1 * var(--stroke-strong))}
+#game #steer .wheel.held{outline:none}
+@media(pointer:coarse){
+  #game{--touch-face:#0d131a69;--touch-rim:#ffffff70;--touch-readout:#10161ccc;
+    --touch-edge:var(--s2);--touch-turn:clamp(52px,18.9cqw,96px);--touch-turn-h:clamp(76px,12cqh,116px);
+    --brake-w:clamp(44px,15cqw,76px);--brake-h:clamp(56px,10cqh,96px);
+    --wheel:min(48cqw,25cqh,228px);--pedal-w:clamp(72px,24cqw,118px);--pedal-h:clamp(56px,10cqh,96px);
+    --pad-x:var(--s3);--pad-y:var(--s4)}
+  #game #top :is(#tools,#views),#game #lookL,#game #lookR,#game #levels :is(#goal,#place),#homeTools :is(#music,#expand){display:none}
+  #game #top #levels svg,#game #top .clock svg{display:block;width:var(--s4)}
+  #game #top #levels{gap:var(--s2);padding:0 var(--s3);background:var(--touch-readout)}
+  #game #top .clock{height:var(--sm);border:0;background:var(--touch-readout);align-self:start;gap:var(--s1)}
+  #game .slot{width:auto;height:auto;background:transparent;color:var(--text);font-size:var(--label)}
+  #game #note{left:var(--safe-l);right:auto;top:calc(var(--safe-t) + var(--lg) + var(--s1));max-width:32%;font-size:var(--caption);padding:var(--s1) var(--s2);border:none;border-radius:var(--r-sm);background:var(--touch-readout)}
+  #game #controls{gap:var(--s1);max-width:none}
+  #game:not(.shopping) #controls .control:not(.wheel){
+    background:var(--touch-face);color:var(--text);border:var(--stroke) solid var(--touch-rim);box-shadow:none;
+    text-shadow:0 var(--stroke) var(--s1) var(--night);
+  }
+  #game #controls svg{filter:drop-shadow(0 var(--stroke) var(--stroke) var(--shadow))}
+  #game #controls .pedal .stria,#game .brake span{display:none}
+  #game #pedals{gap:var(--s2)}
+  #game #brakeSlot .brake svg{display:block;width:var(--s7);height:var(--s7)}
+  #game:not(.inside) #wheel:not(.held){opacity:.57}
+  #game:not(.shopping) #controls #gears [data-variant=primary],#game #controls #horn.needed{color:var(--ink);background:var(--bay);text-shadow:none}
+  #game #controls #horn{height:calc(var(--lg) + var(--s1));width:calc(var(--lg) + var(--s1))}
+  #game #controls .velocity{position:fixed;top:calc(var(--safe-t) + var(--sm) + var(--s1));right:var(--safe-r);background:var(--touch-readout);width:auto;display:flex;flex-wrap:nowrap;gap:var(--s1);align-items:center;padding:var(--s1) var(--s2);border:0;border-radius:var(--r-md);height:var(--sm)}
+  #game #controls .velocity b{font-size:var(--label)}
+  #game #controls .velocity small{display:block;flex-basis:auto}
+  #game.buttons:not(.shopping) #arrows{--turn-btn:var(--touch-turn);gap:var(--touch-edge)}
+  #game #arrows button{height:var(--touch-turn-h)}
+  #game #arrows svg{width:var(--s8);height:var(--s8);stroke-width:2.5}
+  #game.buttons:not(.shopping).inside #steer{bottom:calc(var(--touch-turn-h) + var(--s6));left:var(--touch-turn)}
+  #game.buttons:not(.shopping).inside #wheel{height:clamp(48px,9cqh,80px);width:clamp(48px,9cqh,80px)}
+  #game #controls .control:is(.held,:active):not(.wheel){background:var(--bay);border-color:var(--edge);color:var(--ink);opacity:1;text-shadow:none}
+  #game #controls .control:is(.held,:active) svg{filter:none}
+  #game #controls #horn.held,#game #controls #horn:active{background:var(--bay);color:var(--ink)}
+  #game.real #dash{height:0;width:0;margin:0}
+  #game.real #realControls{margin-left:auto}
+  #game.inside:not(.shopping):not(.buttons) #wheel{--seat-wheel:min(47cqw,23cqh,300px)}
+  #homeTools #homeToolsRotate{order:2}
+}
+@container (max-width:380px){
+  #game{--touch-edge:var(--s1);--pad-x:var(--s2)}
+  #game #controls .pedal{font-size:var(--label)}
+}
+@container (orientation:landscape){
+  #game{--touch-turn:clamp(68px,min(14cqw,31cqh),140px);--touch-turn-h:clamp(76px,27cqh,132px)}
+  #game.touch{--wheel:clamp(126px,min(30cqw,47cqh),254px);--pedal-h:clamp(56px,21cqh,108px);--brake-h:var(--pedal-h);--pedal-w:clamp(84px,14cqw,148px);--brake-w:clamp(56px,10cqw,100px)}
+  #game.touch:not(.inside) #hornSlot{left:calc(var(--wheel) + var(--s2));bottom:0}
+  #game.touch.buttons:not(.inside) #hornSlot{left:0;bottom:calc(100% + var(--s2))}
+  #game.touch.inside:not(.shopping):not(.buttons) #wheel{--seat-wheel:clamp(112px,min(30cqw,43cqh),336px)}
+  #game.touch.inside:not(.buttons):not(.shopping) #steer{left:19%}
+  #game.touch.inside.buttons:not(.shopping) #steer{left:var(--touch-turn);bottom:calc(var(--touch-turn-h) + var(--s5))}
+  #game.touch.inside.buttons:not(.shopping) #wheel{width:var(--lg);height:var(--lg)}
+  #game.touch.inside:not(.shopping) #arrows{--turn-btn:clamp(64px,14cqw,128px)}
+  #game.touch.inside:not(.shopping) #pedals{--pedal-w:clamp(68px,12cqw,112px)}
+  #game.touch.inside:not(.shopping) #dash{--brake-w:clamp(48px,8cqw,88px)}
+  #game.touch.inside #controls{left:var(--safe-l)}
+}
+@container (max-height:420px) and (orientation:landscape){
+  #game.touch{--pad-y:var(--s2)}
+  #game.touch:not(.inside) #hornSlot{bottom:0}
+  #game.touch.inside.buttons:not(.shopping) #arrows{--turn-btn:clamp(60px,13.8cqw,112px)}
+  #game.touch.inside.buttons:not(.shopping) #steer{left:calc(2 * var(--touch-turn) + var(--s8));bottom:var(--s2)}
+}
+@container (max-height:420px) and (max-width:665px) and (orientation:landscape){
+  #game.touch.inside.buttons:not(.shopping) #steer{left:var(--s6);bottom:calc(var(--touch-turn-h) + var(--s5))}
+  #game.touch.buttons:not(.inside) #hornSlot{left:calc(2 * var(--touch-turn) + var(--s4));bottom:0}
+  #game.touch.inside #controls .velocity small{display:none}
+}
+
+
+/* The layout viewport is also the query container for top-layer dialogs.
+   Mobile browsers that decline orientation.lock still get a complete turn. */
+/* Swapping the root dimensions can expand the mobile layout viewport.
+   Keep its physical size and rotate a fixed, independent query container. */
+html:is(.cw,.ccw) body{position:fixed;left:0;top:0;width:100dvh;height:100vw;container-type:size;overflow:visible}
+html.cw{--turn:90deg;--turn-x:100vw;--turn-y:0px;--safe-t:max(var(--s2),env(safe-area-inset-right));--safe-l:max(var(--pad-x),env(safe-area-inset-top));--safe-r:max(var(--pad-x),env(safe-area-inset-bottom));--safe-b:max(var(--pad-y),env(safe-area-inset-left))}
+html.ccw{--turn:-90deg;--turn-x:0px;--turn-y:100dvh;--safe-t:max(var(--s2),env(safe-area-inset-left));--safe-l:max(var(--pad-x),env(safe-area-inset-bottom));--safe-r:max(var(--pad-x),env(safe-area-inset-top));--safe-b:max(var(--pad-y),env(safe-area-inset-right))}
+html:is(.cw,.ccw) #game{transform-origin:0 0;transform:translate(var(--turn-x),var(--turn-y)) rotate(var(--turn))}
+html:is(.cw,.ccw) :is(#shop,#results,#stages){rotate:var(--turn);inset:50dvh auto auto 50vw;translate:-50% -50%;margin:0;max-width:100cqw}
+html.cw dialog#shop{translate:-50% calc(-50% + (100cqw - var(--panel-width)) / 2)}
+html.ccw dialog#shop{translate:calc(-50% + (100cqh - var(--sheet)) / 2) -50%}
+
+html:is(.cw,.ccw) #game{position:fixed;left:0;top:0;width:100cqw;height:100cqh}
+html.cw #game.shopping{width:calc(100cqw - var(--panel-width))}
+html.ccw #game.shopping{height:calc(100cqh - var(--sheet))}
+dialog:not([open]){display:none!important}
+#game.inside #top{display:flex}
+#game.touch #top .clock{margin-left:auto}
+#game.touch #top #levels{overflow:visible}
+#game.touch #controls #horn.needed{background:var(--bay)}
+#game.touch.inside #steer #horn.needed{background:var(--ink);border:0}
+#game.touch #controls #steer #horn.held{background:var(--bay)}
+#game.touch #controls #steer #horn.held svg{stroke:var(--ink)}
+
+/* Workshop: preview and a single scrolling list. Keep save/cancel in reach. */
+:root{--panel-width:clamp(356px,36cqw,448px);--sheet:clamp(316px,50cqh,500px)}
+#game.shopping #top{display:none}
+#shop[open]{--row-gap:var(--s3);--panel-pad:var(--s4);padding-right:max(var(--panel-pad),env(safe-area-inset-right))}
+#shopHead{flex-wrap:wrap;gap:var(--s2)}
+#shopTitle{margin:0;font-size:var(--title);line-height:1.3;font-weight:600}
+#shop #specs{flex:1 1 56%;gap:0;min-width:0}
+#shop #modelName{font-size:var(--label);color:var(--text);margin-right:var(--s2);line-height:1.4}
+#shop #figures,#shop #outputSpec{margin-top:var(--s1)}
+#shop #outputSpec{display:none}
+#shop #angles{display:flex;gap:var(--s1);margin:0;min-width:0;flex-shrink:0;align-self:center}
+#shop #angles button{min-width:var(--lg);padding:0 var(--s2)}
+#shop #listen{min-width:calc(2 * var(--lg))}
+#shop #carCount,#shop #shopTitle{display:none}
+#shop #swapNotice{display:none}
+#shop #undo{background:transparent}
+#shop #subtabs{overflow:auto;overscroll-behavior:contain;gap:0;scrollbar-width:thin}
+#shop #subtabs button{font-weight:500}
+#shop #choices{align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;overflow-x:hidden}
+#shop #choices .model{gap:var(--s2);min-height:calc(var(--lg) + var(--s2));padding:var(--s2)}
+#shop .profile{width:32%;max-width:68px}
+#shop #choices .control{min-width:0}
+#choices .stylePick{gap:var(--s2);justify-content:start}
+.stylePick span{display:flex;align-items:center;padding-left:var(--s1)}
+.stylePick span i{display:block;width:var(--s4);height:var(--s4);border:var(--stroke) solid var(--secondary);border-radius:var(--round);margin-left:calc(-1 * var(--s1))}
+#shop .palette .swatch{min-height:var(--lg);gap:var(--s1)}
+#shop #customColor{min-height:var(--lg);height:100%;border:var(--stroke) solid var(--line)}
+#shop .license{grid-template-columns:minmax(0,1fr)}
+#shop #customPlate{font-size:var(--label)}
+#shop #choices.license{padding:var(--s1)}
+#shopActions{gap:var(--s2)}
+#shop #choices input:focus-visible{outline-offset:calc(-1 * var(--stroke-strong))}
+#shop .palette .swatch[aria-pressed=true]{border-color:var(--select)}
+@container (min-height:700px) and (min-aspect-ratio:115/100){
+  #shop #carCount,#shop #shopTitle{display:flex}
+  #shop #shopHead{display:grid;grid-template-columns:1fr auto;gap:var(--s4)}
+  #shop #specs,#shop #angles{grid-column:1/-1}
+  #shop #angles{grid-row:3}
+  #shop[data-page=cars] #outputSpec{display:block}
+  #shop #modelName{font-size:var(--title);color:var(--select)}
+}
+@container (max-aspect-ratio:114/100){
+  #orbit{right:0;bottom:100%;top:auto;width:100%;height:calc(100cqh - var(--sheet))}
+  #shop[open]{--panel-pad:var(--s3);--row-gap:var(--s2);border-radius:var(--r-lg) var(--r-lg) 0 0}
+  #shop #angles :is(#before,#after){display:none}
+  #shop #choices.fleet{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #shop #subtabs button{flex:1 0 var(--lg)}
+}
+@container (max-width:480px){
+  #shop[open]{--panel-pad:var(--s2)}
+  #shop #bodyType{display:none}
+  body:has(#shop[data-page=cars]){--sheet:clamp(316px,55cqh,472px)}
+  #shop #choices .model{gap:var(--s1);padding:var(--s1);min-height:var(--lg)}
+  #shop #choices .model small{display:none}
+  #shop #choices.palette .swatch small{display:none}
+  #shop #choices.palette .swatch i{height:var(--s8)}
+  #shop #choices{gap:var(--s1)}
+  #shop .profile{width:28%}
+  #shop #figures{font-size:var(--caption);white-space:nowrap}
+  #shop #angles{margin-left:auto}
+  #shop #angles #listen{min-width:calc(var(--lg) + var(--s7));font-size:var(--caption);padding:0 var(--s1)}
+  #shop #subtabs button{font-size:var(--caption)}
+}
+@container (max-height:699px){
+  #shop #angles :is(#before,#after){display:none}
+  #shop #bodyType{display:none}
+  #shop[open]{--row-gap:var(--s1);--panel-pad:var(--s2)}
+  #shop #choices{gap:var(--s1)}
+  #shop #choices .model{min-height:var(--lg);padding:var(--s1)}
+  #shop #choices .model small{display:none}
+  #shop #choices.palette .swatch i{height:var(--s8)}
+  #shop #choices.palette .swatch small{display:none}
+  #shop #subtabs button{font-size:var(--caption)}
+  #shop #angles #listen{min-width:calc(var(--lg) + var(--s6));font-size:var(--caption);padding:0 var(--s1)}
+}
+@container (max-width:364px){
+  #shop #specs{flex-basis:auto}
+  #shop #figures{display:none}
+  #shop #choices .model strong{font-size:var(--caption)}
+  #shop #choices .stylePick{gap:var(--s1);font-size:var(--caption)}
+}
+@container (max-height:540px) and (orientation:landscape){
+  body{--panel-width:clamp(240px,42cqw,352px)}
+  #shop #choices .model strong,#shop #choices .stylePick{font-size:var(--caption)}
+  #shop #figures{display:none}
+  #shop #specs{flex-basis:auto}
+  #shop #angles #listen{min-width:var(--lg)}
+  #shop #angles #listen svg{display:none}
+  #shop #shopHead{gap:var(--s1)}
+  #shop #choices .model{gap:var(--s1)}
+  #shop #subtabs{overflow-x:auto;scrollbar-width:none}
+  #shop #choices .stylePick{gap:var(--s1);padding:var(--s1)}
+  .stylePick span i{width:var(--s3);height:var(--s3)}
+  #shop #choices.palette{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #shop #choices .swatch{padding:var(--s1)}
+}
+@container (max-height:340px) and (orientation:landscape){
+  #shop[open]{--panel-pad:var(--s1)}
+  #shop #tabs{padding:0}
+  #shop #choices .profile{width:25%}
+  #shop #choices .model strong{font-size:var(--caption)}
+  #shop #choices .control{padding:0 var(--s1)}
+}
+@media (pointer:coarse){
+  #shop #angles :is(#before,#after){display:none}
+  #shop #choices .model small{font-size:var(--caption)}
+  #shop #choices .swatch small{display:none}
+  #shop #choices .swatch i{height:var(--s8)}
+  #shop #choices.palette{grid-template-columns:repeat(auto-fill,minmax(var(--lg),1fr))}
+}

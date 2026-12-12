@@ -1,3 +1,4 @@
+import {cars} from './vehicles.js';
 // A single glyph atlas for signs, number plates and decals. Each cell is 4:1.
 export function plateTexture(value,scale=1){
   const canvas=document.createElement('canvas');canvas.width=512*scale;canvas.height=128*scale;
@@ -70,7 +71,7 @@ export function atlas(route,plate,scale=1){
     c.font='bold 54px "PingFang SC",sans-serif';c.fillText(cinema?'消失术':'水族馆',28,157);
     c.restore();
   }
-  tile(47,'此路不通',bg,'#ffbf42');
+  tile(47,'慢行  礼让行人',bg,'#ffbf42');
   tile(25,'← 出口  EXIT',bg,'#fff6c7');tile(26,route.place.zone+'   '+route.mark,color);
   tile(27,'消 火 栓','#ce2c28');tile(28,'电梯厅  ↑',bg);
   tile(29,'限高 2.1 m','#f3be3d',bg);tile(30,'P  收费泊位','#205192');
@@ -112,15 +113,13 @@ function printDistrict(c,r,tile,accent){
     ['1–6 厅  ↑',ink,gold],['临时装卸区',gold,ink],['严禁占道',red,pale],['车到请招手',blue,pale],
     ['沿江路  218',blue,pale],['候车区',blue,pale],['限停 3 分钟',red,pale],['防洪通道',blue,pale],
     ['青山公园','#2a5940',pale],['门口请勿停车',red,pale],['小区慢行','#942117',pale],['梧桐路站',blue,pale],
-    ['L I N G',ink,pale],['N U O',ink,pale],['F A L C O N',ink,pale],['Y U N',ink,pale],
-    ['R S','#971e21',pale],['V O Y A G E',ink,pale],['L A N',ink,pale],['4 × 4',ink,gold],
-    ['W I L D',ink,pale],['沪  ·  出租',blue,pale],['L U N A',ink,pale],['小 满 速 运',ink,pale]
+    ...cars.map(v=>[v.name,ink,pale])
   ];
   for(const [j,[title,bg,fg]] of tokens.entries())tile(64+j,title,bg,fg,j>=48?80:75);
   const services={plaza:65,food:96,cinema:100,fresh:82,aquarium:99,flats:81,repair:83,
     cargo:101,pipes:84,lift:74,tower:97,depot:88,garden:85,quay:87,market:92,block:110,station:111,store:86,express:106};
   tile(124,label,accent,pale,78);
-  const [text,bg,fg]=tokens[services[key]-64];
+  const [text,bg,fg]=tokens[services[key]-64]||[r.place.line,accent,pale];
   tile(125,text,bg,fg);
   tile(126,zone+'  /  '+r.number,accent,pale,92);
   tile(127,'',ink);

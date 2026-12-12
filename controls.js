@@ -1,9 +1,13 @@
+import {point,rect} from './display.js';
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
 const shortcuts={play:'Enter',rush:'B',pick:'L',customize:'G',music:'M',mode:'T',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
   feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',gearP:'1',gearR:'2',gearD:'3',pressure:'Space',gas:'W',
   listen:'H',repeat:'R',left:'A',right:'D',cancelShop:'Esc',backMenu:'Esc',before:'←',after:'→'};
 const icons={
+  rotate:'<rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-38 12 12)"/><path d="M13 2h2a7 7 0 0 1 7 7m-3-2 3 2 1-3M11 22H9a7 7 0 0 1-7-7m3 2-3-2-1 3"/>',
+  settings:'<path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
+  undo:'<path d="M4 5v6h6M4 11l3-3c4-4 13-2 13 5 0 4-3 7-8 7"/>',
   pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
   race:'<path d="M4 21V4m0 1c5-5 10 4 16-1v10c-6 5-11-4-16 1"/><path fill="currentColor" stroke="none" d="M4 5q2-2 4-.9v5Q6 8 4 10zm4 4 4 1.6v5L8 14zm4-3.4 4 1v5l-4-1zm4 6q2 .2 4-1.6v5q-2 1.8-4 1.6z"/>',
   play:'<path fill="currentColor" stroke="none" d="M5 4a1.5 1.5 0 0 1 2.28-1.28l13 8a1.5 1.5 0 0 1 0 2.56l-13 8A1.5 1.5 0 0 1 5 20Z"/>',
@@ -141,8 +145,8 @@ export class Inputs{
   begin(e,id){
     if(e.button!==0||!this.available())return;
     e.preventDefault();this.wake();this.step();
-    const b=this.nodes[id],r=b.getBoundingClientRect();
-    const f={id,b,x:e.clientX,y:e.clientY,centre:r.x+r.width/2,w:r.width,axis:0,gas:1};
+    const b=this.nodes[id],r=rect(b),p=point(e);
+    const f={id,b,x:p.clientX,y:p.clientY,centre:r.x+r.width/2,w:r.width,axis:0,gas:1};
     if(id==='wheel'&&this.inside){
       f.cy=r.y+r.height/2;f.start=this.turn;f.rotation=0;f.last=Math.atan2(f.y-f.cy,f.x-f.centre);
     }
@@ -153,9 +157,10 @@ export class Inputs{
     this.touch?.(id);
     this.fingers.set(e.pointerId,f);this.updateFinger(f,e);this.refresh();
   }
-  updateFinger(f,e){
+  updateFinger(f,event){
+    const e=point(event);
     if(f.id==='gas'||f.id==='pressure'){
-      const r=f.b.getBoundingClientRect();
+      const r=rect(f.b);
       // Hold the brake while dragging to a gear with a single mouse/touch.
       if(f.id==='pressure'&&e.clientY<r.top)return;
       f.gas=clip((r.bottom-e.clientY)/r.height);
@@ -168,7 +173,7 @@ export class Inputs{
       return;
     }
     if(isPedal(f.id)){
-      const r=this.nodes.brake.parentElement.getBoundingClientRect();
+      const r=rect(this.nodes.brake.parentElement);
       const inside=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
       // A captured pedal touch can hit the brake without a new pointerdown.
       // Leaving it releases the brake, but only a fresh press re-arms gas.
@@ -191,8 +196,8 @@ export class Inputs{
     e.preventDefault();this.step();
     if(f.id==='pressure'){
       const i=this.gears.findIndex(b=>{
-        const r=b.getBoundingClientRect();
-        return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+        const r=rect(b),p=point(e);
+        return p.clientX>=r.left&&p.clientX<r.right&&p.clientY>=r.top&&p.clientY<r.bottom;
       });
       if(i>=0)this.selectGear(this.ratios[i]);
     }

@@ -1,5 +1,7 @@
 import {clip} from './lot.js';
 
+export const SIDE_HEIGHT=.51;
+
 // CSS pixels. The compositor and WebGL use exactly the same cut-outs.
 export function lenses(w,h,look,reversing,workshop=false){
   const wide=w/h>1.14,short=h<460,base=h*(wide?.623:.504);
@@ -17,7 +19,7 @@ export function lenses(w,h,look,reversing,workshop=false){
     if((!wide&&facing<.08)||facing<-.24)continue;
     const width=Math.min(w*(wide?.129:.36),h*.33)*(1+.51*facing);
     const x=side<0?0:w-width;
-    frames.push([side<0?'left':'right',[x-side*(w*.025+w*.143*facing),Math.min(base*(short?.62:.65),base-width*.51-8),width,width*.51]]);
+    frames.push([side<0?'left':'right',[x-side*(w*.025+w*.143*facing),Math.min(base*(short?.62:.65),base-width*SIDE_HEIGHT-8),width,width*SIDE_HEIGHT]]);
   }
   return {base,frames,sx,sy,sw,sh,wide};
 }
@@ -37,7 +39,15 @@ function pendant(c,x,y,len,style,angle){
   c.fillStyle='#cd9759';c.fillRect(-1.8,len*.49,3.6,5);
   rounded(c,-2.8,len*.66,5.6,6,2.75,'#723726');
   c.translate(0,len);c.scale(len/80,len/80);
-  if(style===1){
+  if(style===3){
+    rounded(c,-14,-3,28,29,12,'#ef7c25');
+    for(const dx of [-7,0,7])rounded(c,dx-2,-2,4,26,2,'#ffc55a');
+    for(const y of [-6,24])rounded(c,-7,y,14,4,2,'#86382b');
+    rounded(c,-2,28,4,10,1,'#d24228');
+  }else if(style===4){
+    rounded(c,-11,-5,22,39,6,'#955633');rounded(c,-9,-3,18,35,4,'#286758');
+    c.fillStyle='#ffdea1';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText('平',0,12);c.fillText('安',0,27);
+  }else if(style===1){
     path(c,'#922119',0,-4,-15,11,0,26,15,11);
     path(c,'#e84228',0,-1,-12,11,0,23,12,11);
     c.fillStyle='#ffe596';c.textAlign='center';c.font='bold 13px sans-serif';c.fillText('福',0,15);
@@ -54,12 +64,43 @@ function pendant(c,x,y,len,style,angle){
 export class Cabin{
   constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d')}
   draw(scene,g,time){
-    const {w,h,views,custom}=scene,{wide,base,frames,sx,sy,sw,sh}=views,c=this.c;
+    const {w,h,views,custom}=scene,{frames,sh}=views,c=this.c;
     const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(1980000/(w*h)));
     const pw=Math.round(w*scale),ph=Math.round(h*scale);
-    if(this.canvas.width!==pw||this.canvas.height!==ph){this.canvas.width=pw;this.canvas.height=ph}
-    c.setTransform(pw/w,0,0,ph/h,0,0);c.clearRect(0,0,w,h);
-    const look=scene.cam.look||0;
+    const look=scene.cam.look||0,feed=frames[2][0],mirror=frames[0][1];
+    const stable=this.canvas.width===pw&&this.canvas.height===ph&&
+      this.w===w&&this.h===h&&this.custom===custom&&this.feed===feed&&this.look===look&&this.sh===sh;
+    // The mirrors are holes in the fascia. Their video stays live when we
+    // leave the dashboard intact and restore only the pendant's footprint.
+    if(stable&&(!custom.charm||scene.reduce))return;
+    const len=clip(h*.104,36,84),x=mirror[0]+mirror[2]*.89,y=mirror[1]+mirror[3]+4;
+    if(stable&&this.patch){
+      const {canvas,left,top}=this.patch;
+      c.setTransform(1,0,0,1,0,0);
+      c.clearRect(left,top,canvas.width,canvas.height);
+      c.drawImage(canvas,left,top);
+    }else{
+      this.w=w;this.h=h;this.custom=custom;this.look=look;this.feed=feed;this.sh=sh;
+      if(this.canvas.width!==pw||this.canvas.height!==ph){this.canvas.width=pw;this.canvas.height=ph}
+      c.setTransform(pw/w,0,0,ph/h,0,0);c.clearRect(0,0,w,h);
+      this.fascia(scene,look);
+      this.patch=null;
+      if(custom.charm&&!scene.reduce&&look===(scene.cam.aim||0)){
+        const canvas=this.tile??=document.createElement('canvas');
+        const left=Math.floor((x-len)*pw/w)-2,top=Math.floor(y*ph/h)-3;
+        canvas.width=Math.ceil(2*len*pw/w)+4;canvas.height=Math.ceil(1.6*len*ph/h)+6;
+        canvas.getContext('2d').drawImage(this.canvas,-left,-top);
+        this.patch={canvas,left,top};
+      }
+    }
+    if(custom.charm){
+      const ang=scene.reduce?0:Math.sin(time*4.2)*.056-clip(g.steer*g.speed*.23,-.38,.38);
+      c.setTransform(pw/w,0,0,ph/h,0,0);
+      pendant(c,x,y,len,custom.charm,ang);
+    }
+  }
+  fascia(scene,look){
+    const {w,h,views,custom}=scene,{base,frames,sx,sy,sw,sh}=views,c=this.c;
     for(const s of [-1,1]){
       c.save();if(s>0){c.translate(w,0);c.scale(-1,1)}
       const dx=Math.max(0,s*look*w*.52);
@@ -83,7 +124,8 @@ export class Cabin{
       c.strokeStyle=col;c.lineWidth=width;c.stroke();
     }
     for(const y of [.085,.096,.107])trimLine(y,.025,'#343a40',1.26);
-    trimLine(.116,.021,'#e2ddd599',1.8);
+    const ambient=['','#68dbff','#c3a1ff','#ffb265','#72f5bf','#ff668e'][custom.light];
+    trimLine(.116,.021,ambient||'#e2ddd599',ambient?3:1.8);
     trimLine(.192,.035,'#0d141ba8',1.5);
     c.setLineDash([3,3]);
     for(const y of [.052,.058])trimLine(y,.029,'#a6a9a886',.91);
@@ -110,10 +152,6 @@ export class Cabin{
         rounded(c,x+4,y+4,36,18,5,'#0d1119cf');
         c.fillStyle='#fff';c.font='500 12px sans-serif';c.textAlign='center';c.fillText(text,x+22,y+17);
       }
-    }
-    if(custom.charm){
-      const ang=scene.reduce?0:Math.sin(time*4.2)*.056-g.steer*g.speed*.23;
-      pendant(c,mirror[0]+mirror[2]*.89,mirror[1]+mirror[3]+4,clip(h*.104,36,84),custom.charm,ang);
     }
   }
 }

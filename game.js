@@ -1,3 +1,4 @@
+import {point,screenMode,touchDevice} from './display.js';
 import {Feedback} from './feedback.js';
 import {menus} from './menu.js';
 import {Bystanders} from './comments.js';
@@ -11,6 +12,8 @@ import {Scene,maps} from './draw.js';
 import {Sound} from './sound.js';
 import {Plan} from './lite.js';
 const box=el('game'),dialog=el('results'),note=el('note'),clock=el('seconds'),locator=el('locator');
+box.classList.toggle('touch',touchDevice());
+const display=screenMode(resize);
 const crowd=new Bystanders(),bubble=el('remark');
 const storeKey='citypark.v2.';
 const read=(k,fallback)=>{try{return localStorage.getItem(storeKey+k)??fallback}catch{return fallback}};
@@ -20,14 +23,14 @@ const saved=Number(read('stage','0'));
 const g=new Drive(Number.isInteger(saved)&&STAGES[saved]?saved:0,Math.random,read('vehicle','gt')),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
-let atHome=true,drivingView=0,opening=0;
-let background=false,shiftAlert='',alertUntil=0;
+let atHome=true,drivingView=0,opening=0,scheduled=false;
+let background=false,shiftAlert='',alertUntil=0,resultSleep;
 const bestKey=i=>(controls.real?'real':'classic')+'.best.'+i;
 const bestScore=i=>clip(Number(read(bestKey(i),'0'))||0,0,100);
 const playSound=()=>sound.activate();
 const feedback=new Feedback(read('vibrate','1')==='1');
 const controls=new Inputs({
-  touch:()=>feedback.pulse('tap'),
+  touch:id=>feedback.press(id),
   wake:playSound,step:advance,interrupt:()=>{if(!g.ended)g.interrupt()},
   shift:(gear,pressure)=>{
     const ok=g.shift(gear,pressure);if(!ok)feedback.pulse('reject',2);
@@ -37,6 +40,8 @@ const controls=new Inputs({
   },
   available:()=>prepared&&!atHome&&!g.ended&&!paused
 });
+const orientation=where=>button(where,where+'Rotate','切换到横屏',icon('rotate')+'<span>横屏</span>','secondary',display.flip,'rotate');
+display.connect(orientation('homeTools'),orientation('stageHead'));
 const stageKey=button('routeSlot','levels','暂停与选关',icon('pause')+'<span class="slot" id="number"></span><span id="goal"></span><span id="place"></span>','secondary',openStages,'goal');
 function stageLabel(){
   setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
@@ -48,9 +53,16 @@ function setMode(real){
 setMode(read('real','0')==='1');
 let fromRace=false;
 const menu=menus({g,controls,feedback,read,save,setMode,close:closeStages,start:beginDriving,
-  play:index=>atHome?requestStart(index):restart(index),home:()=>{enterHome();home.focus()}});
-function beginDriving(index){launch();if(index!==undefined)restart(index)}
+  camera:()=>scene.isLite?-1:scene.cam.mode,view:setView,find:()=>findKey.click(),
+  volume:()=>soundKey.click(),muted:()=>sound.muted,
+  garage:()=>{stages.close();shopKey.click();returnPause=true},
+  play:(index,selected)=>{
+    if(atHome)requestStart(index);
+    else {if(selected)menu.commitFilter(index);restart(index)}
+  },home:()=>{enterHome();home.focus()}});
+function beginDriving(index){menu.commitFilter(index);launch();if(index!==undefined)restart(index)}
 function requestStart(index){
+  display.enter();
   if(menu.needsSetup()){visibility(true);menu.welcome(index)}
   else beginDriving(index);
 }
@@ -65,14 +77,15 @@ function closeStages(){
   if(atHome){refreshHome();home.focus(fromRace?'rush':'pick')}else stageKey.focus({preventScroll:true});
 }
 const shop=el('shop');
-let returnMode=0;
-function preview(config,inside,orbit,dragging=false){
+let returnMode=0,returnPause=false;
+function preview(config,inside,view,dragging=false){
   if(!scene)return;
   scene.cam.home=false;
-  if(dragging){scene.cam.orbit=orbit;scene.force=true;return}
+  Object.assign(scene.cam,view);
+  if(dragging){scene.force=true;wake();return}
   sound.endDemo();scene.tune(config);applyFinish(config);
   if(!scene.isLite){
-    setView(inside?1:0);scene.cam.workshop=true;scene.cam.preview=!inside;scene.cam.orbit=orbit;
+    setView(inside?1:0);scene.cam.workshop=true;scene.cam.preview=!inside;
   }
   resize();
 }
@@ -83,11 +96,17 @@ function applyFinish(config){
 function closeShop(commit=false){
   workshop.resolve(commit);scene.tune(workshop.config);applyFinish(workshop.config);
   sound.endDemo();
-  if(workshop.config.model!==g.spec.id)restart(g.index);
+  const swapped=workshop.config.model!==g.spec.id;
+  if(swapped)restart(g.index);
   shop.close();box.classList.remove('shopping');scene.cam.workshop=false;scene.cam.preview=false;
   if(!scene.isLite)setView(returnMode);
-  if(atHome){enterHome();home.focus('customize')}else shopKey.focus({preventScroll:true});
-  resize();visibility(background);
+  resize();
+  if(returnPause&&!swapped){
+    returnPause=false;openStages();el('pauseGarage').focus({preventScroll:true});return;
+  }
+  const origin=returnPause?stageKey:shopKey;returnPause=false;
+  if(atHome){enterHome();home.focus('customize')}else origin.focus({preventScroll:true});
+  visibility(background);
 }
 const workshop=garage(read,save,preview,closeShop,id=>{
   sound.demo(id);
@@ -163,23 +182,23 @@ const home=homeMenu({
   },
   rotate:delta=>{
     if(!atHome||!prepared||shop.open||stages.open)return;
-    scene.cam.turn=((scene.cam.turn||0)+delta)%(Math.PI*2);scene.force=true;
+    scene.cam.turn=((scene.cam.turn||0)+delta)%(Math.PI*2);scene.force=true;wake();
   }
 });
 function refreshHome(){
   const count=STAGES.filter((r,i)=>!!r.race===!!g.contest&&read(bestKey(i),null)!==null).length;
-  el('homeModel').textContent=g.spec.id==='gt'?'LING GT':g.spec.name;
+  el('homeModel').textContent=g.spec.name;
   home.show(g.route,count,controls.real,workshop.config.plate,sound.muted,g.seconds>0,(g.contest?RACES:ROUTES).length);
 }
 function enterHome(){
   if(!atHome)drivingView=scene.cam.mode;
-  atHome=true;controls.clear(true);releaseHorn();sound.stopEngines();
+  atHome=true;controls.clear(true);releaseHorn();sound.stopEngines();sound.suspend(true);
   box.classList.add('atHome');
   if(!scene.isLite){
     setView(0);scene.cam.home=true;scene.cam.preview=true;
     scene.cam.dolly=!prepared&&!scene.reduce?.52:0;
   }
-  scene.force=true;refreshHome();
+  scene.force=true;refreshHome();wake();
 }
 function launch(){
   if(!atHome||!prepared)return;
@@ -187,28 +206,35 @@ function launch(){
   scene.cam.home=scene.cam.preview=false;
   if(!scene.isLite)setView(drivingView);
   controls.clear(true);last=lastDraw=performance.now();
-  playSound();stageLabel();renderDash();
+  sound.suspend(false);playSound();stageLabel();renderDash();wake();
 }
 const street=el('street');
 street.addEventListener('pointerdown',e=>{
   if(!scene?.cam.inside||!controls.available())return;
-  drag={id:e.pointerId,x:e.clientX,look:scene.cam.look};
+  drag={id:e.pointerId,x:point(e).clientX,look:scene.cam.look};
   street.setPointerCapture(e.pointerId);
 });
 street.addEventListener('pointermove',e=>{
-  if(drag?.id===e.pointerId)look(drag.look+(drag.x-e.clientX)/(box.clientWidth*.34));
+  if(drag?.id===e.pointerId)look(drag.look+(drag.x-point(e).clientX)/(box.clientWidth*.34));
 });
-street.addEventListener('lostpointercapture',()=>{drag=null});
+street.addEventListener('lostpointercapture',e=>{
+  if(e.pointerId===drag?.id&&e.pointerType==='touch')look(0);
+  drag=null;
+});
 const restartKey=button('tools','restart','重来',icon('reset'),'ghost',()=>restart());
 const repeat=button('actions','repeat','重来',icon('reset')+'重来','primary',()=>restart());
 const choose=button('actions','choose','选关','选关','secondary',()=>{restart();openStages(!!g.contest,true)});
-const next=button('actions','next','下一关','下一关'+icon('next'),'secondary',()=>restart(g.index+1));
+const next=button('actions','next','下一关','下一关'+icon('next'),'secondary',()=>{const i=menu.next();if(i>=0)restart(i)});
 dialog.addEventListener('cancel',ev=>{
   ev.preventDefault();
   if(!ev.isComposing)restart();
 });
 function restart(index=g.index){
   if(!prepared)return;
+  if(shown&&sound.ctx){
+    clearTimeout(resultSleep);
+    if(!paused&&!atHome)sound.suspend(false);
+  }
   playSound();releaseHorn();controls.clear(true);shiftAlert='';
   box.removeAttribute('inert');
   box.classList.remove('done');
@@ -218,7 +244,7 @@ function restart(index=g.index){
   }
   feedback.stop();feedback.reset();crowd.reset();bubble.hidden=true;g.reset(index,workshop.config.model);scene.cam.aim=scene.cam.look=0;scene.cam.feed='auto';feed.textContent='自动';save('stage',index);sound.reset();
   shown=false;scene.cam.initial=true;scene.force=true;last=performance.now();
-  stageLabel();renderDash();
+  stageLabel();renderDash();wake();
 }
 function advance(){
   const now=performance.now(),dt=last?(now-last)/1000:0;
@@ -229,7 +255,7 @@ function advance(){
   if(dt>.55&&(g.speed||controls.current.drive)){controls.clear();g.interrupt()}
   g.update(min(dt,g.limit),controls.current);
   if(honking.size&&g.seconds-g.honkTime>.48)g.honk();
-  controls.tick();feedback.sync(g);crowd.see(g);sound.sync(g);
+  controls.tick();feedback.sync(g,controls.real);crowd.see(g);sound.sync(g);
 }
 function setText(node,v){if(node.textContent!==v)node.textContent=v}
 function showRemark(){
@@ -244,7 +270,7 @@ function showRemark(){
   const edge=Math.min(w*.5,Math.max(74,text.length*7+18));
   const bx=clip(x,edge,w-edge);
   const by=clip(y-12,cam.inside?Math.max(132,h*.25):120,h-42);
-  if((bx<132&&by<212)||(by>h-168&&(bx<186||bx>w-200))||
+  if((by<h*.22&&Math.abs(bx-w*.5)<w*.32+edge)||(bx<132&&by<212)||(by>h-168&&(bx<186||bx>w-200))||
      (cam.inside&&by>h*.52)||(by<142&&abs(bx-w*.5)<148)){
     bubble.hidden=true;return;
   }
@@ -275,10 +301,12 @@ function targetArrow(){
     beacon.style.transform='translate('+Math.round(bx)+'px,'+Math.round(by)+'px) translate(-50%,-50%)';
     locator.hidden=true;return;
   }
-  if(visible){locator.hidden=true;return}
+  if(visible||g.route.lane&&g.car.z< -17){locator.hidden=true;return}
   const dx=(x-w*.5)*Math.sign(d),dy=(y-h*.45)*Math.sign(d),pad=32;
   const k=min((w*.5-pad)/max(.1,abs(dx)),(h*.45-(dy<0?96:84))/max(.1,abs(dy)));
-  const px=clip(w*.5+dx*k,pad,w-pad),py=clip(h*.45+dy*k,Math.min(136,h*.48),h*.67);
+  let px=clip(w*.5+dx*k,pad,w-pad);
+  const py=clip(h*.45+dy*k,Math.min(136,h*.48),h*.67);
+  if(py<h*.24)px=dx<0?pad:w-pad;
   locator.hidden=false;locator.style.transform='translate('+Math.round(px-16)+'px,'+Math.round(py-16)+'px)';
   locator.querySelector('svg').style.transform='rotate('+Math.atan2(dx,-dy)+'rad)';
 }
@@ -317,6 +345,7 @@ function renderDash(){
   else if(g.touchStop>0)info='已抵住低挡轮器';
   else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
   else if(blocking){info='邻车挡路 · 鸣笛';tone='warn'}
+  else if(g.route.lane&&g.car.z< -17&&d>.86&&g.seconds<2.2)info='沿箭头找车位';
   else if(g.contest&&g.seconds-g.contest.switched<1.15)info='对手改抢 '+g.contest.changed;
   else if(g.seconds-g.honkTime<.83)info='已鸣笛';
   else if(g.contest&&g.seconds<1.7)info='抢任意空位，停稳获胜';
@@ -342,6 +371,7 @@ function renderDash(){
   else if(d<.78){info='间距 '+Math.ceil(d*100)+' cm';tone=d<.34?'bad':'warn'}
   else if(g.near.obj.type==='coupe'&&d<2.46){info='跑车 ×2';tone='warn'}
   else if(g.gear===-1&&fit.dx<.83&&fit.angle<8*RAD&&abs(g.steer)>.16)info='回正';
+  else if(g.route.lane&&g.car.z< -17)info='';
   else if(g.contest){
     const marked=g.contest.rivals.filter(o=>o.target?.bay===g.route.bay&&!o.parked).length;
     info=g.route.mark+(marked?' · '+marked+' 车争抢':' · 暂无对手');
@@ -354,6 +384,8 @@ function renderDash(){
 function complete(){
   beforeResult=document.activeElement;
   shown=true;releaseHorn();controls.clear();box.classList.add('done');
+  // Let the victory chime or impact finish before putting the mixer to sleep.
+  if(sound.ctx)resultSleep=setTimeout(()=>{if(shown)sound.suspend(true)},1500);
   const pass=g.state==='won';
   const best=bestScore(g.index),score=g.points;
   if(pass&&(!best||score>best))save(bestKey(g.index),score);
@@ -372,7 +404,7 @@ function complete(){
   setText(el('details'),pass?
     g.seconds.toFixed(1)+' 秒 · 偏 '+cm+' cm / '+(g.fit.angle/RAD).toFixed(1)+'°'+' · 最佳 '+max(score,best):
     g.route.name+' · 损伤 '+g.damage+'/60');
-  const end=g.index===(g.contest?STAGES:ROUTES).length-1;
+  const end=menu.next()<0;
   choose.dataset.variant=pass&&end?'primary':'secondary';
   next.hidden=!pass||end;
   repeat.dataset.variant=pass?'secondary':'primary';next.dataset.variant='primary';
@@ -385,7 +417,7 @@ function resize(){
   if(controls.fingers.size||controls.down.size)controls.cancel();
   // Do not clear the drawing surface in a resize callback. Keep presenting
   // the previous scene until its replacement can be submitted in one frame.
-  sizePending=true;
+  sizePending=true;wake();
 }
 function submit(now,dt){
   if(sizePending){
@@ -402,8 +434,9 @@ function submit(now,dt){
   }
 }
 function visibility(hidden){
+  if(!background)wake();
   if(hidden===paused)return;
-  if(hidden){releaseHorn();controls.cancel();feedback.stop()}paused=hidden;sound.suspend(hidden);last=lastDraw=performance.now();
+  if(hidden){releaseHorn();controls.cancel();feedback.stop()}paused=hidden;sound.suspend(hidden||atHome||shown);last=lastDraw=performance.now();
 }
 function tabChanged(hidden){
   if(hidden)sound.endDemo();
@@ -427,6 +460,7 @@ window.addEventListener('keydown',e=>{
     if(modal===shop&&!e.target?.matches?.('input,textarea,[contenteditable]')&&['ArrowLeft','ArrowRight'].includes(e.code)){
       e.preventDefault();el(e.code==='ArrowLeft'?'before':'after').click();
     }
+    if(modal===shop&&!e.target?.matches?.('input,textarea,[contenteditable]')&&workshop.spin.key(e.code))e.preventDefault();
     if(modal===shop&&e.code==='KeyH'&&!e.target?.matches?.('input,textarea,[contenteditable]')&&!el('angles').hidden)el('listen').click();
     if(e.code==='KeyR'&&modal===dialog)restart();
     if(e.code==='KeyP'&&modal===stages)menu.backOut();
@@ -480,13 +514,17 @@ function firstPaint(dt){
   if(window.location?.hash==='#race')openStages(true);
   if(window.location?.hash==='#garage')shopKey.click();
 }
+// Sleep on a composited frame until input, resize or a mode change. Do
+// not throttle active driving, traffic, live cameras or the opening move.
+function wake(){
+  if(!scheduled&&!background&&scene){scheduled=true;requestAnimationFrame(frame)}
+}
 function frame(){
-  if(shown&&!sizePending){
-    // Leave the final frame composited while the result is open.
-    requestAnimationFrame(frame);return;
-  }
+  scheduled=false;
+  if(background||shown&&!sizePending)return;
   if(shop.open||atHome&&loaded){
     const now=performance.now();
+    if(shop.open)workshop.spin.coast(now);
     if(opening&&!shop.open){
       const t=clip((now-opening)/920);
       scene.cam.dolly=.52*(1-t)**3;
@@ -494,10 +532,13 @@ function frame(){
       scene.force=true;
     }
     // An idle title or garage should not run the driving render loop.
-    if(!background&&(sizePending||scene.force)){
+    if(sizePending||scene.force){
       submit(now,0);scene.force=false;
     }
-  }else if(!paused){
+    if(opening&&!shop.open)wake();
+  }else if(paused||shown){
+    if(sizePending)submit(performance.now(),0);
+  }else{
     advance();
     const now=performance.now(),dt=lastDraw?(now-lastDraw)/1000:0;
     lastDraw=now;
@@ -508,8 +549,8 @@ function frame(){
     if(!atHome)renderDash();
     if(!loaded)firstPaint(dt);
     if(g.ended&&!shown)complete();
+    if(!shown)wake();
   }
-  requestAnimationFrame(frame)
 }
 async function init(){
   art=await maps();
@@ -518,8 +559,7 @@ async function init(){
     scene=new Scene(el('street'),art);scene.tune(workshop.config);resize();
     scene.canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();recover()},{once:true});
   }catch(error){console.warn('WebGL 初始化失败',error);recover()}
-  enterHome();
-  requestAnimationFrame(frame)
+  enterHome()
 }
 init().catch(error=>{
   console.warn('加载失败',error);

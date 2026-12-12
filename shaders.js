@@ -292,6 +292,7 @@ float sq(float x){return x*x;}
 void main(){
   if(preview<.5&&(world.y<frontLimit||world.y>5.82||(street<.5&&abs(world.x)>11.5)))discard;
   vec2 uv=(world+vec2(12.8,14.))/25.6;
+  if(frontLimit < -20.)uv.y=(world.y+90.8)/102.4;
   if(street>.5&&abs(world.x)>11.5)uv.x=(mod(world.x,3.52)+5.76+12.8)/25.6;
   vec3 base=texture2D(deck,uv).rgb;
   // Repeating the whole parking deck also tiled each parked car's shadow.

@@ -21,7 +21,8 @@ export const box=(x,z,w,h,a=0,kind='wall')=>({x,z,hw:w*.5,hl:h*.5,c:cos(a),s:sin
 function layout(route){
   const obstacles=[
     box(0,LOT.rear+.24,25,.48),box(0,(route.place.front??LOT.front)-.24,25,.48),
-    ...[-1,1].map(d=>box(d*(LOT.x+.23),-3.55,.46,20)),
+    ...[-1,1].map(d=>route.lane?box(d*(LOT.x+.23),(LOT.rear+route.place.front)/2,.46,LOT.rear-route.place.front)
+      :box(d*(LOT.x+.23),-3.55,.46,20)),
     ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
     ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
     ...route.cones.map(([x,z])=>box(x,z,.392,.392,0,'cone')),
@@ -234,8 +235,14 @@ function moveTraffic(g,dt,idle=false){
   let moved=false;
   const c=abs(cos(g.car.a)),s=abs(sin(g.car.a));
   const halfX=c*g.spec.half+s*g.spec.halfL,halfZ=s*g.spec.half+c*g.spec.halfL;
+  if(g.route.lane&&g.contest.arrival===null){
+    // Rivals are entering from the side streets. They reach the final aisle
+    // when the player is one bend away, or earlier if the player lingers.
+    if(g.car.z>=-19||g.seconds>=g.limit*.61)g.contest.arrival=g.seconds;
+  }
   for(const o of g.traffic){
     o.walking=false;
+    if(o.local&&(g.contest.arrival===null||g.seconds<g.contest.arrival+o.delay+(o.rival?3.4:0)))continue;
     if(!idle&&o.response)react(g,o);
     if(o.wait||o.yielding||g.seconds<o.delay||idle&&!o.roam&&!o.cycle)continue;
     const {b}=o;
@@ -455,13 +462,17 @@ export class Drive {
       this.brake=!!input.brake||opposite||!dir;
       // In drive or reverse an unloaded drivetrain tends toward walking pace.
       const pressure=clip(Number(input.brake)||0),throttle=clip(abs(input.drive||0));
-      const top=dir<0?spec.reverse:spec.forward;
-      const full=dir<0?spec.realReverse:spec.realForward;
+      // The long approaches have a rolling acceleration range. The last few
+      // metres blend back to the same precise parking control as a daily stage.
+      const approach=this.contest&&dir>0?clip((-this.car.z-1.7)/13):0;
+      const top=dir<0?spec.reverse:spec.forward*(1+2.92*approach);
+      const full=dir<0?spec.realReverse:spec.realForward*(1+1.8*approach);
       const goal=this.brake?0:real?dir*(spec.creep+throttle*(full-spec.creep)):input.drive*top;
       const accel=real?(opposite?3.5*spec.braking:pressure?(.24+pressure*5.7)*spec.braking:
           abs(goal)<abs(this.speed)?.54:(.74+1.52*throttle)*(spec.accel/1.55))
         :input.brake?6.7*spec.braking:opposite?4.15*spec.braking:!dir?3.1*spec.braking:abs(goal)<abs(this.speed)?2.2:spec.accel;
-      const newV=stepTo(this.speed,goal,accel*dt), ds=(this.speed+newV)*dt*.5;
+      const slow=this.contest&&!real&&this.speed>goal&&this.speed>spec.forward?Math.max(accel,4.1*spec.braking):accel;
+      const newV=stepTo(this.speed,goal,slow*dt), ds=(this.speed+newV)*dt*.5;
       this.speed=newV;
       if(ds!==0){
         const dest=arc(this.pose,ds,this.steer,spec), nearest=this.clear(centre(dest,this.spec),this.steer);

@@ -38,7 +38,7 @@ try{
   await tap('tabmodel');await tap('model-suv');await tap('model-mini');
   await tap('finish');
   assert.equal(await store('vehicle'),'mini');
-  assert.equal(await read('homeModel'),'糯米');
+  assert.equal(await read('homeModel'),'五铃 MINI');
   assert.equal(JSON.parse(await store('car.mini')).paint,0xe73435);
   assert.equal(JSON.parse(await store('car.mini')).charm,2);
   assert.equal(await read('homePlate'),'苏A·D56789');
@@ -86,14 +86,14 @@ try{
   await tap('setup');await tap('wheelLayout');await tap('vibration');await tap('resume');
   assert.equal(await read('seconds'),before);
   assert.equal(await store('layout'),'wheel');assert.equal(await store('vibrate'),'0');
-  await tap('resume');await id('wheel').waitFor();await tap('garage');
+  await tap('resume');await id('wheel').waitFor();await tap('levels');await tap('pauseGarage');
   await tap('model-pickup');assert.equal(await read('finish'),'换车并重开');
-  await tap('cancelShop');assert.equal(await store('vehicle'),'mini');
+  await tap('cancelShop');await tap('resume');assert.equal(await store('vehicle'),'mini');
   assert.equal(await read('number'),'02');
-  await tap('garage');await tap('model-pickup');await tap('finish');
+  await tap('levels');await tap('pauseGarage');await tap('model-pickup');await tap('finish');
   assert.equal(await store('vehicle'),'pickup');assert.equal(await read('seconds'),'70');
-  await tap('levels');await tap('setup');await tap('buttonsLayout');await tap('resume');await tap('real');await tap('resume');
-  await tap('camera');await id('cabin').waitFor();
+  await tap('levels');await tap('setup');await tap('buttonsLayout');await tap('real');await tap('resume');
+  await tap('levels');await tap('view1');await id('cabin').waitFor();
   for(const [width,height] of [[320,568],[390,844],[500,280],[568,320],[844,390],[768,1024]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(120);await check();await shot('seat-'+width);
   }

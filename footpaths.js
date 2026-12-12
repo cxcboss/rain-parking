@@ -5,6 +5,10 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 
 function destination(g,o){
   const random=g.random,side=sign(o.toX)||sign(o.x)||1;
+  if(o.crossing){
+    const sign=o.x>0?1:-1;
+    return {x:sign*(abs(o.x)>7.2?4.9:8.2),z:o.sz+(random()-.5)*2.4};
+  }
   if(g.route.uturn){
     // Continue across the head of the dead end, or between cars on the
     // same side of the entrance. Keep the turning circle clear afterwards.
@@ -43,7 +47,7 @@ function clear(a,b,blocks){
 
 // Only search when a trip starts or becomes blocked. The grid follows the
 // person's position so the first edge never snaps them to a centre point.
-function detour(o,goal,blocks){
+function detour(g,o,goal,blocks){
   const pitch=.51,N=49,mid=(N-1)/2,origin=(N*N-1)/2;
   const prev=new Int16Array(N*N),queue=new Uint16Array(N*N);
   const point=k=>({x:o.x+(k%N-mid)*pitch,z:o.z+(Math.floor(k/N)-mid)*pitch});
@@ -56,7 +60,7 @@ function detour(o,goal,blocks){
     for(const n of [k+1,k-1,k+N,k-N]){
       if(n<0||n>=prev.length||prev[n]!==-1||abs(n%N-k%N)>1)continue;
       const b=point(n);
-      if(abs(b.x)>10.19||b.z< -12.3||b.z>5.3||!clear(a,b,blocks))continue;
+      if(abs(b.x)>10.19||b.z<(g.route.lane?g.route.place.front+.5:-12.3)||b.z>5.3||!clear(a,b,blocks))continue;
       prev[n]=k;queue[tail++]=n;
     }
   }
@@ -82,7 +86,7 @@ export function planWalk(g,o,blocked){
     if(keep>.3)blocks.push({x:0,z:-4,hw:keep,hl:11,c:1,s:0});
   }
   o.goal=goal;
-  o.waypoints=clear(o,goal,blocks)?[goal]:detour(o,goal,blocks);
+  o.waypoints=clear(o,goal,blocks)?[goal]:detour(g,o,goal,blocks);
   o.blockedFor=0;
   o.speed=o.stride*(.83+g.random()*.38);
   // A short glance at a destination, never a permanent stop at the end.

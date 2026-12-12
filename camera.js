@@ -55,10 +55,10 @@ export class Camera{
     if(this.inside||this.preview){
       const look=this.look||0;
       if(this.preview){
-        const a=q.a+this.orbit,s=sin(a),c=cos(a),p=.203,b=Math.sqrt(1-p*p);
+        const a=q.a+this.orbit,s=sin(a),c=cos(a),p=this.elevation??.203,b=Math.sqrt(1-p*p);
         this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
         this.v=.244;this.u=this.v*r;this.offset=0;
-        this.eye=sub([q.x,.654+max(0,g.spec.eye-1.18)*.6,q.z],mul(this.front,max(6.66,2.85/this.u)*max(.91,g.spec.sz)));
+        this.eye=sub([q.x,.654+max(0,g.spec.eye-1.18)*.6,q.z],mul(this.front,max(6.66,2.85/this.u)*max(.91,g.spec.sz)/(this.zoom||1)));
       }else{
         const [x,z]=at(q,(-.335+look*.106)*g.spec.sx,.095*g.spec.sz);
         const a=q.a+look*1.17,s=sin(a),c=cos(a),p=.148,b=Math.sqrt(1-p*p);
@@ -90,9 +90,14 @@ export class Camera{
     const p=sin(this.tilt),b=cos(this.tilt);
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
     const locating=g.hint>0;
+    const streetView=g.route.lane?clip((-q.z-8)/9):0;
     const ahead=g.route.uturn?clip((range-6)/7)*.185:0;
-    const centring=locating?.48:g.contest?.46*clip((1.6-q.z)/5.4):Math.max(ahead,(reverse?.33:.31)*attn);
+    const centring=locating?.48:g.contest?.46*clip((1.6-q.z)/5.4)*(1-streetView):Math.max(ahead,(reverse?.33:.31)*attn);
     const target=[mix(q.x,g.contest&&!g.hint?0:BAY.x,centring),.36,mix(q.z,BAY.z,centring)];
+    if(streetView&&!locating){
+      const lead=streetView*(3.3+clip(g.speed/6)*1.62);
+      target[0]+=lead*s;target[2]-=lead*c;
+    }
     const tv=wide?.59:.65, th=max(.311,tv*r);
     this.v=tv; this.u=th;
     const offset=wide?(reverse?.075:-.10):(reverse?.17:.032); this.offset=offset;
@@ -114,14 +119,14 @@ export class Camera{
       }
     }
     if(g.contest&&!g.hint)for(const b of g.route.bays)
-      for(const side of [-1,1])ensure([b.x+side*b.half,0,b.z+1.8],.9,.9,.76,.77,clip((-q.z+1.5)/5));
+      for(const side of [-1,1])ensure([b.x+side*b.half,0,b.z+1.8],.9,.9,.76,.77,clip((-q.z+1.5)/5)*(1-streetView));
     this.d=this.initial?dist:mix(this.d,dist,approach);
     this.eye=sub(target,mul(this.front,this.d));this.initial=false;
     this.projection();
   }
   projection(){
     const tv=this.v,th=this.rear?-this.u:this.u,offset=this.offset;
-    const m=this.matrix,nearClip=this.eye[1]>3?1.15:this.preview?.72:.16,farClip=97,A=(farClip+nearClip)/(farClip-nearClip),B=-2*farClip*nearClip/(farClip-nearClip);
+    const m=this.matrix,nearClip=this.eye[1]>3?1.15:this.preview?.72:.16,farClip=150,A=(farClip+nearClip)/(farClip-nearClip),B=-2*farClip*nearClip/(farClip-nearClip);
     for(let i=0;i<4;i++){
       let vx=i===3?-dot(this.eye,this.right):this.right[i];
       const vy=i===3?-dot(this.eye,this.up):this.up[i];
@@ -135,6 +140,10 @@ export class Camera{
       this.planes[axis*8+k]=m[4*k+3]+m[k*4+axis];
       this.planes[axis*8+4+k]=m[4*k+3]-m[k*4+axis];
     }
+  }
+  cropBottom(fraction){
+    // Replace the bottom plane with y >= (2*fraction-1)*w in clip space.
+    for(let k=0;k<4;k++)this.planes[8+k]-=2*fraction*this.matrix[4*k+3];
   }
   project(x,z,y=0){
     const m=this.matrix,div=m[3]*x+m[7]*y+m[11]*z+m[15];

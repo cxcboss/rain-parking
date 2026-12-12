@@ -65,7 +65,6 @@ async function run(name){
     const choose=async i=>{
       if(await p.locator('#results').isVisible())await click('choose');
       else {await click('levels');await click('browse')}
-      await click('chapter'+(1+Math.floor(i/10)));
       await click('stage'+String(i+1).padStart(2,'0'));await tick(50);
       assert.equal(Number(await read('number')),i+1);
     };
@@ -131,7 +130,7 @@ async function run(name){
     await p.keyboard.up('d');await tick(1580);await p.keyboard.up('s');await tick(1420);
     assert.match(await read('note'),/偏转/);
     await p.clock.resume();await p.reload();await p.locator('#game[aria-busy="false"]').waitFor();
-    await click('play');assert.equal(await read('number'),'03');await click('levels');await click('browse');assert.match(await read('stage10'),/分/);
+    await click('play');assert.equal(await read('number'),'03');await click('levels');await click('browse');assert.match(await p.locator('#stage10').getAttribute('aria-label'),/分/);
     await p.close();
     const phone=await open(320,568,true);
     for(const [width,height] of [[320,568],[375,667],[390,844],[568,320],[844,390]]){
@@ -145,7 +144,7 @@ async function run(name){
     }
     await phone.setViewportSize({width:320,height:568});
     await phone.locator('#levels').tap();await phone.locator('#browse').tap();await shot(phone,'stages');
-    await phone.locator('#stage02').tap();await phone.locator('#camera').tap();
+    await phone.locator('#stage02').tap();await phone.locator('#levels').tap();await phone.locator('#view1').tap();
     await phone.locator('#horn').tap();await phone.waitForTimeout(1800);await phone.waitForTimeout(250);
     await shot(phone,'mobile-seat');
     assert.ok(await phone.locator('#cabin').isVisible());

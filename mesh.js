@@ -137,10 +137,10 @@ export function tyre(side,hero=true,style=0){
 }
 
 // Callipers steer with the hub but stay still as the rim rotates.
-export function caliper(side){
+export function caliper(side,color=0xef4419){
   const m=new Mesh();
-  m.surf(8,3,(u,v)=>[side*.099,.051+.171*(u-.5),.13+.071*v-.021*(u-.5)**2],0xef4419,M.PAINT,[side,0,0]);
-  m.block(side*.094,.057,.154,.012,.149,.067,0xdb351a);
+  m.surf(8,3,(u,v)=>[side*.099,.051+.171*(u-.5),.13+.071*v-.021*(u-.5)**2],color,M.PAINT,[side,0,0]);
+  m.block(side*.094,.057,.154,.012,.149,.067,color);
   for(const y of [.01,.093])m.block(side*.103,y,.154,.006,.011,.049,0xfdcaa6);
   return m;
 }

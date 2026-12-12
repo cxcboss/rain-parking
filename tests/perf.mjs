@@ -33,7 +33,14 @@ try{
      let draws=0,tris=0;
      const original=gl.drawElements;
      gl.drawElements=function(...args){draws++;tris+=args[1]/3;return original.apply(this,args)};
+     const multi=sc.multi?.multiDrawElementsWEBGL;
+     if(multi)sc.multi.multiDrawElementsWEBGL=function(...args){
+       draws++;
+       for(let i=0;i<args[6];i++)tris+=args[1][args[2]+i]/3;
+       return multi.apply(this,args);
+     };
      frame(91);gl.drawElements=original;
+     if(multi)sc.multi.multiDrawElementsWEBGL=multi;
      fence();
      const start=performance.now();
      for(let n=0;n<120;n++)frame(n);

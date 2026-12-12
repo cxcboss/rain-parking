@@ -1,6 +1,23 @@
 // One location per chapter beat. Replacement islands occupy real stall space.
 // Each floor plan specifies the side of the approach and how far it reaches.
 const venues={
+  estate:  ['桂花里小区','北门  社区服务','礼让邻里',0x16706a,'#467472','bikes'],
+  campus:  ['青禾学园','文体中心','放学慢行',0xbd6626,'#a47843','garden'],
+  parcel:  ['云仓驿站','快递转运中心','装卸区慢行',0x2869a3,'#41668b','cargo'],
+  hotel:   ['金桂饭店','宴会厅','喜宴  三楼',0x9b3133,'#873a37','lobby'],
+  games:   ['城南球场','主场看台','决赛日',0x2965ac,'#416080','bus'],
+  arcade:  ['骑楼老街','早茶铺','虾饺  烧卖',0x94592e,'#79604d','stall'],
+  subway:  ['地铁换乘站','地铁 2 号线','换乘停车',0x1662a0,'#406687','lobby'],
+  expo:    ['科创会展馆','新能源车展','试驾请预约',0x514391,'#50547b','cinema'],
+  bath:    ['街坊浴场','北街澡堂','浴室入口',0x1d8897,'#447a85','pipes'],
+  workshop:['红砖创意园','设计工坊','周末市集',0xb35439,'#945b4d','repair'],
+  doctors: ['中心医院','急诊接送区','救护通道',0x147767,'#256964','lobby'],
+  orchid:  ['花鸟市场','盆栽批发','当心仙人掌',0xa53c6d,'#784f70','garden'],
+  bookstore:['山海书城','地下书店','借书还书',0x995925,'#956853','lobby'],
+  museum:  ['市美术馆','常设展厅','展厅  1F',0x472f67,'#68567b','aquarium'],
+  hotelLift:['云栖酒店','自动泊车区','取车请刷卡',0xa17033,'#865834','controls'],
+  movies:  ['春熙剧院','音乐剧场','演出中',0x9d3624,'#895245','cinema'],
+  port:    ['渡口渔市','海鲜交易区','鲜鱼到港',0x257090,'#406580','quay'],
   plaza:    ['云阶广场','购物中心','来都来了',0x007866,'#30716b','lobby'],
   food:     ['五楼食集','美食广场','等位 108 桌',0xca5126,'#995640','cart'],
   cinema:   ['星河影城','今晚首映','车位消失术',0x68569b,'#59537f','cinema'],
@@ -24,10 +41,10 @@ const venues={
 const chapters=[
   'plaza food garden quay cinema block repair pipes market lift',
   'depot cargo aquarium tower garden flats station fresh quay depot',
-  'fresh quay repair garden cargo market flats station aquarium lift',
-  'depot cinema store repair pipes food tower block cinema flats',
-  'quay station depot plaza cargo aquarium express garden fresh market',
-  'lift express pipes food flats tower market cinema repair flats'
+  'fresh quay workshop orchid cargo market flats arcade museum lift',
+  'parcel expo store repair bath food hotelLift block movies flats',
+  'port station depot subway cargo aquarium express campus fresh games',
+  'hotelLift doctors bath bookstore flats tower arcade cinema workshop flats'
 ].join(' ').split(' ');
 const palette=[0xd8d8d4,0x423b48,0x376384,0x9caeb1,0x7d1b2e,0xeae0d2,0x454b56,0x577168,0xb38460,0x95b9bb,0x9eac8e,0xc7becf];
 export function arrange(i,route,parked,fixtures,site){

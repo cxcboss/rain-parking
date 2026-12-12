@@ -23,9 +23,9 @@ try{
   await shot('home');
   await p.keyboard.press('b');await id('stages').waitFor();
   await shot('list');
-  assert.equal(await read('completed'),'0 / 10');
+  assert.equal(await read('completed'),'0 / 15');
   await click('dailyTab');assert.equal(await read('completed'),'0 / 60');
-  await click('raceTab');assert.equal(await p.locator('.stage:visible').count(),10);
+  await click('raceTab');assert.equal(await p.locator('.stage:visible').count(),15);
   await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+800)));
   for(const [i,moves] of races.entries()){
     if(i)await click('choose');
@@ -34,20 +34,21 @@ try{
     if(i===2||i===3){await p.keyboard.press('c');await tick(40)}
     if(i===4){await p.keyboard.press('c');await tick(40)}
     if(i===7)await shot('gate');
+    if(i>9)await shot('approach-'+(i+1));
     const held=new Set();
     for(const [d,s,t] of moves){
       const keys=new Set([d?'w':null,s>0?'d':s<0?'a':null].filter(Boolean));
       for(const k of held)if(!keys.has(k)){await p.keyboard.up(k);held.delete(k)}
       for(const k of keys)if(!held.has(k)){await p.keyboard.down(k);held.add(k)}
       await tick(t);
-      if(s&&i===5)await shot('turn');
+      if(s&&i===5&&moves[0][2]===t)await shot('turn');
     }
     assert.ok(await id('results').isVisible(),'race '+(i+1));
     assert.equal(await read('headline'),'抢位成功','race '+(i+1));
-    assert.equal(await id('next').isVisible(),i!==9);
+    assert.equal(await id('next').isVisible(),i!==14);
   }
   await shot('won');await click('choose');
-  assert.equal(await read('completed'),'10 / 10');
+  assert.equal(await read('completed'),'15 / 15');
   await click('race03');await tick(400);
   await p.keyboard.press('f');await tick(120);
   const first=await read('beacon');await p.keyboard.press('f');await tick(120);
@@ -62,5 +63,5 @@ try{
   await click('levels');await click('browse');await click('dailyTab');await click('stage02');await tick(120);
   assert.equal(await read('goal'),'倒入');
   assert.deepEqual(errors,[]);
-  console.log(tag,'PASS race 10/10, two series, hint, loss, pause and retry',base);
+  console.log(tag,'PASS race 15/15, two series, hint, loss, pause and retry',base);
 }finally{await browser.close()}

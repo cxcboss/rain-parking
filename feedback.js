@@ -1,6 +1,6 @@
 // A single tactile channel. A proximity pulse must never cancel an impact.
 const patterns={
-  tap:10,center:12,lock:22,shift:[13,35,13],reject:[24,38,24],
+  tap:12,steer:19,forward:29,reverse:[18,32,22],brake:36,center:12,lock:22,shift:[13,35,13],reject:[24,38,24],
   scrape:[18,24,18,24,18],hit:[88,42,46],near:12,close:25,park:[18,70,36]
 };
 export class Feedback{
@@ -24,17 +24,24 @@ export class Feedback{
       this.priority=priority;
     }catch{} // Some embedded browsers expose the API but deny the call.
   }
+  press(id){
+    const name=({forward:'forward',gas:'forward',reverse:'reverse',pressure:'brake',brake:'brake',
+      left:'steer',right:'steer',wheel:'steer'})[id]||'tap';
+    // A second finger must still register while a radar or steering pulse is active.
+    if(this.priority===3)this.busy=0;
+    this.pulse(name,3);
+  }
   stop(){
     if(this.enabled&&performance.now()<this.busy)try{this.device.vibrate(0)}catch{}
     this.busy=0;this.armed=this.lock=false;
   }
-  sync(g){
+  sync(g,real=false){
     if(!this.enabled)return;
     const turn=g.steer/g.spec.maxSteer,a=Math.abs(turn);
     if(g.strikes>this.strikes)this.pulse(g.heavy||g.hit?.kind==='person'?'hit':'scrape',5);
     else if(g.state==='won'&&this.last!==g.state)this.pulse('park',4);
     else if(!g.ended){
-      if(g.gear!==this.gear)this.pulse('shift',3);
+      if(g.gear!==this.gear&&real)this.pulse('shift',3);
       if(a>.99&&!this.lock){this.lock=true;this.pulse('lock',2)}
       if(a<.87)this.lock=false;
       if(this.armed&&(a<.025||turn*this.turn<0)){this.pulse('center',2);this.armed=false}

@@ -1,16 +1,30 @@
+import {point} from './display.js';
+import {clip} from './lot.js';
 import {cars,vehicle} from './vehicles.js';
 import {button,el,icon,input} from './controls.js';
 
-const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a','#13969a'];
-const names=['落日橙','珍珠白','曜石黑','朱砂红','海湾蓝','松石绿','樱花粉','雾紫','柠檬黄','钛灰','海湾青'];
+const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a','#13969a','#466ba2','#6b373d','#5a5047','#cfb28b'];
+const names=['落日橙','珍珠白','曜石黑','朱砂红','海湾蓝','松石绿','樱花粉','雾紫','柠檬黄','钛灰','海湾青','雾霾蓝','酒红','可可棕','香槟金'];
 const panels=[
   ['paint','车漆',colors],['rim','轮毂',['切削十辐','熏黑五辐','古铜密辐','白色六辐']],
   ['sticker','贴纸',['无','赛道 07','城市俱乐部','临时停车']],['kit','套件',['原厂','前铲 · 尾翼']],
   ['finish','漆面',['金属漆','珍珠漆','缎面漆']],['plate','车牌',[]],
-  ['trim','内饰',colors],['wheel','方向盘',colors],['charm','挂件',['无','福字结','招财猫']]
+  ['trim','内饰',colors],['wheel','方向盘',colors],['charm','挂件',['无','福字结','招财猫','小橘灯','平安牌']],
+  ['light','氛围灯',['关闭','冰蓝','暮紫','暖橙','薄荷绿','玫红']],['caliper','卡钳',colors]
 ];
+const styles=[
+  ['原厂',null],
+  ['海盐汽水',[0x58b7bc,0,1,0,0,'#d5caba','#223035',2,1,'#f3891a']],
+  ['夜跑',[0x25293c,1,2,2,1,'#654371','#171d25',0,2,'#9486b8']],
+  ['赛道日',[0xda3434,3,0,1,1,'#69272f','#171d25',0,5,'#e9ca3e']],
+  ['复古拉力',[0x295749,2,0,1,1,'#ac724a','#5a3726',4,3,'#d09037']],
+  ['奶油橘',[0xf4d798,3,1,0,0,'#d98859','#84624e',3,3,'#f3891a']],
+  ['春日限定',[0xdf91ae,0,1,0,0,'#dfbabd','#e5d8cc',2,4,'#d090ab']],
+  ['买菜专用',[0x8d9b7f,1,2,3,0,'#948071','#171d25',1,0,'#171d25']]
+];
+const parts=['paint','rim','finish','sticker','kit','trim','wheel','charm','light','caliper'];
 const plateValue=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9\u3400-\u9fff]/g,'').slice(0,8);
-const defaults={finish:0,plate:'沪AD52186',paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1};
+const defaults={finish:0,plate:'沪AD52186',paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1,light:0,caliper:'#ef4419'};
 const keyFor=id=>id==='gt'?'car':'car.'+id;
 function load(read,spec){
   const config={...defaults,model:spec.id,paint:spec.paint,rim:spec.rim,plate:spec.drive==='ev'?defaults.plate:'沪A'+(18392+cars.indexOf(spec)*710)};
@@ -26,16 +40,22 @@ function load(read,spec){
 }
 export function garage(read,save,onPreview,close,audition){
   const config=load(read,vehicle(read('vehicle','gt')));
-  let tab=-1,orbit=2.37,drag=null,initial=config.model,active=false,real=false;
+  let tab=-1,initial=config.model,active=false,real=false;
   const drafts=new Map();
-  const shop=el('shop');
-  const groups=[['tabmodel','选车',-1],['exterior','外观',0],['interior','内饰',6]].map(([id,title,i])=>
+  const shop=el('shop'),view={orbit:2.37,zoom:1,elevation:.203};
+  const spin=inspection(el('orbit'),view,()=>onPreview(config,false,view,true));
+  const groups=[['tabmodel','选车',-1],['looks','搭配',-2],['exterior','外观',0],['interior','内饰',6]].map(([id,title,i])=>
     button('tabs',id,title,title,'secondary',()=>select(i)));
   button('shopActions','cancelShop','取消','取消','secondary',()=>close(false));
   button('shopActions','finish','保存','保存','primary',()=>close(true));
   const tabs=panels.map(([key,title],i)=>button('subtabs','tab'+key,title,title,'secondary',()=>select(i)));
-  button('angles','before','向左旋转',icon('left'),'ghost',()=>{orbit-=Math.PI/4;preview()});
-  button('angles','after','向右旋转',icon('right'),'ghost',()=>{orbit+=Math.PI/4;preview()});
+  button('angles','before','向左旋转',icon('left'),'ghost',()=>spin.step(-1));
+  button('angles','after','向右旋转',icon('right'),'ghost',()=>spin.step(1));
+  const undo=button('angles','undo','撤销本车改动',icon('undo'),'ghost',()=>{
+    drafts.delete(config.model);
+    Object.assign(config,load(read,vehicle(config.model)));
+    select(tab);
+  });
   let demoTimers=[];
   const listen=button('angles','listen','试听行车声、雷达和喇叭',icon('sound')+'试听','secondary',()=>{
     stopLabel();audition(config.model);
@@ -48,29 +68,8 @@ export function garage(read,save,onPreview,close,audition){
     demoTimers.forEach(t=>clearTimeout(t));demoTimers=[];
     listen.innerHTML=icon('sound')+'试听';
   }
-  const inside=()=>tab>=0&&['trim','wheel','charm'].includes(panels[tab][0]);
-  const outside=e=>{
-    const r=shop.getBoundingClientRect();
-    return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
-  };
-  shop.addEventListener('pointerdown',e=>{
-    if(e.target!==shop||!outside(e)||e.button!==0||drag)return;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:orbit,moved:false};
-    shop.setPointerCapture(e.pointerId);
-  });
-  shop.addEventListener('pointermove',e=>{
-    if(e.pointerId!==drag?.id)return;
-    const dx=e.clientX-drag.x;
-    if(Math.hypot(dx,e.clientY-drag.y)>5)drag.moved=true;
-    if(!drag.moved||inside())return;
-    orbit=drag.angle-dx*2*Math.PI/Math.max(240,el('game').clientWidth);
-    onPreview(config,false,orbit,true);
-  });
-  shop.addEventListener('pointerup',e=>{
-    if(e.pointerId!==drag?.id)return;
-    drag=null;
-  });
-  shop.addEventListener('lostpointercapture',()=>{drag=null});
+  const interior=i=>i>=0&&['trim','wheel','charm','light'].includes(panels[i][0]);
+  const inside=()=>interior(tab);
   function preview(){
     stopLabel();
     const spec=vehicle(config.model),interior=inside();
@@ -82,18 +81,45 @@ export function garage(read,save,onPreview,close,audition){
     el('swapNotice').hidden=!active||initial===config.model;
     const action=initial===config.model?'保存':active?'换车并重开':'使用这辆车';
     el('finish').textContent=action;el('finish').setAttribute('aria-label',action);
-    el('angles').hidden=interior;
-    onPreview(config,interior,orbit);
+    undo.disabled=!drafts.has(config.model);
+    listen.hidden=interior;
+    el('before').hidden=el('after').hidden=interior;
+    spin.enabled=!interior;
+    onPreview(config,interior,view);
   }
   function select(i){
-    tab=i;
-    groups.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===(i===-1?0:inside()?2:1))));
-    el('subtabs').hidden=i===-1;
-    tabs.forEach((b,j)=>{b.hidden=(j>=6)!==inside();b.setAttribute('aria-pressed',String(i===j))});
+    spin.stop();tab=i;
+    shop.dataset.page=i===-1?'cars':i===-2?'styles':inside()?'cabin':'body';
+    groups.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===(i===-1?0:i===-2?1:inside()?3:2))));
+    el('subtabs').hidden=i<0;
+    tabs.forEach((b,j)=>{b.hidden=interior(j)!==inside();b.setAttribute('aria-pressed',String(i===j))});
     const row=el('choices');
     row.replaceChildren();row.scrollLeft=row.scrollTop=0;
     row.classList.toggle('fleet',i===-1);
     row.classList.toggle('palette',panels[i]?.[2]===colors);
+    row.classList.toggle('styles',i===-2);
+    row.classList.toggle('license',panels[i]?.[0]==='plate');
+    if(i===-2){
+      spin.reset();
+      const factory=load(()=> '{}',vehicle(config.model));
+      const choices=styles.map(([label,data])=>{
+        const preset={...factory,plate:config.plate};
+        if(data)parts.forEach((k,j)=>preset[k]=data[j]);
+        return {label,preset};
+      });
+      const list=choices.map(({label,preset},n)=>{
+        const b=button('choices','style'+n,label,'<span aria-hidden="true"><i></i><i></i><i></i></span>'+label,'secondary',()=>{
+          Object.assign(config,preset);drafts.set(config.model,{...config});mark();preview();
+        },'stylePick');
+        const chips=b.querySelectorAll('i');
+        ['#'+preset.paint.toString(16).padStart(6,'0'),preset.trim,preset.caliper].forEach((color,k)=>chips[k].style.backgroundColor=color);
+        return b;
+      });
+      function mark(){
+        list.forEach((b,n)=>b.setAttribute('aria-pressed',String(parts.every(k=>choices[n].preset[k]===config[k]))));
+      }
+      mark();preview();return;
+    }
     if(i===-1){
       const buttons=cars.map(v=>button('choices','model-'+v.id,v.name+' '+v.style,
         profile(v,drafts.get(v.id)||load(read,v))+'<span><strong>'+v.name+'</strong><small>'+v.style+'</small></span>','secondary',()=>{
@@ -123,7 +149,7 @@ export function garage(read,save,onPreview,close,audition){
     if(key==='plate'){
       const plate=input(row,'customPlate','自定义车牌','text',config.plate);
       const tip=document.createElement('small');
-      tip.id='plateTip';tip.textContent='最多 8 位，可输入汉字、字母和数字。';
+      tip.id='plateTip';tip.textContent='最多 8 位汉字、字母或数字';
       row.append(tip);plate.setAttribute('aria-describedby',tip.id);
       plate.maxLength=12;plate.autocomplete='off';plate.spellcheck=false;
       function edit(){
@@ -134,25 +160,28 @@ export function garage(read,save,onPreview,close,audition){
       plate.addEventListener('compositionend',edit);
       plate.addEventListener('blur',()=>{edit();plate.value=config.plate});
       plate.addEventListener('keydown',e=>{if(!e.isComposing&&e.key==='Enter')plate.blur()});
-      orbit=0;
+      spin.reset(0);
     }
     if(items===colors){
       const value=key==='paint'?'#'+config.paint.toString(16).padStart(6,'0'):config[key];
       const custom=input(row,'customColor','自定义'+title,'color',value);
       custom.addEventListener('input',()=>change(key==='paint'?parseInt(custom.value.slice(1),16):custom.value));
     }
-    if(i===1)orbit=1.35;else if(i===2)orbit=-1.13;else if(i===3)orbit=-.62;
+    if(key==='rim'||key==='caliper')spin.reset(1.35);
+    else if(key==='sticker')spin.reset(-1.13);
+    else if(key==='kit')spin.reset(-.62);
+    else if(key==='paint'||key==='finish')spin.reset();
     update();preview();
     tabs[i].scrollIntoView?.({block:'nearest',inline:'nearest'});
   }
   let original;
-  return {config,
+  return {config,spin,
     open(inRound,realMode){
-      real=realMode;active=inRound;initial=config.model;original={...config};drafts.clear();orbit=2.37;
+      real=realMode;active=inRound;initial=config.model;original={...config};drafts.clear();spin.reset();
       shop.showModal();select(-1);groups[0].focus({preventScroll:true});
     },
     resolve(commit){
-      drag=null;stopLabel();
+      spin.stop();stopLabel();
       if(commit){
         save('vehicle',config.model);
         for(const [id,data] of drafts)save(keyFor(id),JSON.stringify(data));
@@ -160,6 +189,80 @@ export function garage(read,save,onPreview,close,audition){
       drafts.clear();
     }
   };
+}
+
+// Pointer samples update the desired pose only. The game submits at most
+// one frame per display refresh, including momentum after a quick swipe.
+function inspection(surface,view,changed){
+  const touches=new Map(),reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let velocity=0,last=0,width=1,height=1,tap=null;
+  function stop(){velocity=0;touches.clear();tap=null}
+  function reset(orbit=2.37){
+    stop();view.orbit=orbit;view.zoom=1;view.elevation=.203;
+  }
+  function zoom(scale){view.zoom=clip(view.zoom*scale,.85,1.8);changed()}
+  function distance(){
+    const [a,b]=touches.values();
+    return Math.max(8,Math.hypot(b.x-a.x,b.y-a.y));
+  }
+  surface.addEventListener('pointerdown',e=>{
+    if(!controls.enabled||e.button!==0||touches.size>=2)return;
+    const {clientX:x,clientY:y}=point(e);
+    width=Math.max(200,surface.clientWidth);height=Math.max(160,surface.clientHeight);
+    velocity=0;
+    touches.set(e.pointerId,{x,y,t:e.timeStamp,d:0});
+    if(touches.size===2)for(const finger of touches.values())finger.d=Infinity;
+    surface.setPointerCapture(e.pointerId);
+  });
+  surface.addEventListener('pointermove',e=>{
+    const t=touches.get(e.pointerId);
+    if(!t)return;
+    const {clientX:x,clientY:y}=point(e),dx=x-t.x,dy=y-t.y;
+    const old=touches.size===2?distance():0,ms=Math.max(4,e.timeStamp-t.t);
+    t.x=x;t.y=y;t.t=e.timeStamp;t.d+=Math.hypot(dx,dy);
+    if(old){zoom(distance()/old);return}
+    const angle=dx*4.35/width;
+    view.orbit+=angle;view.elevation=clip(view.elevation+dy*.78/height,.045,.64);
+    const v=clip(angle*1000/ms,-7,7);
+    velocity+=(v-velocity)*(1-Math.exp(-ms/26));
+    changed();
+  });
+  function release(e){
+    const t=touches.get(e.pointerId);
+    if(!t)return;
+    touches.delete(e.pointerId);
+    if(e.type!=='pointerup'||touches.size||reduce?.matches||e.timeStamp-t.t>65||t.d<6)velocity=0;
+    if(t.d<6&&e.type==='pointerup'){
+      if(tap&&e.timeStamp-tap.t<310&&Math.hypot(t.x-tap.x,t.y-tap.y)<28){reset();changed();return}
+      tap={x:t.x,y:t.y,t:e.timeStamp};
+    }else tap=null;
+    if(velocity){last=performance.now();changed()}
+  }
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(type,release);
+  surface.addEventListener('wheel',e=>{
+    if(!controls.enabled)return;
+    e.preventDefault();velocity=0;
+    zoom(Math.exp(-clip(e.deltaY*(e.deltaMode?16:1),-180,180)*.0017));
+  },{passive:false});
+  window.addEventListener('blur',stop);
+  const controls={enabled:true,reset,stop,
+    step(dir){if(controls.enabled){stop();view.orbit+=dir*Math.PI/4;changed()}},
+    key(code){
+      if(!controls.enabled)return false;
+      if(code==='Digit0'){reset();changed()}
+      else if(code==='Equal'||code==='Minus')zoom(code==='Equal'?1.13:1/1.13);
+      else return false;
+      return true;
+    },
+    coast(now){
+      if(touches.size||!velocity)return;
+      const decay=Math.exp(-Math.max(0,now-last)/128);
+      last=now;view.orbit+=velocity*.128*(1-decay);velocity*=decay;
+      if(Math.abs(velocity)<.025)velocity=0;
+      changed();
+    }
+  };
+  return controls;
 }
 
 // Distinct roof lines also identify a vehicle without relying on paint colour.

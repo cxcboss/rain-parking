@@ -2,10 +2,10 @@ import {LINE_WIDTH,PI,planters,rnd} from './lot.js';
 
 // Shared metres-to-texels transform for the ground shader and Canvas recovery.
 export function pavement(route){
-  const canvas=document.createElement('canvas'),size=2048,k=size/25.6;
-  canvas.width=canvas.height=size;
+  const canvas=document.createElement('canvas'),size=route.lane?1024:2048,k=size/25.6;
+  canvas.width=size;canvas.height=route.lane?4096:size;
   const c=canvas.getContext('2d',{alpha:false}),random=rnd(662+Number(route.number)*193);
-  c.setTransform(k,0,0,k,12.8*k,14*k);
+  c.setTransform(k,0,0,k,12.8*k,(route.lane?90.8:14)*k);
   const {site,bay,paint,place}=route,mall=site==='mall',old=site==='old',lift=site==='lift',curb=site==='curb';
   const white=old?'#e0d9ba':'#fffdf0',yellow='#f4b939',asphalt=place.key==='garden'?'#817f75':place.key==='quay'?'#72787b':'#65666a';
   const rect=(x,z,w,l,color)=>{c.fillStyle=color;c.fillRect(x,z,w,l)};
@@ -168,14 +168,50 @@ export function pavement(route){
       for(let j=-5;j<=5;j++)rect(x+.081*j-.012,z-.166,.024,.332,'#87867e');
     }
   }
+  if(route.lane){
+    rect(-13,-91,26,78,asphalt);
+    const random=rnd(792+Number(route.number));
+    for(let i=0;i<780;i++){
+      const x=random()*23-11.5,z=-14-random()*74;
+      rect(x,z,.06+random()*.2,.025+random()*.14,i%2?'#88878834':'#28252622');
+    }
+    for(const s of [-1,1]){
+      line(11.18*s,place.front,11.18*s,-12.72,.12,yellow);
+      for(let z=place.front+2;z< -12;z+=7){
+        rect(10.87*s-.15,z,.31,.82,'#34383a');
+        for(let i=0;i<8;i++)rect(10.87*s-.14,z+i*.1,.29,.033,'#a4a09a');
+      }
+    }
+    const waypoints=[...route.lane,[0,-10,4.6]];
+    for(const [i,[x,z,half]] of route.lane.entries()){
+      const [u,v]=waypoints[i+1],start=i?z:z+5;
+      for(const s of [-1,1]){
+        const edge=x+half*s;
+        line(edge,start-2.8,edge,start+2.8,.12,yellow);
+        for(let j=0;j<4;j++)line(edge,start-2.84-j*.42,edge+s*(j+1)*.47,start-2.84,.099,yellow);
+      }
+      const heading=Math.atan2(u-x,start-v);
+      local({x:x+(u-x)*.24,z:start+(v-start)*.29,a:heading},()=>arrow(0,0,1.61,white));
+      if(i===0)local({x,z:start-1.66,a:PI},()=>label('入口',0,0,.57));
+      else local({x,z:start-.58,a:PI},()=>label(i%2?'慢 行':'P  ↑',0,0,.68));
+    }
+    for(const o of route.actors)if(o.crossing){
+      for(let k=-9;k<=9;k++)rect(k*.82-.23,o.z-1.02,.46,2.04,'#eee9d9');
+      line(-7.88,o.z-1.91,7.88,o.z-1.91,.18,white);
+    }
+    for(const o of route.parked)if(o.roadside){
+      c.lineWidth=.08;c.strokeStyle=white;c.strokeRect(o.x-2.6,o.z-1.26,5.2,2.52);
+    }
+  }
   if(route.race){
-    const x=route.start.x;
+    const x=route.lane?0:route.start.x;
     for(const d of [-1,1]){
       local({x:6.8*d,z:d<0?-5.57:-5.96,a:-d*PI/2},()=>arrow(0,0,1.1,white));
       line(d*5.54,-12.8,d*5.54,-9.15,.09,yellow);
     }
     local({x,z:-8.35,a:PI},()=>{arrow(0,0,1.1,white);label('入 口',0,1.25,.46)});
     for(const o of route.parked){
+      if(o.roadside)continue;
       c.strokeStyle=white;c.lineWidth=.08;c.strokeRect(o.x-1.22,-.05,2.44,5.27);
     }
   }else if(!route.uturn){
@@ -195,7 +231,7 @@ export function pavement(route){
       const z=-12.75+2.94*i;
       line(4.64*s,z,10.42*s,z,.08,white);line(4.64*s,z-.25,4.64*s,z+.25,.08,white);
     }
-    local({x:0,z:-3.13,a:PI},()=>label('此 路 不 通',0,0,.65,yellow));
+    local({x:0,z:-3.13,a:PI},()=>label('减 速 慢 行',0,0,.65,yellow));
     local({x:0,z:-6,a:PI},()=>arrow(0,0,1.44,white));
   }
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;

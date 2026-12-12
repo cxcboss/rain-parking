@@ -4,8 +4,10 @@ import {cars,vehicle} from '../vehicles.js';
 import {Drive,inspect,rnd,bodyWidth} from '../lot.js';
 import {STAGES,fleet} from '../levels.js';
 import {touring} from '../mesh.js';
-import {motorData,radarNotes} from '../powertrain.js';
+import {following} from '../menu.js';
+import {motorData,motorLevel,motorRate,radarNotes} from '../powertrain.js';
 import {Bystanders} from '../comments.js';
+import {accessRoad} from '../district.js';
 import {streetscape} from '../streetscape.js';
 import {Feedback} from '../feedback.js';
 import {sequence} from './routes.mjs';
@@ -36,7 +38,7 @@ test('all traffic families playable, with unique handling, motors, radar and hor
   assert.equal(motors.size,12);assert.equal(tones.size,12);
 });
 
-test('840 car and stage combinations start clear and fit every target before moving traffic',()=>{
+test('900 car and stage combinations start clear and fit every target before moving traffic',()=>{
   for(const [i,r] of STAGES.entries())for(const v of cars){
     const g=new Drive(i,rnd(34),v.id),label=v.id+' '+r.name;
     assert.ok(g.near.d>.008,label);
@@ -85,7 +87,7 @@ test('all coachwork, glass, bonnets, accessories and surroundings fit indexed We
     const model=touring(v,{paint:v.paint,kit,sticker:2});
     for(const mesh of Object.values(model))check(mesh,v);
   }
-  for(const r of STAGES)check(streetscape(r));
+  for(const r of STAGES){check(streetscape(r));if(r.lane)check(accessRoad(r))}
 });
 
 test('local remarks need a witness, skip occluded people and have a cooldown',()=>{
@@ -107,4 +109,18 @@ test('tactile priority, return through centre, mute and unsupported devices',()=
   f.pulse('hit',5);f.pulse('tap');assert.deepEqual(pulses.at(-1),[88,42,46]);
   f.stop();assert.equal(pulses.at(-1),0);f.enabled=false;f.pulse('lock');assert.equal(pulses.length,3);
   const none=new Feedback(true,{});assert.equal(none.enabled,false);none.sync(g);
+});
+
+test('electric cars have no idling loop and the approach keeps raising pitch above parking speed',()=>{
+  for(const v of cars){
+    assert.equal(motorLevel(v,0,1)===0,v.drive==='ev');
+    assert.ok(motorLevel(v,.25,.6)>0);
+    assert.ok(motorRate(v,3.85,.4)>motorRate(v,1.55,.4));
+  }
+});
+test('scene playlists stay in the selected location and end at the last matching number',()=>{
+  for(const race of [false,true])for(const site of ['all','mall','curb','old','lot','lift']){
+    const indices=STAGES.flatMap((r,i)=>!!r.race===race&&(site==='all'||site===r.site)?[i]:[]);
+    for(const [n,i] of indices.entries())assert.equal(following(i,site),indices[n+1]??-1);
+  }
 });

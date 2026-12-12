@@ -10,13 +10,58 @@ const heats=[
   ['等位还是换位','old','repair','dusk',-.76,[-1,0,1],1.96,1.92,1,-1,null],
   ['露天三岔口','lot','garden','day',1.21,[-1,0,1],1.93,2.01,null,-1,null],
   ['地下末班场','mall','tower','night',-2.18,[-1,0,1],2.03,2.14,1,0],
-  ['全场只剩俩','lot','market','night',2.08,[0,1],2.26,2.16,null,0,null]
+  ['全场只剩俩','lot','market','night',2.08,[0,1],2.26,2.16,null,0,null],
+  ['北门回家','lot','estate','day',0,[0,1],1.57,1.72],
+  ['放学高峰','lot','campus','dusk',0,[-1,0],1.82,1.68],
+  ['快递穿梭','lot','parcel','day',0,[0,1],1.89,1.88,1],
+  ['喜宴散场','lot','hotel','night',0,[-1,0,1],2.03,1.99,null,-1],
+  ['终场哨响','lot','games','dusk',0,[-1,0,1],2.09,2.18,1,-1]
 ];
+
+// Each row describes the gate and the centres of the gaps between the
+// landscaped islands. Cross traffic uses the streets between those blocks.
+const drives=[
+  [[0,-58,2.8],[3.9,-39,3.65],[-3.5,-23,3.7]],
+  [[-2,-67,2.6],[-4.7,-50,3.15],[4.2,-33,3.35],[1.5,-20,3.1]],
+  [[4,-74,2.8],[4,-56,3.05],[-4.7,-39,3.1],[3.6,-22,3.35]],
+  [[-3,-76,2.6],[3.7,-58,3.25],[-4,-43,2.95],[4.2,-26,3.05]],
+  [[1,-85,2.55],[-4,-68,2.9],[4.2,-52,3.05],[-4,-36,2.88],[2.7,-21,2.95]]
+];
+function neighbourhood(r,j,fleet){
+  const lane=drives[j],first=lane[0];
+  r.lane=lane;r.place.front=first[1]-4.3;r.start={x:first[0],z:first[1],a:pi};
+  r.limit=54+j*5;
+  for(const o of r.actors)if(o.rival||o.leaving)o.local=true;
+  for(const [i,[x,z,half]] of lane.entries()){
+    const gate=i===0,cz=gate?z+5:z,depth=gate?3.35:i%2?5.3:4.25;
+    for(const side of [-1,1]){
+      const edge=x+side*half,end=side*11.36;
+      r.fixtures.push({kind:'island',x:(edge+end)*.5,z:cz,width:Math.abs(end-edge),length:depth,a:0,
+        edge,side,gate,garden:!gate});
+    }
+    const next=lane[i+1];
+    if(!next)continue;
+    const crossing=(cz+next[1])*.5;
+    if(i===1||j===4&&i===3){
+      const d=j%2?-1:1,type=j===2?'van':j===4?'taxi':'sedan';
+      r.actors.push({type,...fleet[type],x:-d*8.4,z:crossing,a:d*pi/2,toX:d*8.43,toZ:crossing,
+        speed:2.6+j*.19,color:j===2?0xf1e8db:0x4b82aa,plate:14+i,delay:i===3?8.5:2.25+j*.24});
+    }else{
+      const d=(i+j)%2?1:-1;
+      r.actors.push({x:-d*5.5,z:crossing,a:d*pi/2,toX:d*7.9,toZ:crossing,
+        speed:1.36+.11*j,delay:i?6.3+j*.37:0,crossing:true});
+    }
+    const type=['mini','coupe','mpv','trail','suv'][(i+j)%5],side=i%2?-1:1;
+    const model=fleet[type];
+    r.parked.push({x:side*8.78,z:crossing+(i?2.56:1.94),a:side*pi/2,type,...model,
+      plate:19+i,color:[0xca8141,0xae3642,0x425963,0xe8decf][i],wear:.25,roadside:true});
+  }
+}
 const pitch=3.24,pi=Math.PI;
 export function contests(fleet,sites,arrange){
   return heats.map(([name,site,venue,light,x,slots,left,right,exit,third,pinch],i)=>{
     const number=String(i+1).padStart(2,'0');
-    const bays=slots.map(k=>({x:k*pitch,z:2.59,a:pi,half:1.25-.01*i,halfL:2.65-.015*i,mark:'P0'+(k+2)}));
+    const bays=slots.map(k=>({x:k*pitch,z:2.59,a:pi,half:1.25-.01*Math.min(9,i),halfL:2.65-.015*Math.min(9,i),mark:'P0'+(k+2)}));
     const bay=bays.reduce((a,b)=>Math.abs(a.x-x)<=Math.abs(b.x-x)?a:b);
     const parked=[],actors=[],fixtures=[],cones=[];
     for(let k=-3;k<=3;k++){
@@ -47,7 +92,7 @@ export function contests(fleet,sites,arrange){
     if(i===2||i===5||i===8)actors.push({x:6.72,z:-1.15,a:-pi/2,toX:4.63,toZ:-1.15,speed:1.32,delay:.12});
     const race={venue,name},place=arrange(i,{site,race},parked,fixtures,sites[site]);
     // Service areas take real parking bays, keeping the cross aisles clear.
-    const service=[[-2],[2,-3],[-2],[2],[-3,3],[-2],[2,-3],[-2,2],[3],[-1,-2,3]][i];
+    const service=[[-2],[2,-3],[-2],[2],[-3,3],[-2],[2,-3],[-2,2],[3],[-1,-2,3]][i]||[i%2?-2:2];
     for(const k of service){
       const idx=parked.findIndex(o=>o.x===k*pitch);
       if(idx<0)continue;
@@ -63,9 +108,11 @@ export function contests(fleet,sites,arrange){
       actors.push({...van,type:'van',...fleet.van,a:0,toX:van.x,toZ:.94,
         speed:1.07,delay:1.18,feint:true});
     }
-    return {race,site,name,number,light,mark:bay.mark,place,paint:1,dir:1,goal:'抢车位',
+    const route={race,site,name,number,light,mark:bay.mark,place,paint:1,dir:1,goal:'抢车位',
       limit:32-i,street:false,start:{x,z:-10.29,a:pi},bay,bays,posts:[[-11.12,-.46],[11.12,-.46]],
       parked,actors,fixtures,cones};
+    if(i>=10)neighbourhood(route,i-10,fleet);
+    return route;
   });
 }
 
@@ -83,7 +130,7 @@ export function newContest(g){
     o.committed=true;o.tangent=o.radius=o.arcEnd=0;
     o.finish=o.target.bay.z-o.sz;
   }
-  return {rivals,bays,left:bays.length};
+  return {rivals,bays,left:bays.length,arrival:g.route.lane?null:0};
 }
 const {abs,min,max,sin,cos,hypot}=Math;
 function choose(g,o){

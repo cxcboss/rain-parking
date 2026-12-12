@@ -1,3 +1,4 @@
+import {point} from './display.js';
 import {button,icon,el} from './controls.js';
 
 // The title screen shares the running car, save slots and settings. Only
@@ -24,12 +25,12 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
   const canvas=el('street');
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||!el('game').classList.contains('atHome'))return;
-    drag={id:e.pointerId,x:e.clientX};canvas.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:point(e).clientX};canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerId!==drag?.id)return;
-    rotate((drag.x-e.clientX)*Math.PI*2/Math.max(320,canvas.clientWidth));
-    drag.x=e.clientX;
+    rotate((drag.x-point(e).clientX)*Math.PI*2/Math.max(320,canvas.clientWidth));
+    drag.x=point(e).clientX;
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
   const menu=[play,rush,pick,car];
@@ -39,7 +40,7 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
       el('playLabel').textContent=label;play.setAttribute('aria-label',label);
       el('wins').textContent=count;el('total').textContent='/ '+total;
       el('homeNumber').textContent=(route.race?'抢车位 ':'第 ')+route.number+' 关';
-      el('homePlace').textContent=route.place.label+' · '+route.name;
+      el('homePlace').textContent=route.place.label;
       el('homePlate').textContent=plate.length>2?plate.slice(0,2)+'·'+plate.slice(2):plate;
       el('modeLabel').textContent=real?'真实模式':'简易模式';
       toggle.setAttribute('aria-label',el('modeLabel').textContent+'，切换驾驶模式');

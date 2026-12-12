@@ -13,14 +13,16 @@ export class Plan{
     this.canvas.width=Math.round(w*this.s);this.canvas.height=Math.round(h*this.s);
   }
   draw(g,dt,t){
-    const {w,h,s,c}=this,q=g.car,look=.38;
+    const {w,h,s,c}=this,q=g.car,look=g.route.lane&&!g.hint?Math.min(.38,3/Math.max(1,g.route.bay.z-q.z)):.38;
     const {bay,parked,cones,fixtures}=g.route,{spec}=g;
-    if(this.route!==g.route){this.route=g.route;this.road=pavement(g.route)}
+    const key=g.route.race||g.route;
+    if(this.route!==key){this.route=key;this.road=pavement(g.route)}
     c.setTransform(s,0,0,s,0,0);c.fillStyle='#162936';c.fillRect(0,0,w,h);c.save();
-    const k=Math.min(w/Math.max(8.85,Math.abs(q.x-bay.x)*1.4+7.7),h/Math.max(13,Math.abs(q.z-bay.z)*1.5+9.8));
+    const k=g.route.lane&&!g.hint?Math.min(w/15,h/22):Math.min(w/Math.max(8.85,Math.abs(q.x-bay.x)*1.4+7.7),h/Math.max(13,Math.abs(q.z-bay.z)*1.5+9.8));
     c.translate(w*.5,h*.44); c.scale(k,k);c.translate(-q.x*(1-look)-bay.x*look,-q.z*(1-look)-bay.z*look);
     this.pin=(x,z)=>[w*.5+k*(x-q.x*(1-look)-bay.x*look),h*.44+k*(z-q.z*(1-look)-bay.z*look)-k*.42,1];
-    c.drawImage(this.road,-12.8,-14,25.6,25.6);
+    if(g.route.lane)c.drawImage(this.road,-12.8,-90.8,25.6,102.4);
+    else c.drawImage(this.road,-12.8,-14,25.6,25.6);
     const rect=(x,z,w,l,r,color)=>{
       c.beginPath();if(c.roundRect)c.roundRect(x-w*.5,z-l*.5,w,l,r);else c.rect(x-w*.5,z-l*.5,w,l);
       c.fillStyle=color;c.fill();
