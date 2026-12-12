@@ -1,0 +1,17 @@
+{
+  "name": "rain-parking",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8719 --bind 127.0.0.1",
+    "offline": "node tests/offline.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "browser": "node tests/browser.mjs",
+    "entry": "node tests/entry.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.57.0",
+    "@napi-rs/canvas": "^0.1.95",
+    "linkedom": "^0.18.12"
+  }
+}

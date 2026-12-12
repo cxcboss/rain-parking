@@ -3,7 +3,7 @@
 import {clip,rnd,abs,min,max} from './lot.js';
 export class Sound{
   constructor(muted){this.muted=muted;this.live=true;this.rand=rnd(18661);this.reset()}
-  reset(){this.next=0;this.dropAt=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
+  reset(){this.strikes=0;this.next=0;this.dropAt=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
   setMute(m){this.muted=m;this.level()}
   activate(){
     if(this.muted)return;
@@ -64,10 +64,20 @@ export class Sound{
     this.tone(154,41,.44,.34);this.tone(298,119,.23,.132,.052,'triangle');
   }
   sync(g){
-    if(!this.ctx||!this.live||this.muted)return;
+    if(!this.ctx||!this.live||this.muted){this.strikes=g.strikes;return}
     const t=this.ctx.currentTime,v=clip(abs(g.speed)/1.57);
+    if(g.strikes!==this.strikes){
+      this.strikes=g.strikes;
+      if(g.heavy)this.crush();
+      else{
+        const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),a=c.createGain();
+        s.buffer=this.noise;f.type='bandpass';f.frequency.value=1350;f.Q.value=.55;
+        a.gain.setValueAtTime(.12,t);a.gain.exponentialRampToValueAtTime(.0001,t+.29);
+        s.connect(f);f.connect(a);a.connect(this.master);s.start(t);s.stop(t+.31);
+        this.tone(334,183,.2,.075);
+      }
+    }
     if(g.state!==this.state){
-      if(g.state==='impact')this.crush();
       if(g.state==='expired'){this.tone(466,349,.39,.157);this.tone(311,233,.47,.145,.19)}
       if(g.state==='won'){
         [523.25,659.25,783.99,1046.5].forEach((hz,i)=>{
@@ -80,19 +90,19 @@ export class Sound{
     if((g.gear===-1||g.near.d<.86)&&!g.ended&&t>=this.next){
       const warn=clip((1.01-g.near.d)/.93);
       const hz=warn>.11?1075:794;
-      this.tone(hz,hz,.16,.122); this.tone(hz*2,hz*2,.11,.021);
+      this.tone(hz,hz,.16,warn>.11?.091:.061); this.tone(hz*2,hz*2,.11,.021);
       this.next=t+max(.183,.922-warn*.782);
     }
-    if(!g.ended&&g.seconds>56&&Math.floor(g.seconds)>Math.floor(this.last))this.tone(465,465,.14,.11);
+    if(!g.ended&&g.seconds>g.limit-5&&Math.floor(g.seconds)>Math.floor(this.last))this.tone(465,465,.14,.11);
     if(t>=this.dropAt){
       const hz=1360+this.rand()*960;
       this.tone(hz,hz*1.3,.06,.009+this.rand()*.012);
       this.dropAt=t+.075+this.rand()*.38;
     }
-    this.spray.setTargetAtTime(v*.087,t,.061);
+    this.spray.setTargetAtTime(v*(.074+.038*abs(g.steer)),t,.061);
     this.rolling.setTargetAtTime(v*.266,t,.085);
     for(const m of this.motor){
-      m.g.setTargetAtTime(v*(m.i?.021:.052),t,.048);
+      m.g.setTargetAtTime((g.ended?0:.008)+v*(m.i?.021:.052),t,.048);
       m.f.setTargetAtTime((68+54*v)*m.multiple,t,.09);
     }
     this.last=g.seconds;this.state=g.state;this.lastGear=g.gear;this.aligned=g.fit.inside;

@@ -1,4 +1,6 @@
-import {Drive,ROUTES,CAR,LIMIT,RAD,abs,min,max,clip} from './lot.js';
+import {ROUTES} from './levels.js';
+import {Cabin} from './cabin.js';
+import {Drive,CAR,RAD,abs,min,max,clip} from './lot.js';
 import {el,Inputs,button,icon} from './controls.js';
 import {Scene,maps} from './draw.js';
 import {Sound} from './sound.js';
@@ -7,13 +9,46 @@ const box=el('game'),dialog=el('results'),note=el('note'),clock=el('seconds'),lo
 const storeKey='rain07.v1.';
 const read=(k,fallback)=>{try{return localStorage.getItem(storeKey+k)??fallback}catch{return fallback}};
 const save=(k,v)=>{try{localStorage.setItem(storeKey+k,String(v))}catch{}};
-const g=new Drive(),sound=new Sound(read('mute','0')==='1');
+const stages=el('stages'),cabin=new Cabin(el('cabin'));
+const saved=Number(read('stage','0'));
+const g=new Drive(Number.isInteger(saved)&&ROUTES[saved]?saved:0),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
+let background=false;
+const bestKey=i=>'ten.best.'+i;
+const bestScore=i=>clip(Number(read(bestKey(i),'0'))||0,0,100);
 const playSound=()=>sound.activate();
 const controls=new Inputs({
   wake:playSound,step:advance,interrupt:()=>{if(!g.ended)g.interrupt()},
   available:()=>prepared&&!g.ended&&!paused
+});
+const stageKey=button('routeSlot','levels','暂停与选关',icon('levels')+'<span class="slot" id="number"></span><span id="goal"></span>','secondary',openStages,'goal');
+button('stageHead','resume','继续',icon('close'),'ghost',closeStages);
+const stageButtons=ROUTES.map((r,i)=>button('stageGrid','stage'+r.number,r.number+' '+r.name,
+  '<span class="slot">'+r.number+'</span><span class="stageName">'+r.name+'</span><small></small>',
+  'secondary',()=>{closeStages();restart(i)},'stage'));
+function stageLabel(){
+  setText(el('number'),g.route.number);setText(el('target'),g.route.number);setText(el('goal'),g.route.goal);
+}
+stageLabel();
+function openStages(){
+  if(!prepared||dialog.open||stages.open||g.ended)return;
+  visibility(true);
+  if(g.ended){visibility(background);return}
+  stageButtons.forEach((b,i)=>{
+    const best=bestScore(i);
+    b.setAttribute('aria-current',String(g.index===i));
+    setText(b.querySelector('small'),best?best+' 分':ROUTES[i].limit+' s');
+  });
+  stages.showModal();stageButtons[g.index].focus();
+}
+function closeStages(){
+  stages.close();visibility(background);stageKey.focus({preventScroll:true});
+}
+stages.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)closeStages()});
+stages.addEventListener('click',e=>{
+  const r=stages.getBoundingClientRect();
+  if(e.target===stages&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closeStages();
 });
 const soundKey=button('tools','volume','静音',icon(sound.muted?'mute':'sound'),'ghost',()=>{
   sound.setMute(!sound.muted);save('mute',Number(sound.muted));if(!sound.muted)playSound();paintSound()
@@ -23,15 +58,19 @@ function paintSound(){
   soundKey.setAttribute('aria-label',sound.muted?'打开声音':'静音');
 }
 paintSound();
-const viewKey=button('tools','camera','俯视',icon('camera'),'ghost',()=>{
-  if(!scene||scene.isLite)return;
-  playSound();scene.cam.top=!scene.cam.top;scene.force=true;
-  viewKey.innerHTML=icon(scene.cam.top?'above':'camera');viewKey.setAttribute('aria-pressed',scene.cam.top);
-  viewKey.setAttribute('aria-label',scene.cam.top?'跟车':'俯视');
+const viewKey=button('tools','camera','驾驶位',icon('seat'),'ghost',()=>{
+  if(!prepared||!scene||scene.isLite)return;
+  playSound();
+  const cam=scene.cam;cam.mode=(cam.mode+1)%3;
+  cam.initial=true;scene.force=true;
+  box.classList.toggle('inside',cam.inside);cabin.canvas.hidden=!cam.inside;
+  viewKey.innerHTML=icon(['seat','above','camera'][cam.mode]);
+  viewKey.setAttribute('aria-label',['驾驶位','俯视','跟车'][cam.mode]);
 });
 const restartKey=button('tools','restart','重来',icon('reset'),'ghost',()=>restart());
 const repeat=button('actions','repeat','重来',icon('reset')+'重来','primary',()=>restart());
-const next=button('actions','next','换个起点','换个起点'+icon('next'),'secondary',()=>restart((g.index+1)%ROUTES.length));
+button('actions','choose','选关','选关','secondary',()=>{restart();openStages()});
+const next=button('actions','next','下一关','下一关'+icon('next'),'secondary',()=>restart((g.index+1)%ROUTES.length));
 dialog.addEventListener('cancel',ev=>{
   ev.preventDefault();
   if(!ev.isComposing)restart();
@@ -45,9 +84,9 @@ function restart(index=g.index){
     if(dialog.close)dialog.close();else dialog.removeAttribute('open');
     if(beforeResult?.isConnected)beforeResult.focus({preventScroll:true});
   }
-  g.reset(index);sound.reset();
+  g.reset(index);save('stage',index);sound.reset();
   shown=false;scene.cam.initial=true;scene.force=true;last=performance.now();
-  el('goal').textContent='倒入 07';renderDash();
+  stageLabel();renderDash();
 }
 function advance(){
   const now=performance.now(),dt=last?(now-last)/1000:0;
@@ -56,18 +95,18 @@ function advance(){
   // A stalled foreground tab cannot safely replay stale controls. Release
   // the pedals before catching up the clock; a new touch can resume.
   if(dt>.55&&(g.speed||controls.current.drive)){controls.clear();g.interrupt()}
-  g.update(min(dt,LIMIT),controls.current);
+  g.update(min(dt,g.limit),controls.current);
   sound.sync(g);
 }
 function setText(node,v){if(node.textContent!==v)node.textContent=v}
 function targetArrow(){
   const contact=el('contact');
-  if(g.contact&&!scene.isLite){
+  if(g.contact&&!scene.isLite&&!scene.cam.inside){
     const [cx,cy]=scene.cam.project(...g.contact,.47);
     contact.removeAttribute('hidden');contact.style.transform='translate('+Math.round(cx-16)+'px,'+Math.round(cy-16)+'px)';
   }else if(!contact.hasAttribute('hidden'))contact.setAttribute('hidden','');
-  if(scene.isLite||g.ended){locator.hidden=true;return}
-  const cam=scene.cam,[x,y,d]=cam.project(0,2.28),w=cam.w,h=cam.h;
+  if(scene.isLite||g.ended||scene.cam.inside){locator.hidden=true;return}
+  const cam=scene.cam,[x,y,d]=cam.project(g.route.bay.x,g.route.bay.z),w=cam.w,h=cam.h;
   if(d>0&&x>12&&x<w-12&&y>64&&y<h*.90){locator.hidden=true;return}
   const dx=(x-w*.5)*Math.sign(d),dy=(y-h*.45)*Math.sign(d),pad=32;
   const k=min((w*.5-pad)/max(.1,abs(dx)),(h*.45-(dy<0?96:84))/max(.1,abs(dy)));
@@ -78,47 +117,49 @@ function targetArrow(){
 function renderDash(){
   targetArrow();
   const setup=g.state==='ready'&&!!ROUTES[g.index].setup;
-  controls.render(g.steer/CAR.maxSteer,!setup&&g.gear<=0&&g.fit.dz>1.3&&abs(g.car.a)>.16?Math.sign(g.car.a):0);
-  const forward=g.gear===1||setup;
+  controls.render(g.steer/CAR.maxSteer,!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
+  const forward=g.gear===1||setup||(!g.gear&&g.route.dir===1);
   if(controls.nodes.forward.dataset.variant!==(forward?'primary':'secondary')){
     controls.nodes.forward.dataset.variant=forward?'primary':'secondary';
     controls.nodes.reverse.dataset.variant=forward?'secondary':'primary';
   }
-  setText(clock,String(Math.ceil(LIMIT-g.seconds)));
-  clock.parentNode.classList.toggle('urgent',g.seconds>50);
+  setText(clock,String(Math.ceil(g.limit-g.seconds)));
+  clock.parentNode.classList.toggle('urgent',g.limit-g.seconds<=10);
   setText(el('gear'),g.gear===-1?'R':g.gear===1?'D':'P');
   setText(el('speed'),String(Math.round(abs(g.speed)*3.6)));
   let info='',tone='good';
   const d=g.near.d,fit=g.fit;
   if(g.ended)return;
-  if(setup)info='横停挑战';
-  else if(g.cancelled&&!fit.inside)info='已刹停';
-  else if(g.hold>0)info='停稳中';
-  else if(fit.inside&&g.gear<0)info='刹车';
-  else if(d<.78){info='间距 '+Math.ceil(d*100)+' cm';tone=d<.34?'bad':'warn'}
+  if(g.flash){
+    const kind=g.hit.type==='coupe'?'跑车':({wall:'护墙',post:'立柱',car:'邻车',stop:'挡轮器',cone:'锥桶',curb:'花台',pipe:'管线',hydrant:'消防栓',rail:'护栏'})[g.hit.kind];
+    info=kind+(g.heavy?'重碰':'轻擦')+' −'+g.loss;tone='bad';
+  }else if(g.hold>0)info='停稳中';
+  else if(fit.inside&&g.entered)info='刹车';
+  else if(fit.inside)info=g.route.dir>0?'车头驶入':'倒车入位';
+  else if(fit.dx<.95&&fit.dz<1.12){
+    if(fit.angle>8*RAD)info='偏转 '+Math.round(fit.angle/RAD)+'°';
+    else info=g.route.paint?'车身压线':'车身越界';
+    tone='warn';
+  }else if(d<.78){info='间距 '+Math.ceil(d*100)+' cm';tone=d<.34?'bad':'warn'}
+  else if(g.near.obj.type==='coupe'&&d<2.46){info='跑车 ×2';tone='warn'}
   else if(g.gear===-1&&fit.dx<.83&&fit.angle<8*RAD&&abs(g.steer)>.16)info='回正';
-  else if(fit.dz<.72&&fit.dx<.92){
-    if(g.gear>0)info='倒车入位';
-    else if(fit.angle>8*RAD)info='角度 '+Math.round(fit.angle/RAD)+'°';
-    else if(fit.edgeX<0)info='车身压线';
-  }
+  else if(g.damage){info='损伤 '+g.damage+'/60';tone='warn'}
   note.hidden=!info;
   if(info){setText(note,info);if(note.dataset.tone!==tone)note.dataset.tone=tone}
 }
 function complete(){
   beforeResult=document.activeElement;
   shown=true;controls.clear();box.classList.add('done');
-  const pass=g.state==='won',bestKey='best.'+g.index;
-  const best=clip(Number(read(bestKey,'0'))||0,0,100),score=g.points;
-  if(score>best)save(bestKey,score);
-  const reason={wall:'碰到护墙',car:'碰到邻车',post:'碰到立柱',curb:'碰到路缘',cone:'碰到锥桶'};
+  const pass=g.state==='won';
+  const best=bestScore(g.index),score=g.points;
+  if(score>best)save(bestKey(g.index),score);
   dialog.dataset.result=pass?'won':'fail';
-  setText(el('headline'),pass?'入库成功':g.state==='expired'?'时间到':reason[g.hit?.kind]||'发生碰撞');
+  setText(el('headline'),pass?'入库成功':g.state==='expired'?'时间到':'损伤超限');
   setText(el('score'),pass?score+' 分':g.seconds.toFixed(1)+' 秒');
   const cm=Math.round(100*g.fit.dx);
   setText(el('details'),pass?
-    g.seconds.toFixed(1)+' 秒 · 偏 '+cm+' cm / '+(g.fit.angle/RAD).toFixed(1)+'° · 最佳 '+max(score,best):
-    ROUTES[g.index].name+'起点 · '+(g.state==='expired'?'未完成入库':'剩余 '+Math.ceil(LIMIT-g.seconds)+' 秒'));
+    g.seconds.toFixed(1)+' 秒 · 偏 '+cm+' cm / '+(g.fit.angle/RAD).toFixed(1)+'°'+(g.damage?' · −'+g.damage:'')+' · 最佳 '+max(score,best):
+    g.route.name+' · 损伤 '+g.damage+'/60');
   next.hidden=!pass;box.setAttribute('inert','');
   if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
   repeat.focus({preventScroll:true});
@@ -136,25 +177,37 @@ function submit(now,dt){
     scene.size(max(1,box.clientWidth),max(1,box.clientHeight));
     sizePending=false;
   }
-  scene.draw(g,dt,(now*.001)%1200);
+  const t=now*.001%1200;
+  scene.draw(g,dt,t);
+  if(scene.cam.inside)cabin.draw(scene,g,t);
 }
 function visibility(hidden){
   if(hidden===paused)return;
   if(hidden)controls.cancel();paused=hidden;sound.suspend(hidden);last=lastDraw=performance.now();
 }
-window.addEventListener('blur',()=>visibility(true));
-window.addEventListener('focus',()=>visibility(document.hidden));
-document.addEventListener('visibilitychange',()=>visibility(document.hidden));
-window.addEventListener('pagehide',()=>visibility(true));
-window.addEventListener('pageshow',()=>visibility(document.hidden));
+function tabChanged(hidden){
+  background=hidden;
+  visibility(hidden||stages.open);
+}
+window.addEventListener('blur',()=>tabChanged(true));
+window.addEventListener('focus',()=>tabChanged(document.hidden));
+document.addEventListener('visibilitychange',()=>tabChanged(document.hidden));
+window.addEventListener('pagehide',()=>tabChanged(true));
+window.addEventListener('pageshow',()=>tabChanged(document.hidden));
 window.addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
   if(e.repeat||e.isComposing||e.metaKey||e.altKey||e.ctrlKey)return;
-  if(dialog.hasAttribute('open')){
-    if(e.code==='Escape'&&!dialog.showModal){e.preventDefault();restart()}
-    if(e.code==='Tab'){e.preventDefault();(next.hidden||document.activeElement===next?repeat:next).focus()}
+  const modal=stages.open?stages:dialog.open?dialog:null;
+  if(modal){
+    if(e.code==='Tab'){
+      const list=[...modal.querySelectorAll('button:not([hidden]):not(:disabled)')];
+      e.preventDefault();list[(list.indexOf(document.activeElement)+(e.shiftKey?-1:1)+list.length)%list.length].focus();
+    }
+    if(e.code==='KeyR'&&modal===dialog)restart();
+    if(e.code==='KeyP'&&modal===stages)closeStages();
     return;
   }
+  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();openStages();return}
   if(!dialog.open&&e.code==='KeyM')soundKey.click();
   if(!dialog.open&&e.code==='KeyC')viewKey.click();
   if(!dialog.open&&e.code==='KeyR')restartKey.click();
@@ -164,6 +217,7 @@ function recover(){
   const canvas=el('street'),fresh=canvas.cloneNode(false);
   fresh.style.removeProperty('transform');
   canvas.replaceWith(fresh);scene=new Plan(fresh,art);
+  box.classList.remove('inside');cabin.canvas.hidden=true;
   viewKey.innerHTML=icon('above');viewKey.disabled=true;viewKey.setAttribute('aria-label','俯视模式');resize();
 }
 function firstPaint(dt){
@@ -188,9 +242,8 @@ function firstPaint(dt){
   box.setAttribute('aria-busy','false');el('loading').hidden=true;last=performance.now();
 }
 function frame(){
-  if(shown&&scene.isLite&&!sizePending){
-    // The recovery canvas retains its pixels. Let the end state rest
-    // instead of resampling the full road underneath a closed result.
+  if(shown&&!sizePending){
+    // Leave the final frame composited while the result is open.
     requestAnimationFrame(frame);return;
   }
   if(!paused){
@@ -213,10 +266,11 @@ async function init(){
   try{
     scene=new Scene(el('street'),art);resize();
     scene.canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();recover()},{once:true});
-  }catch{recover()}
+  }catch(error){console.warn('WebGL 初始化失败',error);recover()}
   requestAnimationFrame(frame)
 }
-init().catch(()=>{
+init().catch(error=>{
+  console.warn('加载失败',error);
   const loading=el('loading');loading.textContent='加载失败';
   button('loading','retry','重新加载','重试','primary',()=>location.reload());
 });

@@ -1,0 +1,26 @@
+// Bundle the same entry and assets for file:// playback without a server or build tools.
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+const read=file=>readFileSync(file,'utf8');
+const modules=new Map();
+function include(file){
+  if(!/^\.\/[\w.-]+\.js$/.test(file))throw Error(file);
+  if(modules.has(file))return modules.get(file).key;
+  const exports=[];
+  const code=read(file).replace(/import\s+(\{[^}]+\}|\* as \w+)\s*from\s*'([^']+)';/g,
+    (_,names,src)=>'const '+names.replace('* as ','')+'='+include(src)+';')
+    .replace(/export (class|function|const) (\w+)/g,(_,type,name)=>{exports.push(name);return type+' '+name})
+    .replace("new URL(name+'.webp',import.meta.url).href","images[name]");
+  // Collect comma-separated exported constants as well.
+  const key='mod'+modules.size;
+  if(file==='./lot.js')exports.push('TAU','RAD','sin','cos','tan','abs','min','max','hypot');
+  modules.set(file,{key,code:'const '+key+'=(()=>{\n'+code+'\nreturn {'+[...new Set(exports)].join(',')+'}})();'});
+  return key;
+}
+include('./game.js');
+const images=Object.fromEntries(['deck','ripple','studio','city'].map(k=>[k,'data:image/webp;base64,'+readFileSync(k+'.webp').toString('base64')]));
+const body='const images='+JSON.stringify(images)+';\n'+[...modules.values()].map(m=>m.code).join('\n');
+const html=read('index.html').replace(/<link rel="(?:modulepreload|preload)".*>/g,'')
+  .replace('<link rel="stylesheet" href="./dash.css">',()=>'<style>'+read('dash.css')+'</style>')
+  .replace('<script type="module" src="./game.js"></script>',()=>'<script type="module">'+body+'</script>');
+mkdirSync('output/playwright',{recursive:true});
+writeFileSync('output/雨夜泊车.html',html);

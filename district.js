@@ -1,5 +1,5 @@
-import {Mesh,M,plus,mul} from './mesh.js';
-import {PI,TAU,sin,cos,rnd,LOT,cones,planters,posts} from './lot.js';
+import {Mesh,M} from './mesh.js';
+import {PI,TAU,sin,cos,rnd,LOT,planters} from './lot.js';
 const solid=0x64737c,trim=0x31444e,night=0x192c37,white=0xd5e2df,warm=0xffc987,orange=0xffab46;
 function wall(m,x,z,w,length,yaw){
   function panel(offset,y,depth,width,height,thick,col,style){
@@ -65,19 +65,10 @@ export function deck(){
   wall(m,0,LOT.front-.20,23.55,.4,0);
   for(const s of [-1,1]){
     wall(m,s*(LOT.x+.20),-3.54,18.97,.4,s*PI/2);
-    for(let i=0;i<3;i++)m.tube([s*11.63,1.05,-12.85],[s*11.63,1.05,5.92],.053,0x84999e,M.CHROME,6,.053,false);
+    m.tube([s*11.63,1.05,-12.85],[s*11.63,1.05,5.92],.053,0x84999e,M.CHROME,6,.053,false);
   }
-  for(const [x,z] of cones)barricade(m,x,z);
+
   for(const [x,z] of planters)planter(m,x,z,rand);
-  // Service conduits and slim rear stops, entirely outside the legal bay.
-  for(let k=-3;k<=3;k++){
-    const x=3.18*k;
-    for(const s of [-1,1]){
-      m.block(x+s*.71,.064,5.69,.78,.124,.20,0x1a2226,M.RUBBER);
-      for(const dx of [-.21,.21])m.block(x+s*.71+dx,.073,5.69,.151,.13,.207,0xb89963,M.MAT);
-    }
-    m.block(x,.664,6.002,.626,.071,.446,k===0?0x7efae5:0xfece8f,M.LIT);
-  }
   for(let i=-5;i<=5;i++){
     m.block(i*2.12,2.05,-12.906,.072,2.066,.112,trim,M.TRIM);
     if(i<5)for(let j=0;j<4;j++)m.block(i*2.12+1.06,1.28+j*.48,-12.907,2.12,.033,.054,trim,M.TRIM);
@@ -108,10 +99,26 @@ export function awning(){
 }
 export function towers(){
   const m=new Mesh(),rand=rnd(200);
+  // Lower service roof and parapet fascia close sightlines beyond the deck.
+  // Side faces only. A second plane just below the road can show through
+  // the near clip in the rear lens on low-precision depth buffers.
+  for(const s of [-1,1]){
+    m.block(0,-2.55,s*9.55-3.5,23.8,5,.32,0x203745,M.CONCRETE);
+    m.block(s*11.72,-2.55,-3.5,.32,5,19.51,0x203745,M.CONCRETE);
+  }
+  for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++){
+    if(Math.abs(x)<2&&Math.abs(z)<2)continue;
+    const u=x*5.8,v=z*5.8-3.5;
+    m.quad([u-2.9,-5.15,v-2.9],[u+2.9,-5.15,v-2.9],[u+2.9,-5.15,v+2.9],[u-2.9,-5.15,v+2.9],0x233847,M.CONCRETE,[0,1,0]);
+  }
+  for(const side of [-1,1])for(let i=-6;i<=6;i++){
+    m.block(i*2,-5.08,side*10.4-3.52,1.93,.18,1.23,0x354955,M.TRIM);
+    m.block(i*2,-4.98,side*10.4-3.52,1.59,.04,.05,0xe0af7c,M.LIT);
+  }
   // Nearer service buildings close the gap below the distant skyline.
   for(let j=0;j<28;j++){
-    const t=j*TAU/28,r=19+rand()*4,x=r*sin(t),z=-r*cos(t);
-    const h=3.8+rand()*7,w=.17*r,u=cos(t)*w,v=sin(t)*w;
+    const t=j*TAU/28,r=21+rand()*3,x=r*sin(t),z=-r*cos(t);
+    const h=3.8+rand()*7,w=.182*r,u=cos(t)*w,v=sin(t)*w;
     m.quad([x-u,-24,z-v],[x+u,-24,z+v],[x+u,h,z+v],[x-u,h,z-v],j%3?0x8db0c9:0xc0c1b2,M.CITY,[-sin(t),0,cos(t)],[0,0,.68,(h+24)/16]);
   }
   for(let k=0;k<58;k++){
@@ -127,3 +134,55 @@ export function towers(){
   return m;
 }
 
+
+// Every solid below uses the same position, angle and footprint as the solver.
+export function furniture(route){
+  const m=new Mesh();
+  for(const [x,z] of route.cones)barricade(m,x,z);
+  for(const o of route.fixtures){
+    const {width:w,length:l,kind}=o;
+    const b=new Mesh(),long=l>w,len=long?l:w,depth=long?w:l;
+    if(kind==='stop'){
+      b.block(0,.085,0,len,.17,depth,night,M.RUBBER);
+      for(const side of [-1,1])b.block(side*.19,.097,0,.13,.15,depth+.001,orange,M.MAT);
+    }else if(kind==='rail'){
+      for(const h of [.28,.68])b.block(0,h,0,len,.10,depth,0xadb9b9,M.CHROME);
+      const n=Math.ceil(len/1.65);
+      for(let i=0;i<=n;i++){
+        const x=(i/n-.5)*(len-.16);
+        b.block(x,.38,0,.13,.76,depth,trim,M.TRIM);
+        b.block(x,.632,0,.143,.162,depth+.001,orange,M.LIT);
+      }
+    }else if(kind==='pipe'){
+      b.block(0,.63,0,len,1.26,depth*.55,solid,M.CONCRETE);
+      for(const h of [.38,.99])for(const s of [-1,1]){
+        const z=s*(depth*.5-.058);
+        b.tube([-len*.5,h,z],[len*.5,h,z],.058,0xcd352c,M.PAINT,10);
+        for(let t=-len*.5+.21;t<len*.5;t+=1.17)
+          b.tube([t-.038,h,z],[t+.038,h,z],.063,0xc6b393,M.CHROME,8);
+      }
+      b.block(0,1.27,0,len,.035,depth*.68,0xffb875,M.LIT);
+    }else if(kind==='hydrant'){
+      b.block(0,.59,0,len,1.18,depth,0xcd3324,M.PAINT);
+      for(const s of [-1,1]){
+        b.block(0,.83,depth*.5*s,len*.79,.16,.005,white,M.MAT);
+        b.block(0,.62,depth*.5*s,len*.6,.06,.005,orange,M.LIT);
+      }
+      b.tube([0,1.18,0],[0,1.27,0],.129,0xc5372b,M.TRIM,10,.104);
+      b.tube([-.17,1.20,0],[.17,1.20,0],.03,white,M.CHROME);
+    }
+    m.join(b,o.x,0,o.z,o.a+(long?PI/2:0));
+  }
+  // Wall lamps identify the target and its width even after the paint is gone.
+  const bay=route.bay,sideways=route.goal==='侧方';
+  const spacing=sideways?bay.halfL:bay.half;
+  for(const s of [-1,1]){
+    const x=bay.x+s*spacing;
+    const rise=(sideways||route.setup) ? .91 : 0;
+    if(rise)m.block(x,1.3,6.04,.14,.97,.15,trim,M.TRIM);
+    m.block(x,.72+rise,5.96,.28,.49,.28,night,M.TRIM);
+    m.block(x,.74+rise,5.916,.12,.36,.202,0x75e7d5,M.LIT);
+    m.block(x,.98+rise,5.95,.31,.054,.28,white,M.CHROME);
+  }
+  return m;
+}

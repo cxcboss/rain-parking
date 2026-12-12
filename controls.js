@@ -1,6 +1,9 @@
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
 const icons={
+  levels:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  seat:'<circle cx="12" cy="12" r="9"/><path d="M3 11h18m-9 10v-7m-9-3 9 4 9-4"/><circle cx="12" cy="12" r="2"/>',
+  close:'<path d="M5 5l14 14M19 5 5 19"/>',
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zm12.7-.3a5 5 0 0 1 0 6.6M19 5.7a9 9 0 0 1 0 12.6"/>',
   mute:'<path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5"/>',
   camera:'<path d="M2 9a2 2 0 0 1 2-2h3l1.8-3h6.4L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/>',
@@ -75,9 +78,10 @@ export class Inputs{
     }
     window.addEventListener('keydown',e=>{
       if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||!keys[e.code]||!this.available())return;
-      if(e.code==='Space'&&document.activeElement?.matches('#tools button'))return;
+      if(e.code==='Space'&&document.activeElement?.matches('#top button:focus-visible')&&!this.down.size)return;
       e.preventDefault();
       if(e.repeat||this.down.has(e.code))return;
+      if(document.activeElement?.matches('#top button'))document.activeElement.blur();
       this.wake();this.step();this.down.add(e.code);this.refresh()
     });
     window.addEventListener('keyup',e=>{

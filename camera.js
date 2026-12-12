@@ -1,20 +1,34 @@
-import {RAD,abs,max,min,hypot,clip,mix,sin,cos,wrap,BAY,at,posts} from './lot.js';
+import {RAD,abs,max,min,hypot,clip,mix,sin,cos,wrap,at,posts} from './lot.js';
 import {dot,sub,mul} from './mesh.js';
 export const awningOpacity=(q,cam)=>clip(min(q.z+5.02,cam.eye[2]+6.85)/1.26);
 export class Camera{
-  constructor(){this.top=false;this.initial=true;this.matrix=new Float32Array(16)}
+  constructor(){this.mode=0;this.initial=true;this.matrix=new Float32Array(16)}
+  get top(){return this.mode===2}
+  get inside(){return this.mode===1}
   frame(g,w,h,dt){
     this.w=w;this.h=h;
     const q=g.car, r=w/h, wide=r>1.05;
-    const t=clip((BAY.z-q.z-.9)/3.5), near=1-clip((g.near.d-.15)/1.05);
-    const range=hypot(q.x,q.z-BAY.z), bearing=wrap(Math.atan2(q.x,BAY.z-q.z)-q.a);
-    // Let the target fade to zero on both sides of the backwards branch cut.
-    // This also avoids widening the lens when driving well away from 07.
+    const BAY=g.route.bay,dx=BAY.x-q.x,dz=BAY.z-q.z;
+    const range=hypot(dx,dz),near=1-clip((g.near.d-.15)/1.05);
+    const reverse=g.route.dir===-1;
+    const bearing=wrap(Math.atan2(dx,-dz)-q.a-(reverse?Math.PI:0));
+    const t=clip((range-.9)/3.5);
     const keep=clip((Math.PI-abs(bearing))/(Math.PI-1.3));
     const attn=t*clip(1-(range-7)*.28)*keep*keep*(3-2*keep);
-    const dif=clip(bearing,-.65,.65);
-    // The car's front stays up. Reverse never flips the chase camera.
-    const yaw=q.a+dif*.991*attn;
+    const entryAngle=!reverse&&g.index===0?.28:0;
+    const yaw=this.top?q.a:q.a+(clip(bearing,-.65,.65)*.94+entryAngle)*attn;
+    if(this.inside||this.rear){
+      // Driver eye point and independently projected, laterally mirrored rear lens.
+      const [x,z]=at(q,this.rear?0:-.335,this.rear?2.122:.095);
+      const a=q.a+(this.rear?Math.PI:0),s=sin(a),c=cos(a);
+      const pitch=this.rear?.57:.11,up=sin(pitch),f=cos(pitch);
+      this.eye=[x,this.rear?.89:1.184,z];
+      this.right=[c,0,s];this.up=[s*up,f,-c*up];this.front=[s*f,-up,-c*f];
+      this.u=this.rear?1.28:max(.68,min(1.35,r*.66));
+      this.v=this.rear?.54:clip(this.u/r,.55,1.06);
+      this.offset=this.rear?.0:-.046;
+      this.initial=false;this.projection();return;
+    }
     const approach=this.initial?1:1-Math.exp(-dt*7.25);
     this.yaw=this.initial?yaw:this.yaw+wrap(yaw-this.yaw)*approach;
     const s=sin(this.yaw),c=cos(this.yaw);
@@ -24,18 +38,23 @@ export class Camera{
     for(const [x,z] of posts){
       const dx=x-q.x,dz=z-q.z,back=dz*c-dx*s,side=abs(dx*c+dz*s);
       const k=clip((2.75-side)/1.27)*clip((back-.55)/1.22);
-      const safe=min(80,Math.atan2(3.12,back-2.9)/RAD+4);
+      const safe=min(reverse?71:55,Math.atan2(3.12,back-2.9)/RAD+4);
       tilt+=max(0,safe-tilt)*k*k*(3-2*k);
+    }
+    for(const o of g.route.parked){
+      const dx=o.x-q.x,dz=o.z-q.z,back=dz*c-dx*s,side=abs(dx*c+dz*s);
+      const risk=clip((3.4-side)/1.3)*clip((back-.86)/1.35)*clip((8-back)/3);
+      tilt+=max(0,(o.type==='van'?74:65)-tilt)*risk;
     }
     tilt=(this.top?79:tilt)*RAD;
     this.tilt=this.initial?tilt:mix(this.tilt,tilt,approach);
     const p=sin(this.tilt),b=cos(this.tilt);
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
-    const centring=.265*attn;
+    const centring=(reverse?.33:.31)*attn;
     const target=[mix(q.x,BAY.x,centring),.36,mix(q.z,BAY.z,centring)];
     const tv=wide?.59:.65, th=max(.311,tv*r);
     this.v=tv; this.u=th;
-    const offset=wide?-.015:.102; this.offset=offset;
+    const offset=wide?(reverse?.075:-.10):(reverse?.17:.032); this.offset=offset;
     let dist=wide?9.65:8.30+1.13*attn;
     if(this.top)dist+=.73;
     // Enforce a safe projection of the car, the active bay and the stopping zone.
@@ -48,11 +67,16 @@ export class Camera{
       const pp=at(q,x*1.04,z*2.24);
       ensure([pp[0],.15,pp[1]],.88,.88,wide?.87:.56,wide?.8:.72,1);
       if(attn>.01){
-        ensure([1.55*x,0,BAY.z+2.09*z],.98,.98,wide?.94:.71,.77,attn*.51);
+        const [bx,bz]=at(BAY,BAY.half*x,BAY.halfL*z);
+        ensure([bx,0,bz],.98,.98,wide?.94:.62,.79,attn*(wide?.74:.76));
       }
     }
     this.d=this.initial?dist:mix(this.d,dist,approach);
     this.eye=sub(target,mul(this.front,this.d));this.initial=false;
+    this.projection();
+  }
+  projection(){
+    const tv=this.v,th=this.rear?-this.u:this.u,offset=this.offset;
     const m=this.matrix,nearClip=.16,farClip=97,A=(farClip+nearClip)/(farClip-nearClip),B=-2*farClip*nearClip/(farClip-nearClip);
     for(let i=0;i<4;i++){
       const vx=i===3?-dot(this.eye,this.right):this.right[i];
@@ -69,7 +93,7 @@ export class Camera{
   sees(x,z,w,l){
     const rel=sub([x,.74,z],this.eye), dist=dot(rel,this.front);
     const extX=abs(this.right[0])*w+abs(this.right[2])*l;
-    return dist>-.15 && abs(dot(rel,this.right))<extX+(dist+2)*this.u && abs(dot(rel,this.up)+this.offset*this.v*dist)<2.6+(dist+2)*this.v;
+    return dist>-Math.hypot(w,l) && abs(dot(rel,this.right))<extX+(dist+2)*this.u && abs(dot(rel,this.up)+this.offset*this.v*dist)<2.6+(dist+2)*this.v;
   }
 }
 

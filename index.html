@@ -15,13 +15,14 @@
 <body>
 <main id="game" aria-label="雨夜泊车" aria-busy="true">
   <canvas id="street" aria-label="雨夜停车场"></canvas>
+  <canvas id="cabin" aria-hidden="true" hidden></canvas>
   <header id="top">
-    <div class="goal"><span class="slot">P</span><span id="goal">倒入 07</span></div>
-    <div class="clock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.4"/><path d="M9 1h6m-3 0v3m7 2 1-1m-8 3v5l3 2"/></svg><span id="seconds">60</span></div>
+    <div id="routeSlot"></div>
+    <div class="clock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.4"/><path d="M9 1h6m-3 0v3m7 2 1-1m-8 3v5l3 2"/></svg><span id="seconds">75</span></div>
     <nav id="tools" aria-label="视角和设置"></nav>
   </header>
   <div id="note" hidden></div>
-  <span id="locator" hidden aria-hidden="true">07<svg viewBox="0 0 44 44"><path d="M16 3 22-4 28 3Z"/></svg></span>
+  <span id="locator" hidden aria-hidden="true"><span id="target"></span><svg viewBox="0 0 44 44"><path d="M16 3 22-4 28 3Z"/></svg></span>
   <svg id="contact" hidden aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="m13 13 6 6m0-6-6 6"/></svg>
   <div id="controls">
     <div id="steer"></div>
@@ -33,6 +34,10 @@
   </div>
   <div id="loading" role="status"><span class="spinner"></span></div>
 </main>
+<dialog id="stages" aria-labelledby="menuTitle">
+  <div id="stageHead"><h1 id="menuTitle">选关</h1></div>
+  <div id="stageGrid"></div>
+</dialog>
 <dialog id="results" aria-labelledby="headline">
   <div id="recap">
     <div id="stats"><h1 id="headline"></h1><strong id="score"></strong></div>

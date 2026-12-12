@@ -58,13 +58,20 @@ void main(){
       // A thin clearcoat over pigmented metal. No baked camera-facing highlight.
       col=C*min(shade,vec3(1.06))*occlusion;
       col*=.705+.067*smoothstep(-.05,.93,n.y);
-      col+=env*(.214+.37*rim)+lamp*.36+vec3(.065,.095,.104)*rim;
-      col+=max(env-.57,vec3(0.))*.51;
+      col+=env*(.176+.32*rim)+lamp*.27+vec3(.065,.095,.104)*rim;
+      col+=max(env-.57,vec3(0.))*.34;
       col=col/(1.+max(col-.75,vec3(0.))*.70);
     }else if(kind<2.5){
       float canopy=smoothstep(.58,.99,r.y);
       float strip=exp(-pow(abs((r.x+.27*r.z+.09)*6.8),2.));
-      col=C*.33+env*(.52+.32*rim)+lamp*.27;
+      col=C*.32+env*(.42+.26*rim)+lamp*.22;
+      vec2 uv=K.yz*vec2(47.,41.);
+      vec2 cell=floor(uv);
+      float seed=fract(sin(dot(cell,vec2(37.3,97.4)))*3721.);
+      vec2 center=vec2(fract(seed*13.7),fract(seed*41.3))*.66+.17;
+      float bead=length((fract(uv)-center)*vec2(1.,.71));
+      float sparkle=(1.-smoothstep(.035,.155,bead))*step(.72,seed);
+      col+=sparkle*vec3(.18,.23,.26);
       col+=max(env-.62,vec3(0.))*.47+vec3(.11,.162,.211)*canopy*strip;
     }else col=C*(.126+.12*sky)+env*.74+lamp*.63;
   }else if(kind>3.5 && kind<4.5){
@@ -75,7 +82,7 @@ void main(){
     else if(kind<7.5)col=C*mix(.33,1.32,reverse);
     else col=mix(vec3(1.0,.095,.132),vec3(1.45,.38,.31),brake);
   }else if(kind>8.5 && kind<9.5){
-    col=texture2D(city,K.yz).rgb*C*1.38;
+    col=texture2D(city,K.yz).rgb*C*1.17;
   }else if(kind>9.5 && kind<10.5){
     vec2 uv=vec2(P.x+P.z,P.y+P.z*.08);
     vec3 t=texture2D(ripple,uv*.12).rgb;
@@ -103,7 +110,9 @@ uniform sampler2D deck,ripple,mirror;
 uniform vec3 eye;
 uniform vec4 car;
 uniform vec2 resolution;
-uniform float reverse,brake,time,settled;
+uniform float reverse,brake,time,settled,rear;
+uniform vec4 bay;
+uniform vec2 bounds;
 vec2 bodyFrame(vec2 p){vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)));}
 float sq(float x){return x*x;}
 void main(){
@@ -118,6 +127,7 @@ void main(){
   vec2 distortion=noise*vec2(.035,.127)*mix(1.,.22,wet);
   distortion.y+=.0024*sin(time*1.24+tex.y*18.+world.x*6.);
   vec3 ref=texture2D(mirror,clamp(screen+distortion,.001,.999)).rgb;
+  if(rear>.5)ref=vec3(.098,.192,.24);
   float fres=1.-view.y;
   float dry=.117+.29*fres;
   float gloss=mix(dry,.47+fres*.27,wet);
@@ -126,8 +136,9 @@ void main(){
   road=mix(road,ref,gloss*(1.-paint*.74));
   road+=max(ref-.35,vec3(0.))*gloss*.87;
   road+=vec3(.022,.040,.062)*wet;
-  float tgt=step(abs(world.x),1.66)*step(abs(world.y-2.28),2.97);
-  road+=tgt*(1.-paint)*vec3(.008,.028,.024)*(.7+.3*sin(time*2.65));
+  vec2 off=world-bay.xy;
+  vec2 spot=abs(vec2(dot(off,bay.zw),dot(off,vec2(-bay.w,bay.z))));
+  float tgt=step(spot.x,bounds.x)*step(spot.y,bounds.y);
   road+=tgt*settled*vec3(.024,.135,.056);
   vec2 loc=bodyFrame(world);
   // Vehicle contact shadow, tyre occlusion and moving light pools.
@@ -143,9 +154,10 @@ void main(){
   road+=frontGate*(.48+.42*cone)*(.47+.56*grain.z)*vec3(.34,.42,.51)*exp(-sq(loc.x/(1.26+max(f,0.)*.31)));
   float b=loc.y-2.06;
   float rearGate=smoothstep(-.14,.38,b)*(1.-smoothstep(.33,2.82,b));
-  float rear=rearGate*exp(-sq(src/(.34+.204*max(0.,b))))*(.68+.61*tex.z);
-  road+=rear*mix(vec3(.27,.021,.013),vec3(.72,.057,.037),brake);
+  float tailLight=rearGate*exp(-sq(src/(.34+.204*max(0.,b))))*(.68+.61*tex.z);
+  road+=tailLight*mix(vec3(.27,.021,.013),vec3(.72,.057,.037),brake);
   road+=rearGate*exp(-sq(loc.x/1.24))*reverse*vec3(.156,.209,.234);
+  road=mix(road,base,paint*.67);
   gl_FragColor=vec4(road,1.);
 }`;
 export const effectVert=`
@@ -159,6 +171,18 @@ export const effectFrag=`
 precision mediump float;
 varying vec4 rgba;
 void main(){gl_FragColor=rgba;}`;
+
+// Pixel-for-pixel copy of the live rear view, without a CPU readback.
+export const insetVert=`
+attribute vec2 corner;
+uniform vec2 extent;
+varying vec2 uv;
+void main(){uv=corner*extent;gl_Position=vec4(corner*2.-1.,0.,1.);}`;
+export const insetFrag=`
+precision highp float;
+uniform sampler2D rearImage;
+varying vec2 uv;
+void main(){gl_FragColor=texture2D(rearImage,uv);}`;
 
 // The reduced shader shifts lighting to the vertex stage. It keeps the same
 // geometry projection and per-fragment wet-road reflection coordinates.
@@ -184,8 +208,8 @@ void main(){
   color*=.52+.48*smoothstep(-.07,.47,p.y);
   float shine=0.;
   if(k>.5&&k<3.5){
-    shine=k<1.5?.27+.23*rim:.52+.17*rim;
-    color=k<1.5?color*.784:aColor*.288;
+    shine=k<1.5?.22+.21*rim:.41+.15*rim;
+    color=k<1.5?color*.742:aColor*.26;
     color+=vec3(.21,.25,.29)*pow(max(dot(r,vec3(-.24,.673,.697)),0.),22.);
   }else if(k>4.5&&k<8.5){
     color=aColor*1.06;

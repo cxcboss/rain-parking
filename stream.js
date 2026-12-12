@@ -1,7 +1,7 @@
 // Mobile cost controls. Both meshes below use the same footprint and
 // projection as the hero surface. No flat sprites replace 3D cars.
 import {Mesh,M} from './mesh.js';
-import {PI,TAU,cos,sin,abs,mix,max,min,clip,LOT,cones,planters} from './lot.js';
+import {PI,TAU,cos,sin,abs,mix,max,min,clip,LOT,planters} from './lot.js';
 const ink=0x12202c,trim=0x394953,rubber=0x1b2228,steel=0x8e9ba4;
 const profiles=[
  [-2.18,.69,.666,.681,.6],[-1.98,.85,.73,.77,.71],[-1.29,.91,.792,.838,.74],
@@ -100,15 +100,6 @@ export function lightweightDeck(){
       const x=s*10.85+(i%2?-.23:.23),z=-5.72+Math.floor(i/2)*.39,h=.93+.263*(.5+.5*sin(i*17));
       m.tube([x,.645,z],[x+.04,h,z],.306,i%3?0x4c7159:0x70835b,M.MAT,5,.09,false);
     }
-  }
-  for(const [x,z] of cones){
-    m.block(x,.04,z,.388,.08,.388,ink,M.RUBBER);
-    m.tube([x,.076,z],[x,.558,z],.167,0xf26a1e,M.MAT,6,.024,false);
-    m.tube([x,.25,z],[x,.333,z],.121,0xf5eed2,M.LIT,6,.094,false)
-  }
-  for(let j=-3;j<=3;j++){
-    const x=j*3.18;
-    for(const s of [-1,1])m.block(x+s*.71,.061,5.69,.78,.122,.207,rubber,M.RUBBER);
   }
   return m;
 }
