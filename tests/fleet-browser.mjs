@@ -28,7 +28,8 @@ try{
     await tap('model-'+v.id);
     assert.equal(await read('modelName'),v.name);
     assert.equal(await id('model-'+v.id).getAttribute('aria-pressed'),'true');
-    assert.ok((await read('figures')).includes(v.radius.toFixed(2)));
+    assert.ok((await read('outputSpec')).includes(v.radius.toFixed(2)));
+    for(const n of v.mm)assert.ok((await read('figures')).includes(String(n)));
     if(v.id==='taxi')await shot('taxi');
   }
   assert.equal(await store('vehicle'),null);
@@ -38,7 +39,7 @@ try{
   await tap('tabmodel');await tap('model-suv');await tap('model-mini');
   await tap('finish');
   assert.equal(await store('vehicle'),'mini');
-  assert.equal(await read('homeModel'),'五铃 MINI');
+  assert.equal(await read('homeModel'),cars.find(v=>v.id==='mini').name);
   assert.equal(JSON.parse(await store('car.mini')).paint,0xe73435);
   assert.equal(JSON.parse(await store('car.mini')).charm,2);
   assert.equal(await read('homePlate'),'苏A·D56789');
@@ -106,5 +107,5 @@ try{
   await id('left').waitFor();assert.ok(!await id('layouts').isVisible());
   assert.equal(await store('vehicle'),'pickup');assert.equal(await store('vibrate'),'0');
   assert.deepEqual(issues,[]);
-  console.log('PASS',engine,'12 models, garage, touch setup, bystander, vibration calls, pause, switch, reload, cockpit',base);
+  console.log('PASS',engine,'15 models, garage, touch setup, bystander, vibration calls, pause, switch, reload, cockpit',base);
 }finally{await browser.close()}

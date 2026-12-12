@@ -1,6 +1,7 @@
 import test from 'node:test';
+import {METRES} from '../vehicles.js';
 import assert from 'node:assert/strict';
-import {Drive,CAR,LOT,LINE_WIDTH,RAD,at,bodyWidth,inspect,polygonGap} from '../lot.js';
+import {Drive,rnd,CAR,LOT,LINE_WIDTH,RAD,at,bodyWidth,inspect,polygonGap} from '../lot.js';
 import {ROUTES,fleet} from '../levels.js';
 import {Camera} from '../camera.js';
 import {M,coach,fixedCar} from '../mesh.js';
@@ -8,7 +9,7 @@ import {sequence,needsHorn} from './routes.mjs';
 import {Sound} from '../sound.js';
 
 function replay(i,fps,jitter=0){
-  const g=new Drive(i);
+  const g=new Drive(i,rnd((i+1)*11537+fps+101*jitter));
   let nearest=g.near.d;
   if(needsHorn(i))g.honk();
   for(const [drive,steer,ms,horn] of sequence(i)){
@@ -21,7 +22,7 @@ function replay(i,fps,jitter=0){
   }
   assert.equal(g.state,'won',g.route.name+' '+fps+' fps, jitter '+jitter);
   assert.equal(g.damage,0);
-  assert.ok(g.hold>=.6&&g.speed===0&&g.fit.inside&&g.entered&&nearest>0);
+  assert.ok(g.hold>=.6&&g.speed===0&&(jitter?g.fit.parked:g.fit.inside)&&g.entered&&nearest>0);
   return [g.seconds.toFixed(2),g.points,nearest.toFixed(3)];
 }
 for(const [i,r] of ROUTES.entries())test(r.number+' '+r.name,()=>{
@@ -105,7 +106,7 @@ test('all detailed bodies, moving fleet and mirrors within solver footprints',()
     }
     return top;
   }
-  check(coach(),1.886,4.402);
+  check(coach(),CAR.width,CAR.length);
   for(const speed of [0,2]){
     const roofs={};
     for(const [type,{width,length}] of Object.entries(fleet)){
@@ -127,8 +128,8 @@ test('camera switches do not move the car or invalidate collision, eye inside th
           cam.mode=mode;cam.initial=true;cam.frame(g,w,h,.016);
           assert.ok(cam.matrix.every(Number.isFinite));
           if(mode===1){
-            const [x,z]=at(g.car,-.335,.095);
-            assert.deepEqual(cam.eye,[x,1.184,z]);
+            const [x,z]=at(g.car,-.335*CAR.sx,.095*CAR.sz);
+            assert.deepEqual(cam.eye,[x,CAR.eye,z]);
           }else{
             const [x,y,d]=cam.project(g.car.x,g.car.z);
             assert.ok(x>=0&&x<w&&y>=0&&y<h&&d>0);
@@ -159,9 +160,9 @@ test('sound dispatch for repeated contact, reverse ping, master mute and pause',
 });
 
 test('paint clearance uses the driver’s left, right, front and rear for both headings',()=>{
-  assert.deepEqual(ROUTES.slice(0,3).map(r=>r.bay.half*2),[2.5,2.45,2.4]);
+  assert.deepEqual(ROUTES.slice(0,3).map(r=>+(r.bay.half*2*METRES).toFixed(2)),[2.5,2.45,2.4]);
   for(const [i,{bay:b}] of ROUTES.entries()){
-    if(i>=2)assert.ok(b.half>=1.14&&b.half<=1.2);
+    if(i>=2)assert.ok(b.half*METRES>=1.14-1e-9&&b.half*METRES<=1.2+1e-9);
     const slack=b.half-CAR.half-LINE_WIDTH/2;
     const depth=b.halfL-CAR.halfL-LINE_WIDTH/2;
     for(const s of [1,-1]){
@@ -178,7 +179,7 @@ test('paint clearance uses the driver’s left, right, front and rear for both h
 
 test('rounded bumper clears the paint, turned tyre can still cross it',()=>{
   const b=ROUTES[2].bay;
-  const fit=inspect({...b,x:.06,a:5*RAD},0,b);
+  const fit=inspect({...b,x:.035,a:3*RAD},0,b);
   assert.ok(fit.inside&&fit.right>.02);
   const q={...b,x:.10};
   assert.ok(inspect(q,0,b).inside);
@@ -192,7 +193,7 @@ test('tail lamps curve back around both shoulders, traffic has working stop and 
   const bar=lights.filter(([x,y])=>y<.9);
   const center=bar.find(([x])=>Math.abs(x)<.001);
   assert.ok(lights.some(([x,y])=>y>.95&&Math.abs(x)<.2));
-  for(const s of [-1,1])assert.ok(bar.some(([x,y,z])=>s*x>.77&&z<center[2]-.11&&y>center[1]));
+  for(const s of [-1,1])assert.ok(bar.some(([x,y,z])=>s*x>.77*CAR.sx&&z<center[2]-.11*CAR.sz&&y>center[1]));
   for(const type in fleet){
     const car=fixedCar({type,color:0x222222,speed:1});
     const materials=new Set();

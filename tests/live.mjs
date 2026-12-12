@@ -44,11 +44,7 @@ try{
   for(let i=0;i<4;i++)await id('before').click();
   await shot('garage');
   await id('finish').click();
-  await id('rush').click();
-  assert.equal(await page.locator('.stage:visible').count(),15);
-  await id('race15').waitFor();
-  await shot('race');
-  await id('backMenu').click();
+  assert.equal(await page.locator('#rush,#raceTab,#race15').count(),0);
   await id('pick').click();
   assert.equal(await page.locator('.stage').count(),60);
   await id('stage03').click();await id('controls').waitFor();
@@ -56,5 +52,5 @@ try{
   assert.equal(await id('beacon').textContent(),'C103');
   await shot('bay');
   assert.deepEqual(errors,[]);
-  console.log('PASS',checks.length,'assets, 60 daily + 15 contest stages, WebGL, garage and target hint',url.href);
+  console.log('PASS',checks.length,'assets, 60 daily stages, WebGL, garage and target hint',url.href);
 }finally{await browser.close()}

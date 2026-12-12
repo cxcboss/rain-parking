@@ -7,46 +7,47 @@
 <meta name="color-scheme" content="dark">
 <title>泊车日常</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./dash.css?v=f432eae25c5c">
+<link rel="stylesheet" href="./dash.css?v=63b3716d3e4d">
 
 <link rel="preload" href="./ripple.webp" as="image">
 <script type="importmap">{
   "imports": {
-    "./architecture.js": "./architecture.js?v=f432eae25c5c",
-    "./bodywork.js": "./bodywork.js?v=f432eae25c5c",
-    "./cabin.js": "./cabin.js?v=f432eae25c5c",
-    "./camera.js": "./camera.js?v=f432eae25c5c",
-    "./comments.js": "./comments.js?v=f432eae25c5c",
-    "./contest.js": "./contest.js?v=f432eae25c5c",
-    "./controls.js": "./controls.js?v=f432eae25c5c",
-    "./display.js": "./display.js?v=f432eae25c5c",
-    "./district.js": "./district.js?v=f432eae25c5c",
-    "./draw.js": "./draw.js?v=f432eae25c5c",
-    "./feedback.js": "./feedback.js?v=f432eae25c5c",
-    "./footpaths.js": "./footpaths.js?v=f432eae25c5c",
-    "./game.js": "./game.js?v=f432eae25c5c",
-    "./garage.js": "./garage.js?v=f432eae25c5c",
-    "./grandtour.js": "./grandtour.js?v=f432eae25c5c",
-    "./home.js": "./home.js?v=f432eae25c5c",
-    "./landmarks.js": "./landmarks.js?v=f432eae25c5c",
-    "./levels.js": "./levels.js?v=f432eae25c5c",
-    "./lite.js": "./lite.js?v=f432eae25c5c",
-    "./lot.js": "./lot.js?v=f432eae25c5c",
-    "./menu.js": "./menu.js?v=f432eae25c5c",
-    "./mesh.js": "./mesh.js?v=f432eae25c5c",
-    "./pavement.js": "./pavement.js?v=f432eae25c5c",
-    "./places.js": "./places.js?v=f432eae25c5c",
-    "./powertrain.js": "./powertrain.js?v=f432eae25c5c",
-    "./shaders.js": "./shaders.js?v=f432eae25c5c",
-    "./showroom.js": "./showroom.js?v=f432eae25c5c",
-    "./signs.js": "./signs.js?v=f432eae25c5c",
-    "./sound.js": "./sound.js?v=f432eae25c5c",
-    "./streetscape.js": "./streetscape.js?v=f432eae25c5c",
-    "./traffic.js": "./traffic.js?v=f432eae25c5c",
-    "./vehicles.js": "./vehicles.js?v=f432eae25c5c"
+    "./architecture.js": "./architecture.js?v=63b3716d3e4d",
+    "./bodywork.js": "./bodywork.js?v=63b3716d3e4d",
+    "./cabin.js": "./cabin.js?v=63b3716d3e4d",
+    "./camera.js": "./camera.js?v=63b3716d3e4d",
+    "./comments.js": "./comments.js?v=63b3716d3e4d",
+    "./contest.js": "./contest.js?v=63b3716d3e4d",
+    "./controls.js": "./controls.js?v=63b3716d3e4d",
+    "./display.js": "./display.js?v=63b3716d3e4d",
+    "./district.js": "./district.js?v=63b3716d3e4d",
+    "./draw.js": "./draw.js?v=63b3716d3e4d",
+    "./feedback.js": "./feedback.js?v=63b3716d3e4d",
+    "./footpaths.js": "./footpaths.js?v=63b3716d3e4d",
+    "./game.js": "./game.js?v=63b3716d3e4d",
+    "./garage.js": "./garage.js?v=63b3716d3e4d",
+    "./grandtour.js": "./grandtour.js?v=63b3716d3e4d",
+    "./home.js": "./home.js?v=63b3716d3e4d",
+    "./landmarks.js": "./landmarks.js?v=63b3716d3e4d",
+    "./levels.js": "./levels.js?v=63b3716d3e4d",
+    "./lite.js": "./lite.js?v=63b3716d3e4d",
+    "./lot.js": "./lot.js?v=63b3716d3e4d",
+    "./menu.js": "./menu.js?v=63b3716d3e4d",
+    "./mesh.js": "./mesh.js?v=63b3716d3e4d",
+    "./pads.js": "./pads.js?v=63b3716d3e4d",
+    "./pavement.js": "./pavement.js?v=63b3716d3e4d",
+    "./places.js": "./places.js?v=63b3716d3e4d",
+    "./powertrain.js": "./powertrain.js?v=63b3716d3e4d",
+    "./shaders.js": "./shaders.js?v=63b3716d3e4d",
+    "./showroom.js": "./showroom.js?v=63b3716d3e4d",
+    "./signs.js": "./signs.js?v=63b3716d3e4d",
+    "./sound.js": "./sound.js?v=63b3716d3e4d",
+    "./streetscape.js": "./streetscape.js?v=63b3716d3e4d",
+    "./traffic.js": "./traffic.js?v=63b3716d3e4d",
+    "./vehicles.js": "./vehicles.js?v=63b3716d3e4d"
   }
 }</script>
-<link rel="modulepreload" href="./draw.js?v=f432eae25c5c">
+<link rel="modulepreload" href="./draw.js?v=63b3716d3e4d">
 </head>
 <body>
 <main id="game" class="atHome" aria-label="泊车日常" aria-busy="true">
@@ -114,6 +115,12 @@
   </div>
   <div id="loading" role="status"><span class="spinner"></span></div>
 </main>
+<dialog id="padEditor" aria-label="自定义按键">
+  <div id="padTargets"></div>
+  <div id="padBar">
+    <span id="padValue" aria-live="polite"></span>
+  </div>
+</dialog>
 <dialog id="stages" aria-labelledby="menuTitle">
   <header id="stageHead"><h1 id="menuTitle">选择关卡</h1><div id="progressCount"><span>已通关</span> <b id="completed"></b></div></header>
   <div id="pauseBody" hidden>
@@ -128,7 +135,6 @@
     <p id="modeTip" aria-live="polite"></p>
     <div id="tactile"></div>
   </div>
-  <nav id="series" aria-label="玩法"></nav>
   <nav id="sites" aria-label="按场景筛选"></nav>
   <div id="stageGrid"></div>
   <div id="menuBottom"></div>
@@ -154,7 +160,7 @@
   <div id="choices"></div>
   <footer id="shopBottom"><div id="swapNotice" role="status" hidden>换车会重开本关</div><div id="shopActions"></div></footer>
 </dialog>
-<script type="module" src="./game.js?v=f432eae25c5c"></script>
+<script type="module" src="./game.js?v=63b3716d3e4d"></script>
 </body>
 </html>
 

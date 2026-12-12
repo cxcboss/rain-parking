@@ -45,12 +45,18 @@ export function pass(g,o,dt,halfX,halfZ){
       if(!o.holdLine)o.aim+=side*min(o.buffer+swing-separation+max(0,o.length-4.5)*.105,room);
     }
   }
+  // In a single-width garage there is no opposing lane to borrow.
+  // Brake early so a reversing car can swing its nose through the gap.
+  if(o.aisle){
+    o.aim=o.sz;
+    o.holdLine=along>0&&separation<.46;
+  }
   const goal=o.aim,deflection=goal-o.z;
   let target=o.speed;
   if(o.holdLine){
     // Remain straight when neither side fits. Leave room for a fresh
     // turn if the player only clears part of the lane.
-    target=min(target,max(0,(along-reach-2.35)*1.45));
+    target=min(target,max(0,(along-reach-(o.aisle?3.55:2.35))*1.45));
   }else target*=1-.26*min(1,abs(goal-o.sz));
   let rear=Infinity;
   for(const other of g.traffic){
@@ -83,7 +89,7 @@ export function pass(g,o,dt,halfX,halfZ){
   const stride=pace*dt;
   // Integrate a bicycle at the rear axle. Both axles follow the same arc,
   // even during counter-steer. No translation perpendicular to the wheels.
-  const bend=s*(o.a-o.startYaw),arm=o.wheelbase*.4894;
+  const bend=s*(o.a-o.startYaw),arm=o.arm;
   const tight=along<reach+2.8&&along>reach&&abs(deflection)>.34;
   const desired=clamp(deflection*(goal===o.sz?.62:.49),-.235,.235);
   const k=clamp(pace<0?bend*1.43:(desired-bend)*1.43,-.205,.205);

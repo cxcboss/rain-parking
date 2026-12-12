@@ -189,8 +189,27 @@ function outdoors(m,r){
 function garage(m,r){
   const old=r.site==='old',accent=r.place.accent;
   for(const d of [-1,1])if(!(d===1&&r.uturn))facade(m,r,d>0?5.781:-12.813,d>0?PI:0);
+  // A pair of open portals replaces the solid walls on through aisles.
+  // Carry the concrete slab, stripe and luminaires past the play boundary.
+  if(r.through)for(const side of [-1,1]){
+    const z=r.through,x=11.7*side;
+    for(const [a,b] of [[-13,z-1.79],[z+1.79,6]]){
+      m.block(x,1.87,(a+b)/2,.4,3.74,b-a,old?0xbcb39b:0xe3e5df,M.CONCRETE);
+      m.block(x,.61,(a+b)/2,.434,1.2,b-a,accent);
+    }
+    m.block(x,3.24,z,.42,.99,3.61,accent);
+    sign(m,26,x-side*.22,3.21,z,2.2,.55,side*PI/2);
+    m.block(side*19.5,-.07,z,16,.139,3.62,0x777e82,M.CONCRETE);
+    for(const d of [-1,1]){
+      m.block(side*19.5,1.65,z+d*1.88,16,3.3,.18,0x747e82,M.CONCRETE);
+      m.block(side*19.5,.77,z+d*1.78,16,.51,.035,accent);
+      for(let k=0;k<5;k++)m.block(side*11.47,.26+k*.42,z+d*1.81,.13,.4,.16,k%2?0x222526:0xe7ab39);
+    }
+    for(let k=0;k<3;k++)m.block(side*(13.5+4*k),2.83,z,.19,.09,2,0xe5f5ff,M.LIT);
+  }
   // Each wall uses a common local frame, facing inward.
   for(const [x,z,a,w] of [[0,6.02,PI,23.8],[0,-13.05,0,23.8],[11.7,-3.5,PI/2,19],[-11.7,-3.5,-PI/2,19]]){
+    if(x&&r.through)continue;
     const b=new Mesh();
     b.block(0,1.87,0,w,3.74,.4,old?0xbcb39b:0xe3e5df,M.CONCRETE);
     b.block(0,.57,.21,w,1.14,.025,old?0x5c766c:accent,M.CONCRETE);
@@ -216,7 +235,7 @@ function garage(m,r){
 export function surroundings(r){
   const m=new Mesh(),rand=rnd(48);
   if(r.place.indoor)garage(m,r);else outdoors(m,r);
-  if(!r.street&&!r.uturn&&!r.race)for(const [x,z] of planters){
+  if(!r.street&&!r.through&&!r.uturn&&!r.race)for(const [x,z] of planters){
     if(!r.place.indoor)planter(m,x,z,rand);
     else{
       m.block(x,1.72,z,1.24,3.44,3.9,0xc8c9c3,M.CONCRETE);

@@ -1,6 +1,6 @@
-import {sculpt,hood} from './bodywork.js';
-import {fleet} from './levels.js';
-import {bodyWidth,CAR,PI,TAU,abs,sin,cos,hypot,clip,mix} from './lot.js';
+import {vehicle} from './vehicles.js';
+import {sculpt,hood,roofHeight} from './bodywork.js';
+import {bodyWidth,PI,TAU,abs,sin,cos,hypot,clip,mix} from './lot.js';
 export const M={MAT:0,PAINT:1,GLASS:2,CHROME:3,RUBBER:4,LIT:5,HEAD:6,REV:7,STOP:8,CITY:9,CONCRETE:10,PRISM:11,TRIM:12,WATER:13,SKY:14,BODY:15};
 export const plus=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 export const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -152,40 +152,56 @@ function edgeFit(value,limit){
   if(over<=0)return value;
   return Math.sign(value)*(limit-depth*depth/(depth+over));
 }
-function constrain(m,sx=1,sz=1){
+// Retarget the two arches as well as the bumpers. A uniform length
+// stretch would leave the wheels off-centre on short overhangs.
+export function fitBody(m,spec,roof=roofHeight(spec.id)){
+  const {sx,sz,front,arm,halfL,base}=spec,sy=spec.height/roof;
+  const nose=(halfL-front)/.853,tail=(halfL-arm)/.909,middle=base/2.64;
   const d=m.data;
   for(let i=0;i<d.length;i+=12){
-    const z=edgeFit(d[i+2],CAR.halfL),w=bodyWidth(z);
-    d[i]=edgeFit(d[i],w)*sx;
-    d[i+2]=z*sz;
+    const z=edgeFit(d[i+2],2.201),s=z< -1.348?nose:z>1.292?tail:middle;
+    const p=z>1.292?arm+(z-1.292)*s:(z+1.348)*s-front;
+    d[i]=edgeFit(d[i],bodyWidth(p/sz))*sx;
+    d[i+1]*=sy;d[i+2]=p;
+    const x=d[i+3]/sx,y=d[i+4]/sy,n=d[i+5]/s,l=hypot(x,y,n)||1;
+    d[i+3]=x/l;d[i+4]=y/l;d[i+5]=n/l;
   }
   return m;
 }
+export function fitWheel(mesh,spec){
+  const d=mesh.data;
+  for(let i=0;i<d.length;i+=12){
+    // The cap and valve must stay within the tyre collision section.
+    d[i]=edgeFit(d[i],.114)*spec.tyreWidth;
+    d[i+1]*=spec.wheelScale;d[i+2]*=spec.wheelScale;
+    const x=d[i+3]*spec.wheelScale/spec.tyreWidth,l=hypot(x,d[i+4],d[i+5])||1;
+    d[i+3]=x/l;d[i+4]/=l;d[i+5]/=l;
+  }
+  return mesh;
+}
 export function fixedCar(o){
-  const m=sculpt(new Mesh(),M,o);
+  const spec=vehicle(o.type),m=fitBody(sculpt(new Mesh(),M,o),spec);
   for(const s of [-1,1]){
-    const wheel=tyre(s,false,o.type==='taxi'||o.type==='van'?0:o.type==='trail'?1:((o.plate||0)+o.type.length)%4);
-    for(const z of [-1.348,1.292]){
+    const wheel=fitWheel(tyre(s,false,o.type==='taxi'||o.type==='van'?0:o.type==='trail'?1:((o.plate||0)+o.type.length)%4),spec);
+    for(const z of [-spec.front,spec.arm]){
       const start=m.data.length;
-      m.join(wheel,s*.791,.347,z);
-      // Unused material-coordinate range encodes the four joints in a
-      // single draw. Parked batches keep the exact same undeformed mesh.
+      m.join(wheel,s*(z<0?spec.track:spec.rearTrack),.347*spec.wheelScale,z);
+      // A moving car keeps four wheel joints in a single draw.
       if(o.speed)for(let j=start+10;j<m.data.length;j+=12)m.data[j]=s*(z<0?4:5);
     }
   }
-  const {width,length}=fleet[o.type];
-  return constrain(m,width/(2*CAR.half),length/(2*CAR.halfL));
+  return m;
 }
 export function bonnet(color,sticker){
   return hood(new Mesh(),M,color,sticker);
 }
 export function player({paint,sticker,kit}){
-  return constrain(sculpt(new Mesh(),M,{color:paint,sticker,kit}));
+  return fitBody(sculpt(new Mesh(),M,{color:paint,sticker,kit}),vehicle('gt'));
 }
 
 // Articulated walking cycle. Cache these poses and share them across all cameras.
 export function walker(frame,variant){
-  const m=new Mesh(),phase=TAU*frame/12,step=frame<0?0:sin(phase);
+  const m=new Mesh(),phase=TAU*frame/12,point=frame>=12,step=frame<0||point?0:sin(phase);
   const coat=[0xda6637,0x237b7d,0xefa418,0xeae0cf,0x495583,0x992c39,0x6d8350][variant%7];
   const pants=[0x293044,0x786e5c,0x272f39,0x466188][variant%4];
   const skin=[0xe7ae81,0xd79b6c,0xf3c79e][variant%3],hair=variant===6?0x938f87:0x292325;
@@ -244,13 +260,24 @@ export function walker(frame,variant){
     ball(s*.097,y+.641,-.117-tilt,.024,.056,.032,hair);
     ball(s*.114,y+.591,-.051-tilt,.023,.04,.032,skin);
     const swing=s*step;
-    const hip=[s*.1,y-.06,0],knee=[s*.106,.44,-.081-.154*swing],ankle=[s*.108,.102+.092*Math.max(0,-s*cos(phase))*Number(frame>=0),-.29*swing];
+    const hip=[s*.1,y-.06,0],knee=[s*.106,.44,-.081-.154*swing],ankle=[s*.108,.102+.092*Math.max(0,-s*cos(phase))*Number(frame>=0&&!point),-.29*swing];
     m.tube(hip,knee,.105,pants,0,8,.08);m.tube(knee,ankle,.079,pants,0,8,.058);
     ball(...knee,.08,.081,.08,pants);
     ball(ankle[0],ankle[1]-.024,ankle[2]-.06,.079,.067,.14,0xf1e8de);
     ball(ankle[0],ankle[1]-.063,ankle[2]-.067,.083,.029,.143,0x343737);
     m.tube([ankle[0]-.055,ankle[1]+.013,ankle[2]-.109],[ankle[0]+.055,ankle[1]+.013,ankle[2]-.109],.012,coat,M.MAT,5);
     const elbow=[(shopper?.246:.226)*s,y+.153,phone?-.107:.11*swing],hand=[(phone?.069:shopper?.264:.21)*s,y+(phone?.338:-.078),phone?-.317:.188*swing-.067];
+    if(point){
+      const lift=(1+sin(phase))*.5;
+      if(s>0){
+        elbow.splice(0,3,.22,y+.32+.22*lift,-.29);
+        hand.splice(0,3,.156+.094*cos(phase),y+.35+.43*lift,-.595+.085*lift);
+        m.tube(hand,[hand[0]-.024,hand[1]+.02+.069*lift,hand[2]-.14],.022,skin,M.MAT,7,.014);
+      }else{
+        elbow.splice(0,3,-.41,y+.31-.09*lift,.03);
+        hand.splice(0,3,-.61+.24*lift,y+.42-.33*lift,-.15);
+      }
+    }
     m.tube([.155*s,y+.394,-.031],elbow,.083,coat,0,8,.063);m.tube(elbow,hand,.067,coat,0,8,.048);
     ball(...elbow,.067,.069,.069,coat);
     ball(...hand,.048,.067,.056,skin);
@@ -301,13 +328,6 @@ export function touring(spec,custom){
   const glass=new Mesh(),body=new Mesh();
   sculpt(body,M,{...custom,type:spec.id,plate:0,color:custom.paint,speed:1,windows:glass});
   const bonnet=hood(new Mesh(),M,custom.paint,custom.sticker,spec.id);
-  for(const mesh of [body,glass,bonnet]){
-    constrain(mesh,spec.sx,spec.sz);
-    const d=mesh.data;
-    for(let i=0;i<d.length;i+=12){
-      const n=norm([d[i+3]/spec.sx,d[i+4],d[i+5]/spec.sz]);
-      d[i+3]=n[0];d[i+4]=n[1];d[i+5]=n[2];
-    }
-  }
+  for(const mesh of [body,glass,bonnet])fitBody(mesh,spec);
   return {body,glass,hood:bonnet};
 }

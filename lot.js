@@ -1,4 +1,4 @@
-// Metres in a right-handed space. The pose is the rear axle centre.
+// Scene units in a right-handed space. The pose is the rear axle centre.
 // Heading zero points towards -Z; a right turn has positive front-wheel angle.
 export const PI=Math.PI, TAU=PI*2, RAD=PI/180, {sin,cos,tan,abs,min,max,hypot}=Math;
 export const clip=(x,a=0,b=1)=>max(a,min(x,b));
@@ -6,14 +6,16 @@ export const mix=(a,b,t)=>a+(b-a)*t;
 export const wrap=a=>Math.atan2(sin(a),cos(a));
 export const stepTo=(a,b,d)=>a+clip(b-a,-d,d);
 export const rnd=(seed=1331)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-import {vehicle} from './vehicles.js';
+import {vehicle,METRES,centimetres} from './vehicles.js';
 export const CAR=vehicle('gt');
 import {newContest,pursue,selectBay,signal} from './contest.js';
 import {STAGES} from './levels.js';
 import {driver,pass} from './traffic.js';
 import {planWalk} from './footpaths.js';
 export const SETTLE=.6;
-export const LINE_WIDTH=.09;
+export const PASS_SCORE=60;
+const EDGE_HOLD=1.65;
+export const LINE_WIDTH=.09/METRES;
 export const LOT={x:11.5,rear:5.82,front:-12.85};
 
 export const planters=[[-10.85,-4.1],[10.85,-4.1]];
@@ -26,7 +28,7 @@ function layout(route){
     ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
     ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
     ...route.cones.map(([x,z])=>box(x,z,.392,.392,0,'cone')),
-    ...(route.street||route.uturn||route.race?[]:planters).map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
+    ...(route.street||route.through||route.uturn||route.race?[]:planters).map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
     ...route.fixtures.map(({x,z,a,width,length,kind,low})=>({...box(x,z,width,length,a,kind),low}))
   ];
   for(const b of obstacles){
@@ -76,7 +78,7 @@ export function bodyWidth(z){
 export const coachOutline=[...sideOutline,...sideOutline.slice().reverse().map(([x,z])=>[-x,z])];
 function worldShape(x,z,c,s,hw=CAR.half,hl=CAR.halfL,car=true){
   const loop=car?coachOutline:[[-1,-1],[1,-1],[1,1],[-1,1]];
-  const sx=car?hw/CAR.half:hw,sz=car?hl/CAR.halfL:hl;
+  const sx=car?hw/.943:hw,sz=car?hl/2.201:hl;
   return loop.map(([u,v])=>[x+u*sx*c-v*sz*s,z+u*sx*s+v*sz*c]);
 }
 const lots=STAGES.map(layout);
@@ -101,7 +103,7 @@ function tyres(q,turn){
   if(abs(turn)<.009)return [];
   return [-1,1].map(side=>{
     const [x,z]=at(q,side*spec.track,-spec.front),a=q.a+wheelAngle(turn,side,spec);
-    return worldShape(x,z,cos(a),sin(a),.114,.342,false);
+    return worldShape(x,z,cos(a),sin(a),.114*spec.tyreWidth,.342*spec.wheelScale,false);
   });
 }
 export function clearance(q,turn,obstacles){
@@ -117,8 +119,8 @@ export function clearance(q,turn,obstacles){
       if(!chocks){
         chocks=[];
         for(const z of [-spec.front,spec.arm])for(const side of [-1,1]){
-          const [x,y]=at(q,side*spec.track,z),a=q.a+(z<0?wheelAngle(turn,side,spec):0);
-          chocks.push(worldShape(x,y,cos(a),sin(a),.11,.23,false));
+          const [x,y]=at(q,side*(z<0?spec.track:spec.rearTrack),z),a=q.a+(z<0?wheelAngle(turn,side,spec):0);
+          chocks.push(worldShape(x,y,cos(a),sin(a),.11*spec.tyreWidth,.23*spec.wheelScale,false));
         }
       }
       g=Infinity;
@@ -169,8 +171,12 @@ export function inspect(q,turn,bay){
     include((px-bay.x)*cs+(pz-bay.z)*sn,(pz-bay.z)*cs-(px-bay.x)*sn);
   }
   if(wrong){[left,right]=[right,left];[front,rear]=[rear,front]}
+  // A bumper flush with the inner edge can be a few ulps outside
+  // after a rotated projection. Never grade it as a 0 cm overlap.
   const edgeX=min(left,right),edgeZ=min(front,rear);
-  return {dx:abs(u),dz:abs(v),angle,wrong,left,right,front,rear,edgeX,edgeZ,inside:edgeX>=0&&edgeZ>=0&&angle<=8*RAD};
+  const over=min(edgeX,edgeZ)<-1e-9?-min(edgeX,edgeZ):0;
+  return {dx:abs(u),dz:abs(v),angle,wrong,left,right,front,rear,edgeX,edgeZ,over,
+    parked:over*METRES<=.24+1e-9&&angle<=8*RAD,inside:!over&&angle<=8*RAD};
 }
 function actor(spec,random){
   if(spec.cycle)spec=driver(spec,random);
@@ -194,7 +200,8 @@ function actor(spec,random){
   if(o.type){
     o.roll=o.steering=0;
     if(!o.cycle)o.pace=0;
-    o.wheelbase=2.64*o.length/4.402;
+    const chassis=vehicle(o.type);
+    o.wheelbase=chassis.base;o.wheelRadius=.345*chassis.wheelScale;o.arm=chassis.arm;
   }
   if(o.type&&!o.cycle&&!o.rival){
     o.speed*=.924+random()*.152;
@@ -231,6 +238,72 @@ function react(g,o){
   if(o.response==='stop')o.yielding=true;
   else giveWay(o,g.seconds,true);
 }
+// Only the first blocked driver escalates. A queue waiting for another
+// car, a crossing pedestrian, or its scheduled departure has no grievance.
+function complain(g,who,loud){
+  const lines=loud?['你倒是挪啊！','驾照抽奖送的？','停个车要过年啊？','这条道你家开的？']:
+    ['借过一下！','师傅，后面排队呢！','往边上让让吧！','等你半天啦！'];
+  g.complaint={who,text:lines[Math.floor(g.random()*lines.length)],end:g.seconds+2.35};
+}
+function impatient(g,o,dt){
+  if(g.seconds===0||o.retreat||o.rival)return;
+  if(!o.temper){
+    const roll=g.random();
+    o.temper=roll<.28?'hot':roll<.71?'brisk':'calm';
+    o.patience=o.push?1+g.random()*.48:(o.temper==='hot'?1.65:o.temper==='brisk'?3:5)+g.random()*1.3;
+  }
+  if(g.seconds-o.lastBlocked>.45||!o.lastBlocked){o.delayHorn=o.patience;o.held=0}
+  o.lastBlocked=g.seconds;o.held+=dt;
+  if(o.held<o.delayHorn||g.seconds-g.beepTime<.64||g.outside)return;
+  const hot=o.temper==='hot';
+  if(hot&&o.held>6.2&&g.seconds>=g.doorTime&&abs(g.speed)<.18&&abs(o.pace)<.05){
+    g.doorTime=g.seconds+2;
+    const [x,z]=at(o,-o.b.hw-.44,-.43);
+    const [tx,tz]=at(o,-o.b.hw-.73,-1.48);
+    // Check the entire strip beside the door, not just the end point.
+    const strip=box((x+tx)/2,(z+tz)/2,.98,1.8,o.a);
+    if(gap(g.car,strip)>.33&&!g.obstacles.some(b=>b!==o.b&&gap({x:strip.x,z:strip.z,a:o.a},b,strip.hw,strip.hl)<.12)){
+      const p=actor({x,z,toX:tx,toZ:tz,a:o.a,speed:1.34,delay:0},g.random);
+      p.variant=1;p.driver=o;p.phase='out';p.age=0;
+      g.traffic.push(p);g.obstacles.push(p.b);g.outside=p;g.doorTime=g.seconds+21;
+      return;
+    }
+  }
+  g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;
+  if(o.held<o.patience+.1||hot&&g.seconds>=(g.complaint?.end??0)+1)complain(g,o,hot);
+  o.delayHorn=o.held+(hot?.92:o.temper==='brisk'?2.8:5.3)+g.random()*(hot?.53:1.95);
+}
+// The driver has a normal pedestrian collision footprint while outside.
+// The car remains stopped until the driver gets back to the door.
+function gesture(g,p,dt){
+  const o=p.driver;
+  p.age+=dt;p.walking=false;
+  if(p.phase!=='back'&&(gap(g.car,o.b)>4.5||o.retreat||p.age>3.35)){
+    p.phase='back';p.gesture=null;
+  }
+  if(p.phase==='point'){
+    p.a=Math.atan2(g.car.x-p.x,p.z-g.car.z);
+    p.gesture=12+Math.floor(p.age*14)%12;
+    return;
+  }
+  const returning=p.phase==='back',dx=(returning?p.sx:p.toX)-p.x,dz=(returning?p.sz:p.toZ)-p.z;
+  const dist=hypot(dx,dz);
+  if(dist<.012){
+    if(!returning){p.phase='point';p.age=0;complain(g,p,true);return}
+    g.traffic.splice(g.traffic.indexOf(p),1);g.obstacles.splice(g.obstacles.indexOf(p.b),1);
+    g.outside=null;g.complaint=null;
+    o.held=0;o.delayHorn=o.patience;
+    if(!o.retreat&&gap(g.car,o.b)<4.5){g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds}
+    return;
+  }
+  const turn=wrap(Math.atan2(dx,-dz)-p.a);
+  p.a=wrap(p.a+clip(turn,-dt*7,dt*7));
+  const step=min(dist,dt*1.3*max(0,cos(turn))),x=p.x+dx*step/dist,z=p.z+dz*step/dist;
+  const probe={x,z,a:0};
+  if(gap(g.car,{...p.b,x,z})<.08||g.obstacles.some(b=>b!==p.b&&gap(probe,b,.23,.23)<.045))return;
+  p.x=p.b.x=x;p.z=p.b.z=z;p.path+=step;p.walking=step>0;
+  p.b.outline=worldShape(x,z,1,0,.23,.23,false);
+}
 function moveTraffic(g,dt,idle=false){
   let moved=false;
   const c=abs(cos(g.car.a)),s=abs(sin(g.car.a));
@@ -240,15 +313,16 @@ function moveTraffic(g,dt,idle=false){
     // when the player is one bend away, or earlier if the player lingers.
     if(g.car.z>=-19||g.seconds>=g.limit*.61)g.contest.arrival=g.seconds;
   }
+  if(g.outside){gesture(g,g.outside,dt);moved=true}
   for(const o of g.traffic){
+    if(o.driver)continue;
     o.walking=false;
+    if(g.outside?.driver===o){moved=true;continue}
     if(o.local&&(g.contest.arrival===null||g.seconds<g.contest.arrival+o.delay+(o.rival?3.4:0)))continue;
     if(!idle&&o.response)react(g,o);
     if(o.wait||o.yielding||g.seconds<o.delay||idle&&!o.roam&&!o.cycle)continue;
     const {b}=o;
-    if(o.response==='push'&&!o.retreat&&g.seconds>o.nextBeep&&gap(g.car,b)<4.5){
-      g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4.8;
-    }
+    if(o.response==='push'&&!o.retreat&&gap(g.car,b)<4.5&&o.path===o.distance)impatient(g,o,dt);
     if(o.feint&&!o.retreat&&o.path===o.distance){
       o.retreat=true;o.pace=0;o.delay=g.seconds+.58;continue;
     }
@@ -278,9 +352,7 @@ function moveTraffic(g,dt,idle=false){
       ({path,x,z,yaw}=stream);
       if(stream.pace===0){
         o.pace=0;o.steering=stream.steer;
-        if(g.seconds>o.nextBeep&&gap(g.car,b)<3.2){
-          g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+3.5+g.random()*2;
-        }
+        if(o.holdLine&&gap(g.car,b)<4.1)impatient(g,o,dt);
         continue;
       }
     }else{
@@ -296,7 +368,7 @@ function moveTraffic(g,dt,idle=false){
       if(turning){
         // The spline locates the rear axle when backing into an adjacent stall.
         // Reconstruct the body centre so the front swings out naturally.
-        const arm=o.wheelbase*.4894;
+        const arm=o.arm;
         x+=arm*sin(yaw);z+=arm*(1-cos(yaw));
       }
     }
@@ -308,7 +380,7 @@ function moveTraffic(g,dt,idle=false){
       if(!o.type)o.blockedFor+=dt;
       if(o.type)o.pace=0;
       if(o.cycle)o.closeWait+=dt;
-      if(o.cycle&&g.seconds>o.nextBeep){g.beeper=o.type;g.beepCount++;g.beepTime=g.seconds;o.nextBeep=g.seconds+4}
+      if(o.type)impatient(g,o,dt);
       continue;
     }
     const probe={x,z,a:facing};
@@ -333,7 +405,7 @@ function moveTraffic(g,dt,idle=false){
       const da=wrap(yaw-o.a),mid=o.a+da*.5;
       const ds=stream?(o.rival?path-o.path:stream.pace*dt):(x-o.x)*sin(mid)-(z-o.z)*cos(mid);
       o.reversing=ds<0;
-      o.roll=wrap(o.roll-ds/.345);
+      o.roll=wrap(o.roll-ds/o.wheelRadius);
       const angle=stream?.steer??(abs(ds)>1e-7?Math.atan(o.wheelbase*da/ds):0);
       o.steering=o.cycle?angle:stepTo(o.steering,clip(angle,-.61,.61),dt*2.45);
     }
@@ -351,6 +423,7 @@ export class Drive {
     this.route=route.race?{...route}:route;
     this.traffic=route.actors.map(o=>actor(o,this.random));
     this.contest=this.route.race?newContest(this):null;
+    this.outside=this.complaint=null;this.doorTime=0;
     this.touchStop=0;this.hint=0;this.lastMotion=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
     this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
@@ -363,7 +436,7 @@ export class Drive {
   refresh(){
     this.car=centre(this.pose,this.spec); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
   }
-  get ended(){return this.state==='lost'||this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
+  get ended(){return this.state==='short'||this.state==='lost'||this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
   locate(){
     if(this.ended)return;
     if(this.contest&&this.hint>0){selectBay(this,true);this.refresh()}
@@ -390,9 +463,15 @@ export class Drive {
   }
   get deductions(){
     const {dx,dz,angle,wrong}=this.fit;
-    const extra=max(0,this.shifts-Number(!!this.route.approach)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
+    const extra=max(0,this.shifts-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
     const items=[['碰擦',this.damage]];
-    if(this.state==='won'){
+    if(this.state==='won'||this.state==='short'){
+      const {over,edgeX,edgeZ}=this.fit;
+      if(over>0){
+        const cm=centimetres(over);
+        const two=edgeX<0&&edgeZ<0;
+        items.push([(two?'两边':'')+(this.route.paint?'压线':'越界')+' '+cm+' cm',4+Math.round(145*over*METRES)+(two?6:0)]);
+      }
       // The tyre stop is itself a valid longitudinal parking reference.
       const depthLoss=this.blocked?.low?0:Math.round(18*dz);
       items.push(['车头反向',wrong?40:0],['横向偏移',Math.round(32*dx)],['前后偏移',depthLoss],
@@ -405,22 +484,35 @@ export class Drive {
     }).filter(([,n])=>n);
   }
   get points(){
-    if(this.state!=='won')return 0;
+    if(this.state!=='won'&&this.state!=='short')return 0;
     return this.deductions.reduce((score,[,loss])=>score-loss,100);
   }
   get review(){
-    if(this.state==='lost')return '你还在找角度，人家已经锁车了。';
-    if(this.state==='won'&&this.contest&&!this.damage&&!this.fit.wrong)return this.contest.left===1?'最后一席，手慢无。':'他们在抢近路，你在选车位。';
-    if(this.state==='pedestrian')return '行人先走，这把重考。';
-    if(this.state==='expired')return '停车费都涨两轮了。';
-    if(this.state==='impact')return '修理厂给你留了专座。';
-    if(this.fit.wrong)return '车头和箭头闹掰了。';
-    if(this.damage)return this.hit.type==='coupe'?'跑车车主加你微信了。':'漆留下了，车开走吧。';
-    if(this.shifts>3)return '挡把都快搓出火了。';
-    if(this.fit.angle>3*RAD)return '车停好了，地球有点歪。';
-    if(this.points>=98)return ['车位照着你画的吧？','教练把这段设成了课件。','强迫症邻居点了个赞。'][this.index%3];
-    if(this.seconds>25)return '后车已经听完两首歌。';
-    return this.fit.dx>.16?'隔壁得从天窗出来了。':'停得不错，下次还找你。';
+    const pick=(...lines)=>lines[(this.index+this.shifts+Math.floor(this.seconds*10))%lines.length];
+    const {over,wrong,angle,dx,left,right,front,rear}=this.fit;
+    if(this.state==='pedestrian')return pick('人家走的是人行道，别让人跳远。','先让人过去，这点时间咱省不得。');
+    if(this.state==='expired')return pick('保安换班了，特意交代下一班接着看。','刚找到手感，商场打烊了。','奶茶好了，冰也化了。');
+    if(this.state==='impact')return this.hit?.type==='coupe'?'跑车车主刚把按揭合同翻出来了。':pick('别揉了，再揉就得换门了。','楼上问谁家又装修，楼下说你在停车。');
+    if(wrong&&over)return '压着线还反着停，箭头都给你气弯了。';
+    if(wrong)return pick('箭头指东，你偏要跟它面对面。','停得挺有主见，地上的箭头白忙了。');
+    if(over){
+      const cm=centimetres(over);
+      if(!this.route.paint)return '没画线也让你多占了 '+cm+' 厘米。';
+      if(Math.min(left,right)<Math.min(front,rear))return (left<right?'左':'右')+'边这 '+cm+' 厘米，跟隔壁商量过吗？';
+      return (front<rear?'车头':'车尾')+'还在外头，探出 '+cm+' 厘米看热闹呢。';
+    }
+    if(this.damage)return this.hit?.type==='coupe'?'那台跑车的补漆钱，够你坐一年地铁了。':
+      this.strikes>1?'刚还说看不出来，你又补了一下。':'别拿袖子擦了，露底漆了。';
+    if(this.state==='short')return '车是进去了，分还差 '+(PASS_SCORE-this.points)+' 分。';
+    if(this.beepCount>=3)return pick('后面都按出一首歌了，还好你没跟着打拍子。','催得最凶那位，现在轮到他停了。');
+    if(this.route.uturn&&this.shifts<=4)return '进去的时候我都想劝你原路倒出来了。';
+    if(this.shifts>=5)return '前进、倒车，乘客的头点了 '+this.shifts+' 次。';
+    if(angle>3*RAD)return '坐车里看着挺直吧？下来再瞅一眼。';
+    if(dx>.16)return '隔壁大哥看了眼门缝，把肚子收回去了。';
+    if(this.route.street&&this.points>=90)return pick('刚好卡进空当，后车连喇叭都没摸着。','坐副驾那位终于松开门把手了。');
+    if(this.points>=98)return pick('等等，倒出来再停一次，我刚没录上。','保安指挥的手刚抬起来，你就熄火了。','左右一样宽，强迫症邻居看完才肯走。','教练把这段发家族群了。');
+    if(this.seconds>25)return pick('后车那首歌，已经放到第二遍副歌了。','你先锁车，我去找找刚才掉的耐心。');
+    return pick('行，下回逛商场你开车。','刚想帮你看着点，车门都打开了。','副驾那句“小心”说到一半，咽回去了。');
   }
   interrupt(){
     if(this.state==='driving'&&this.speed)this.cancelled=true;
@@ -516,8 +608,13 @@ export class Drive {
         if(this.fit.wrong)this.entered=false;
         else if(ds<0)this.entered=true;
       }else if(ds!==0)this.entered=true;
-      this.hold=!this.cancelled&&this.fit.inside&&this.entered&&this.speed===0&&(real?this.gear===0:!dir||input.brake)?this.hold+dt:0;
-      if(this.hold>=SETTLE){this.state='won';this.hold=SETTLE}
+      this.hold=!this.cancelled&&(this.contest?this.fit.inside:this.fit.parked)&&this.entered&&this.speed===0&&(real?this.gear===0:!dir||input.brake)?this.hold+dt:0;
+      // When a tyre or bumper rests on a stripe, allow one more correction.
+      // In an automatic the explicit shift to P already signals intent.
+      if(this.hold>=(real||this.fit.inside?SETTLE:EDGE_HOLD)){
+        this.state='won';
+        if(this.points<PASS_SCORE)this.state='short';
+      }
     }
   }
 }

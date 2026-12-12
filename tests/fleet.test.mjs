@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cars,vehicle} from '../vehicles.js';
+import {cars,vehicle,METRES} from '../vehicles.js';
 import {Drive,inspect,rnd,bodyWidth} from '../lot.js';
 import {STAGES,fleet} from '../levels.js';
 import {touring} from '../mesh.js';
@@ -13,7 +13,7 @@ import {Feedback} from '../feedback.js';
 import {sequence} from './routes.mjs';
 
 test('all traffic families playable, with unique handling, motors, radar and horn tunings',()=>{
-  assert.equal(cars.length,12);
+  assert.equal(cars.length,15);
   for(const family of Object.keys(fleet))assert.equal(vehicle(family).id,family);
   assert.equal(vehicle('constructor').id,'gt');
   assert.equal(vehicle('unknown').id,'gt');
@@ -33,12 +33,12 @@ test('all traffic families playable, with unique handling, motors, radar and hor
     assert.equal(drive.speed,v.forward);
     drive.reset(0);drive.update(1,{steer:1});
     assert.equal(drive.steer,v.maxSteer);
-    assert.ok(Math.abs(drive.spec.base/Math.tan(drive.steer)-v.radius)<1e-6);
+    assert.ok(Math.abs(METRES*Math.hypot(v.base,v.base/Math.tan(drive.steer)+v.track)-v.radius)<1e-6);
   }
-  assert.equal(motors.size,12);assert.equal(tones.size,12);
+  assert.equal(motors.size,cars.length);assert.equal(tones.size,cars.length);
 });
 
-test('900 car and stage combinations start clear and fit every target before moving traffic',()=>{
+test('1125 car and stage combinations start clear and fit every target before moving traffic',()=>{
   for(const [i,r] of STAGES.entries())for(const v of cars){
     const g=new Drive(i,rnd(34),v.id),label=v.id+' '+r.name;
     assert.ok(g.near.d>.008,label);
@@ -51,7 +51,7 @@ test('900 car and stage combinations start clear and fit every target before mov
   }
 });
 
-test('drive all 12 cars into a forward bay, a reverse bay with an NPC, and the first contested bay',()=>{
+test('drive all 15 cars into a forward bay, a reverse bay with an NPC, and the first contested bay',()=>{
   for(const v of cars)for(const i of [0,1,60]){
     const g=new Drive(i,rnd(342),v.id);
     if(i===1){g.honk();g.update(1.8)}

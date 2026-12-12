@@ -14,6 +14,9 @@ const engines={
 // Low-speed acoustic warning, rotor, gear mesh, air, speed sensitivity.
 // These are independent frequencies, not transposed petrol engine loops.
 const electric={
+  modely:[119,247,648,.41,1.24],
+  pseven:[131,269,847,.32,1.31],
+  dolphin:[154,306,951,.67,.88],
   gt:  [102,213,738,.47,1.16],
   mini:[164,336,912,.64,.81],
   suv: [94,186,587,.75,.99],

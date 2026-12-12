@@ -1,5 +1,7 @@
 import {el,button,icon} from './controls.js';
-import {STAGES} from './levels.js';
+import {touchDevice} from './display.js';
+import {PASS_SCORE} from './lot.js';
+import {STAGES,ROUTES} from './levels.js';
 
 const kinds=[['all','全部'],['mall','商场'],['old','老地库'],['lift','机械'],['lot','室外'],['curb','路边']];
 const matches=(r,series,site)=>!!r.race===series&&(site==='all'||r.site===site);
@@ -11,7 +13,7 @@ const active=(buttons,index)=>buttons.forEach((b,i)=>b.setAttribute('aria-presse
 
 // One modal with a separate draft for settings, and a filter per playlist.
 // Only starting a stage commits the playlist. Browsing never changes Next.
-export function menus({g,controls,feedback,read,save,close,play,start,home,setMode,garage,camera,view,find,volume,muted}){
+export function menus({g,controls,feedback,read,save,close,play,start,home,setMode,garage,camera,view,find,volume,muted,edit}){
   const dialog=el('stages'),grid=el('stageGrid');
   let screen='',racing=false,real=false,layout=read('layout',''),draft,vibrate,first=false,queued;
   let fromHome=false,filter='all',returnFocus=null;
@@ -39,7 +41,10 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
   const back=button('stageHead','backMenu','关闭',icon('close'),'ghost',backOut);
   const cameras=['跟车','驾驶位','俯视'].map((name,i)=>button('cameras','view'+i,name,
     icon(['camera','seat','above'][i])+name,'secondary',()=>{view(i);close()}));
-  action('locateNow','找车位','locate',()=>{close();find()});
+  if(touchDevice())action('editPad','自定义按键','settings',()=>{
+    dialog.close();edit(()=>{show('pause');el('editPad').focus()});
+  });
+  else action('locateNow','找车位','locate',()=>{close();find()});
   action('retry','重开本关','reset',()=>{close();play(g.index)});
   action('browse','选择关卡','levels',()=>{racing=!!g.contest;filter=current();show('browse')});
   action('pauseGarage','我的车库','shop',garage);
@@ -48,13 +53,10 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
   const modes=['简易模式','真实模式'].map((label,i)=>button('modes',i?'real':'classic',label,label,'secondary',()=>{
     real=!!i;describe();
   }));
-  const series=['日常泊车','抢车位'].map((title,k)=>button('series',k?'raceTab':'dailyTab',title,title,'secondary',()=>{
-    racing=!!k;filter=savedFilter(racing);list();
-  }));
   const filters=kinds.map(([key,label])=>button('sites','site-'+key,label,label,'secondary',()=>{
     filter=key;list();
   }));
-  const entries=STAGES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,'第 '+r.number+' 关',r.number,
+  const entries=ROUTES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,'第 '+r.number+' 关',r.number,
     'secondary',()=>{close();play(i,true)},'stage'));
   const resume=button('menuBottom','resume','继续游戏','继续游戏','primary',()=>{
     if(screen!=='layout'){backOut();return}
@@ -77,6 +79,9 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
       feedback.enabled=true;feedback.pulse('shift');feedback.enabled=saved;
     }else feedback.stop();
   });
+  const trial=button('tactile','testBuzz','测试震动','试震','secondary',()=>{
+    trial.textContent=feedback.test()?'已请求':'被拦截';
+  });
   function apply(value,enabled){
     layout=value;controls.buttons=value==='buttons';
     el('game').classList.toggle('buttons',controls.buttons);controls.mark=null;
@@ -88,7 +93,7 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     first=onboarding;draft=layout||'wheel';vibrate=feedback.enabled;real=controls.real;show('layout');
   }
   function list(){
-    active(series,+racing);
+
     filters.forEach((b,i)=>{
       const site=kinds[i][0];
       b.hidden=!STAGES.some(r=>matches(r,racing,site));
@@ -100,7 +105,8 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
       b.classList.toggle('stage',!!r.race===racing);
       b.hidden=!matches(r,racing,filter);
       if(b.hidden)return;
-      const best=read((controls.real?'real':'classic')+'.best.'+i,null);
+      const score=Number(read((controls.real?'real':'classic')+'.best.'+i,0));
+      const best=score>=PASS_SCORE?score:null;
       total++;if(best!==null)count++;
       b.classList.toggle('passed',best!==null);
       b.setAttribute('aria-current',String(g.index===i));
@@ -116,6 +122,8 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     el('modeTip').textContent=changed?'切换驾驶模式会重开本关':real?'踩刹车换挡，停稳挂 P 挡':'按住行驶，松开减速';
     el('layoutTip').textContent=draft==='buttons'?'轻点微调，长按转向，松开回正':'左右拖动，车内沿轮圈转动';
     buzz.disabled=!feedback.available;
+    trial.hidden=!feedback.available;
+    trial.textContent='试震';
     buzz.setAttribute('aria-pressed',String(vibrate));
     buzz.textContent='震动反馈';
     const status=document.createElement('b');
@@ -129,7 +137,7 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     screen=name;dialog.dataset.view=name;
     const browse=name==='browse',pause=name==='pause';
     el('pauseBody').hidden=audio.hidden=!pause;el('layoutBody').hidden=name!=='layout';
-    for(const id of ['series','stageGrid','sites','progressCount'])el(id).hidden=!browse;
+    for(const id of ['stageGrid','sites','progressCount'])el(id).hidden=!browse;
     el('menuTitle').textContent=pause?'游戏暂停':browse?'选择关卡':first?'选择转向方式':'操作设置';
     el('roundName').textContent=(g.contest?'抢位 ':'第 ')+g.route.number+' 关  ·  '+g.route.place.label;
     el('roundState').textContent=g.spec.name+'  ·  '+(controls.real?'真实':'简易')+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+' 秒';
@@ -161,7 +169,7 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     needsSetup:()=>!layout&&(window.matchMedia?.('(pointer: coarse)').matches||window.navigator?.maxTouchPoints>0),
     welcome(index){queued=index;fromHome=true;setup(true)},
     open(race,home,browse){
-      racing=race;fromHome=home;filter=savedFilter(race);first=false;returnFocus=null;screen='';
+      racing=false;fromHome=home;filter=savedFilter(false);first=false;returnFocus=null;screen='';
       show(browse?'browse':'pause');
     }
   };

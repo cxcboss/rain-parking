@@ -113,7 +113,7 @@ function printDistrict(c,r,tile,accent){
     ['1–6 厅  ↑',ink,gold],['临时装卸区',gold,ink],['严禁占道',red,pale],['车到请招手',blue,pale],
     ['沿江路  218',blue,pale],['候车区',blue,pale],['限停 3 分钟',red,pale],['防洪通道',blue,pale],
     ['青山公园','#2a5940',pale],['门口请勿停车',red,pale],['小区慢行','#942117',pale],['梧桐路站',blue,pale],
-    ...cars.map(v=>[v.name,ink,pale])
+    ...cars.slice(0,12).map(v=>[v.name,ink,pale])
   ];
   for(const [j,[title,bg,fg]] of tokens.entries())tile(64+j,title,bg,fg,j>=48?80:75);
   const services={plaza:65,food:96,cinema:100,fresh:82,aquarium:99,flats:81,repair:83,

@@ -73,22 +73,22 @@ for(let i=0;i<60;i++){
     tick(ms);
     for(const code of keys)key(code,false);
   }
-  assert.equal(id('headline').textContent,'入库成功',i+1+' '+id('note').textContent);
+  assert.match(id('headline').textContent,/^(满分入库|刷新纪录|顺利过关)$/,i+1+' '+id('note').textContent);
   assert.ok(id('results').open);
   console.log('DOM',i+1,id('details').textContent,id('score').textContent);
 }
 assert.ok(id('next').hidden);click('choose');tick(40);assert.ok(id('stages').open);assert.equal(id('completed').textContent,'60 / 60');click('stage01');tick(40);assert.equal(id('number').textContent,'01');
 pointer('forward','pointerdown');tick(3580);pointer('forward','pointerup');tick(1500);
-assert.ok(id('results').open);assert.equal(id('headline').textContent,'入库成功');
+assert.ok(id('results').open);assert.match(id('headline').textContent,/^(满分入库|刷新纪录|顺利过关)$/);
 click('repeat');tick(20);
 pointer('forward','pointerdown');tick(1000);pointer('forward','pointermove',180,500);tick(500);
 assert.equal(id('speed').textContent,'0');pointer('forward','pointerup',180,500);
 choose(2);
 pointer('wheel','pointerdown',120,440,2);tick(540);pointer('reverse','pointerdown');tick(2680);
 pointer('wheel','pointerup',120,440,2);tick(1580);pointer('reverse','pointerup');tick(1400);
-assert.ok(id('results').open);assert.equal(id('headline').textContent,'入库成功');
+assert.ok(id('results').open);assert.match(id('headline').textContent,/^(满分入库|刷新纪录|顺利过关)$/);
 choose(0);hold('KeyW',3140);tick(1500);
-assert.ok(!id('results').open);assert.match(id('note').textContent,/^车尾压线 [1-9]\d* cm$/);
+assert.ok(!id('results').open);assert.match(id('note').textContent,/^压线10 cm · 可调整$/);
 // A late horn prompt must not mask the parking angle, even for a pushy driver.
 for(const roll of [.02,.5,.99]){
   behaviour(roll);choose(2);hold('KeyD',540);key('KeyD',true);key('KeyS',true);tick(2110);
@@ -100,17 +100,17 @@ hold('ArrowDown',2190);tick(700);hold('ArrowDown',700);
 assert.equal(id('note').textContent,'跑车轻擦 −12');
 click('restart');hold('ArrowDown',3080);assert.equal(id('note').textContent,'跑车重碰 −36');
 hold('KeyW',1040);tick(750);hold('KeyS',1800);tick(550);
-assert.equal(id('headline').textContent,'损伤超限');
+assert.equal(id('headline').textContent,'车损超限');
 click('repeat');tick(20);assert.equal(id('seconds').textContent,'53');
 hold('ArrowDown',1300);click('levels');const time=id('seconds').textContent;
 tick(9000);assert.equal(id('seconds').textContent,time);click('resume');tick(10);
 event(window,'blur',{});tick(9000);event(window,'focus',{});tick(10);
 assert.equal(id('seconds').textContent,time);
-tick(53000);assert.equal(id('headline').textContent,'时间到');
+tick(53000);assert.equal(id('headline').textContent,'超时了');
 click('repeat');tick(16);assert.equal(id('seconds').textContent,'53');
 click('volume');assert.equal(id('volume').getAttribute('aria-label'),'打开声音');
 const refreshed=await open();
 assert.equal(refreshed.id('number').textContent,'05');
 assert.equal(refreshed.id('volume').getAttribute('aria-label'),'打开声音');
-refreshed.click('levels');refreshed.click('browse');assert.match(refreshed.id('stage10').getAttribute('aria-label'),/100 分/);
+refreshed.click('levels');refreshed.click('browse');assert.match(refreshed.id('stage10').getAttribute('aria-label'),/99 分/);
 console.log('PASS 60/60 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');

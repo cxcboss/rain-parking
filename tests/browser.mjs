@@ -73,7 +73,7 @@ async function run(name){
     await p.keyboard.down('w');await p.waitForTimeout(1300);
     await p.keyboard.press('c');await p.waitForTimeout(2230);await p.keyboard.up('w');
     await p.locator('#results[open]').waitFor();
-    assert.equal(await read('headline'),'入库成功');
+    assert.match(await read('headline'),/^(满分入库|刷新纪录|顺利过关)$/);
     report.realtime=await read('details');
     await click('repeat');await p.waitForTimeout(350);
     report.audio=await p.evaluate(()=>window.readAudio());
@@ -110,7 +110,7 @@ async function run(name){
           await tick(ms);
         }
         assert.ok(await p.locator('#results[open]').isVisible(),mode+' '+(i+1));
-        assert.equal(await read('headline'),'入库成功');
+        assert.match(await read('headline'),/^(满分入库|刷新纪录|顺利过关)$/);
         report.routes.push({mode,level:i+1,score:await read('score'),details:await read('details')});
       }
     }
@@ -119,13 +119,13 @@ async function run(name){
     await click('restart');await press('s',3020);assert.equal(await read('note'),'跑车重碰 −36');
     await p.keyboard.press('c');await tick(50);await shot(p,'impact');
     await press('w',1040);await tick(750);await press('s',1800);await tick(600);
-    assert.equal(await read('headline'),'损伤超限');await click('repeat');
+    assert.equal(await read('headline'),'车损超限');await click('repeat');
     await press('s',1100);await click('levels');
     const left=await read('seconds');await p.clock.fastForward(61000);await click('resume');await tick(50);
     assert.equal(await read('seconds'),left);await p.clock.fastForward(55000);await tick(300);
-    assert.equal(await read('headline'),'时间到');await shot(p,'timeout');
+    assert.equal(await read('headline'),'超时了');await shot(p,'timeout');
     await click('repeat');assert.equal(await read('seconds'),'53');
-    await choose(0);await press('w',3140);await tick(1500);assert.match(await read('note'),/^车尾压线 [1-9]\d* cm$/);
+    await choose(0);await press('w',3140);await tick(1500);assert.match(await read('note'),/^压线10 cm · 可调整$/);
     await choose(2);await p.keyboard.down('d');await tick(540);await p.keyboard.down('s');await tick(2110);
     await p.keyboard.up('d');await tick(1580);await p.keyboard.up('s');await tick(1420);
     assert.match(await read('note'),/偏转/);
@@ -152,7 +152,7 @@ async function run(name){
     await phone.mouse.move(pedal.x+pedal.width/2,pedal.y+pedal.height/2);
     await phone.mouse.down();await phone.waitForTimeout(3930);await phone.mouse.up();
     await phone.locator('#results[open]').waitFor();
-    assert.equal(await phone.locator('#headline').textContent(),'入库成功');
+    assert.match(await phone.locator('#headline').textContent(),/^(满分入库|刷新纪录|顺利过关)$/);
     await phone.locator('#choose').tap();
     await phone.locator('#stage10').tap();
     const wheel=phone.locator('#game.inside #wheel');

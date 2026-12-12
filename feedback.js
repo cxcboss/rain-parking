@@ -1,6 +1,6 @@
 // A single tactile channel. A proximity pulse must never cancel an impact.
 const patterns={
-  tap:12,steer:19,forward:29,reverse:[18,32,22],brake:36,center:12,lock:22,shift:[13,35,13],reject:[24,38,24],
+  tap:26,steer:32,forward:43,reverse:[28,40,34],brake:49,test:[85,85,95],center:12,lock:22,shift:[13,35,13],reject:[24,38,24],
   scrape:[18,24,18,24,18],hit:[88,42,46],near:12,close:25,park:[18,70,36]
 };
 export class Feedback{
@@ -19,10 +19,18 @@ export class Feedback{
     if(now<this.busy&&priority<=this.priority)return;
     const pattern=patterns[name];
     try{
-      this.device.vibrate(pattern);
+      this.denied=this.device.vibrate(pattern)===false;
+      if(this.denied){this.busy=0;return false}
       this.busy=now+(Array.isArray(pattern)?pattern.reduce((a,b)=>a+b):pattern)+55;
       this.priority=priority;
-    }catch{} // Some embedded browsers expose the API but deny the call.
+      return true;
+    }catch{this.denied=true;return false} // Some WebViews expose a disabled API.
+  }
+  test(){
+    const saved=this.enabled;
+    this.enabled=this.available;this.busy=0;
+    const ok=this.pulse('test',3);
+    this.enabled=saved;return ok;
   }
   press(id){
     const name=({forward:'forward',gas:'forward',reverse:'reverse',pressure:'brake',brake:'brake',

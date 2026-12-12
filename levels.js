@@ -1,16 +1,11 @@
 import {contests} from './contest.js';
 import {arrange} from './places.js';
-// World positions in metres, authored headings in degrees. Starts are body centres.
-export const fleet={
-  sedan:{width:1.886,length:4.402},
-  suv:{width:1.96,length:4.60},
-  van:{width:2.02,length:4.96},
-  mini:{width:1.68,length:3.54},
-  mpv:{width:1.99,length:5.04},
-  taxi:{width:1.84,length:4.59},
-  trail:{width:2.02,length:4.71},
-  coupe:{width:2.00,length:4.52}
-};
+import {vehicle,METRES} from './vehicles.js';
+// Positions in scene units, authored headings in degrees. Starts are body centres.
+export const fleet=Object.fromEntries(['sedan','suv','van','mini','mpv','taxi','trail','coupe'].map(type=>{
+  const {width,length,base}=vehicle(type);
+  return [type,{width,length,wheelbase:base}];
+}));
 const blue=0x285999,silver=0xa3aeb6,wine=0x95443d,pearl=0xe4e2dc,red=0xc73335;
 export const sites={
   mall:{label:'商场地库',zone:'B1',accent:0x018575,indoor:true},
@@ -55,7 +50,21 @@ function deadEnd(name,site,n,side=1,light='day',paint=1){
     start:[side*(sx+offset),sz+.32,side*yaw],bay:[offset*side,2.62,0,n<4?2.40:2.35,5.39-n*.068]};
 }
 // Kerbside platoons have unequal headways and a long gap between groups.
-// The second stream travels in the opposite direction. Distances are metres.
+// The second stream travels in the opposite direction. Distances use scene units.
+// Distance before the usual lining-up point. The bay can start ahead
+// on either side, level with the driver, or already behind the car.
+const runUp={9:7.44,22:11.16,28:4.65,33:8.37,38:10.23,42:6.51,47:11.16,52:3.72,57:9.3};
+// One-way through aisles. The sign selects the entrance, the magnitude
+// sets the lane centre between parked noses and the opposite pillars.
+const crossings={7:4.95,10:-4.9,14:2.68,21:4.9,27:-4.9,29:-3.95,34:4.8,37:3.12,
+  40:3.18,43:-4.55,45:-3.12,49:4.92,51:-3.12,53:-4.8,56:3.17,59:4.45};
+function throughLane(lane,i){
+  const d=Math.sign(lane),z=-Math.abs(lane);
+  return [15.9,23.5,34,42].map((dist,j)=>({
+    ...motor(['sedan','suv','mini','taxi'][(i+j)%4],silver,-d*dist,z,d*90,d*27,z,2.75+(i%4)*.17),
+    cycle:72,aisle:true
+  }));
+}
 function streetFlow(i,s){
   const speed=3.1+(i%5)*.27,period=57+(i%3)*3;
   const lane=(side,z,v,cycle,offset,j)=>{
@@ -70,8 +79,8 @@ function streetFlow(i,s){
 function rush(name,light,s,variant,paint,offset=0){
   const [x,z]=[[5.608,1.828],[5.601,1.765],[5.615,1.912]][variant];
   const h=4.25,scene=['下班车流','公交站旁','沿街临停'][variant];
-  const cars=[[-s*5.39+offset,h,90*s,wine,'suv'],[s*5.42+offset,h+.42,90*s,pearl,'sedan'],
-    [-s*9.53+offset,h,90*s,ink,'mini'],[s*9.46+offset,h+.22,90*s,mint,'mini']];
+  const cars=[[-s*5.39+offset,h,90*s,wine,'suv'],[s*(variant===2?5.51:5.42)+offset,h+.42,90*s,pearl,'sedan'],
+    [-s*9.53+offset,h,90*s,ink,'mini'],[s*9.59+offset,h+.22,90*s,mint,'mini']];
   return {name,site:'curb',light,scene,goal:'侧方',dir:-1,limit:43-variant*2,paint,start:[s*x+offset,z,s*90],
     bay:[offset,h,s*90,[2.35,2.30,2.28][variant],5.18-.07*variant],cars,
     fixtures:[['rail',offset,5.61,6.4,.16,0],['hydrant',offset+s*1.8,5.43,.46,.19,0]]};
@@ -144,6 +153,25 @@ function challenge(name,site,path,s,light,event,paint=1,narrow=0){
     far:false,corridor:slide};
 }
 // Offset approaches put the driver on the wrong side of the first steering arc.
+const pockets={
+  10:[-4.1196,-3.0905,-94.3677,-1],
+  18:[4.5312,-2.8635,102.0896,-1],
+  20:[-4.4908,-2.2634,-92.8134,-1],
+  24:[-3.8101,-1.6111,-136.1175,-1],
+  29:[-0.6155,-2.0027,-28.5259,1],
+  34:[1.5501,-4.3641,143.6686,1],
+  40:[-0.1635,-1.3765,96.7699,1],
+  43:[-0.1058,-2.9578,-49.4299,1],
+  44:[-3.4952,-2.7595,-102.0896,-1],
+  53:[-1.8958,-4.4072,-83.2931,1],
+};
+// Straight neighbours hugging the line, measured from the bay centre
+// to their inner flank. Keep space for fixed rails and fire equipment.
+const flanks={11:[-1,1.23],15:[1,1.18],16:[1,1.23],18:[1,1.21],
+  19:[-1,1.21],21:[-1,1.18],23:[-1,1.17],24:[1,1.2],26:[1,1.16],27:[1,1.14],
+  29:[-1,1.22],34:[-1,1.14],35:[-1,1.14],36:[-1,1.18],
+  39:[-1,1.12],40:[1,1.18],44:[1,1.14],45:[-1,1.23],46:[1,1.16],48:[1,1.13],
+  49:[-1,1.14],53:[1,1.13],54:[1,1.13],55:[1,1.22],58:[1,1.13],60:[1,1.22]};
 const entries={
   7:[0.4256,-1.381,29.5571,1],
   13:[-1.1401,-2.7825,28.2289,1],
@@ -190,16 +218,16 @@ export const ROUTES=[
     cars:sides(2.45,'suv','van'),cones:[[-1.98,-1.7],[1.98,-1.7],...classic]},
   {name:'抢个空位',site:'lot',actors:[motor('taxi',cream,-7.5,-3.4,90,-2.5,-3.4,1.41,.6,true)],scene:'午后',goal:'倒入',limit:60,dir:-1,start:[2.35,-2.93,48],bay:[0,2.28,0,2.40,5.34],
     cars:sides(2.48),cones:classic},
-  {name:'斜列车位',site:'lot',light:'dusk',actors:[walk(2.53,-2.29,-3.82,-2.29,false,1.29)],scene:'黄昏',goal:'斜入',limit:58,dir:1,start:[-2.04,-4.77,112],bay:[2,2,150,2.40,5.31],
+  {name:'斜列车位',site:'lot',light:'day',actors:[walk(2.53,-2.29,-3.82,-2.29,false,1.29)],scene:'午后',goal:'斜入',limit:58,dir:1,start:[-2.04,-4.77,112],bay:[2,2,150,2.40,5.31],
     cars:[[-1.72,2,150,blue,'suv'],[5.68,2,150,pearl,'mpv'],[-6,2,0,mint,'mini']],
     cones:[[3.18,-1.66],[-3.15,-1.06]],fixtures:[['rail',-5.3,-3,.18,2.9,30]]},
   {name:'跑车压线',site:'mall',light:'night',actors:[walk(6,-1.9,2.35,-1.9)],scene:'散场',goal:'倒入',limit:53,dir:-1,start:[-3.12,-3.46,-58.4],bay:[0,2.28,0,2.40,5.32],
-    cars:[[-3.15,2.58,0,pearl,'van'],[2.66,1.48,-20,red,'coupe'],[6.36,2.52,0,blue,'suv'],[-6.36,2.52,0,blue,'sedan']],
+    cars:[[-3.15,2.58,0,pearl,'van'],[2.275,1.48,-20,red,'coupe'],[6.36,2.52,0,blue,'suv'],[-6.36,2.52,0,blue,'sedan']],
     cones:[[-5.1,-.46],[4.76,-1.08]]},
   {name:'后车催促',site:'curb',actors:[motor('taxi',cream,-5.36,1.65,90,-.5,1.65,1.6,.6,true)],scene:'下班高峰',goal:'侧方',limit:62,dir:-1,start:[6.04,1.64,90],bay:[0,4,90,2.40,5.86],
     cars:sideRow(5.82,4),cones:[[-3.65,2.87]],
     fixtures:[['rail',0,5.55,6.6,.16,0]]},
-  {name:'掉漆斜位',site:'old',light:'dusk',scene:'灯管老化',goal:'斜倒',limit:47,dir:-1,start:[2.63,-2.62,58.5],bay:[-1,2.1,22,2.40,5.24],paint:.23,
+  {name:'掉漆斜位',site:'old',light:'night',scene:'灯管老化',goal:'斜倒',limit:47,dir:-1,start:[2.63,-2.62,58.5],bay:[-1,2.1,22,2.40,5.24],paint:.23,
     cars:[[-4.35,2.1,22,blue,'sedan'],[2.45,2.1,22,silver,'suv'],[7,2,0,wine,'sedan']],
     cones:[[-2.74,-1.36],[4.7,.05]],fixtures:[['rail',-5.4,-2.7,2.8,.18,0]]},
   {name:'消防箱',site:'old',scene:'窄通道',goal:'驶入',limit:41,dir:1,start:[-2.97,-7.05,179.3],bay:[-1.6,2.28,180,2.40,5.26],
@@ -223,10 +251,10 @@ export const ROUTES=[
   {name:'短前距',site:'lift',scene:'短前距',goal:'倒入',limit:58,dir:-1,start:[2.35,-2.93,48],bay:[0,2.27,0,2.35,5.06],
     cars:[[-2.76,2.52,0,blue,'sedan'],[2.89,2.69,0,ink,'suv'],[5.64,2.62,0,wine,'mini']],
     fixtures:[['rail',2.5,-5.35,7.5,.22,0],['rail',-1.33,2.53,.16,4.9,0],['rail',1.33,2.53,.16,4.9,0]]},
-  {name:'横穿巷口',site:'lot',light:'dusk',scene:'晚市',goal:'倒入',limit:65,dir:-1,start:[-5.5,-3,-90],bay:[0,2.26,0,2.40,5.18],paint:.61,
+  {name:'横穿巷口',site:'lot',light:'night',scene:'晚市',goal:'倒入',limit:65,dir:-1,start:[-5.5,-3,-90],bay:[0,2.26,0,2.40,5.18],paint:.61,
     cars:sides(2.94,'mini','trail'),actors:[walk(-1,-.74,4.4,-.74,false,1.1,1.3),motor('taxi',cream,6.7,-3.22,-90,1.6,-3.22,1.53,1.4,true)]},
   deadEnd('老楼深处','old',1,-1,'night',.5),
-  {name:'逆侧挤缝',site:'curb',light:'dusk',scene:'夜市开摊',goal:'侧方',limit:39,dir:-1,paint:.32,start:[-5.58,1.921,-90],bay:[0,4.28,-90,2.30,5.05],
+  {name:'逆侧挤缝',site:'curb',light:'night',scene:'夜市开摊',goal:'侧方',limit:39,dir:-1,paint:.32,start:[-5.58,1.921,-90],bay:[0,4.28,-90,2.30,5.05],
     cars:[[-5.79,4.625,-90,ink,'trail'],[5.15,4.28,-90,pearl,'suv'],[9.46,4.26,-90,mint,'mini']],
     fixtures:[['rail',0,5.56,6.23,.15,0]],actors:[motor('taxi',cream,7.36,1.7,-90,1.07,1.7,1.37,.34,true)]},
   {name:'柱边回摆',site:'mall',light:'night',scene:'午夜场',goal:'倒入',limit:38,dir:-1,setup:true,start:[2.276,-3.371,73.88],bay:[0,2.3,0,2.30,5.01],
@@ -241,38 +269,38 @@ export const ROUTES=[
     actors:[motor('taxi',cream,6.3,-2.9,-90,1.7,-2.9,1.03,1.22,true)]},
   challenge('空位交接','mall','sweep',1,'day','出库'),
   rush('沿江车阵','day',1,0,.83),
-  challenge('双车错位','old','drift',1,'dusk','并排',.59,1),
+  challenge('双车错位','old','drift',1,'day','并排',.59,1),
   challenge('尾门探头','lot','hook',-1,'day','对倒',1,1),
   challenge('旧库斜位','old','diagonal',1,'night','横穿',.46,1),
-  deadEnd('尽头夜市','lot',2,-1,'dusk',.64),
+  deadEnd('尽头夜市','lot',2,-1,'night',.64),
   challenge('小区换班','old','sweep',-1,'night','倒出',.39,1),
-  rush('晚高峰插空','dusk',-1,1,.71,.12),
+  rush('晚高峰插空','night',-1,1,.71,.12),
   challenge('前排越界','mall','pivot',1,'day','突出',1,1),
-  challenge('先让半个车身','lift','cut',1,'dusk','顶车',1,1),
+  challenge('先让半个车身','lift','cut',1,'day','顶车',1,1),
   challenge('错位窄道','lot','weave',-1,'day','并排',.8,1),
-  challenge('散场人潮','mall','slant',-1,'dusk','散场',1,1),
+  challenge('散场人潮','mall','slant',-1,'night','散场',1,1),
   rush('便利店门口','night',1,2,.52,-.05),
-  challenge('右前方来车','old','pull',1,'dusk','对倒',.46,1),
+  challenge('右前方来车','old','pull',1,'day','对倒',.46,1),
   challenge('紧挨消防管','old','slot',1,'day','消防',.31,1),
   deadEnd('地下街尽头','mall',3,1,'night',.79),
   challenge('先退后进','lift','zig',-1,'day','短距',1,2),
   rush('双黄线边','day',-1,0,.35,-.09),
   challenge('熄灯前五分','mall','hook',1,'night','接力',.65,2),
   challenge('老街错车','old','swing',-1,'night','压线',.43,2),
-  challenge('斜列盲区','lot','diagonal',-1,'dusk','看手机',.45,2),
-  rush('无缝车流','dusk',1,1,0,.08),
+  challenge('斜列盲区','lot','diagonal',-1,'day','看手机',.45,2),
+  rush('无缝车流','night',1,1,0,.08),
   challenge('钢轨前的弯','lift','fold',1,'night','短距',.84,2),
   challenge('压线双排','mall','blind',-1,'day','催促',.66,2),
-  challenge('借位入库','old','zag',1,'dusk','突出',.22,2),
-  deadEnd('商场死胡同','mall',4,-1,'dusk',.5),
+  challenge('借位入库','old','zag',1,'day','突出',.22,2),
+  deadEnd('商场死胡同','mall',4,-1,'day',.5),
   rush('急客下车处','night',-1,2,.26,.04),
   challenge('小巷会车','lot','slot',-1,'night','消防',.32,2),
   challenge('地库抢时间','mall','sweep',1,'night','接力',.37,3),
   challenge('夜市斜位','lot','slant',1,'night','散场',.32,3),
-  challenge('托盘上回摆','lift','snake',1,'dusk','短距',.75,3),
+  challenge('托盘上回摆','lift','snake',1,'day','短距',.75,3),
   rush('深夜出租潮','night',1,2,0,.09),
   challenge('尾灯交会','old','pull',-1,'night','对倒',.26,3),
-  challenge('等车也等人','mall','hook',-1,'dusk','接力',.59,3),
+  challenge('等车也等人','mall','hook',-1,'night','接力',.59,3),
   deadEnd('老楼最后一排','old',5,1,'night',.21),
   challenge('单臂回旋','lift','zag',-1,'night','压线',.58,3),
   rush('夜宵一条街','night',-1,1,0,-.06),
@@ -280,8 +308,8 @@ export const ROUTES=[
   challenge('暗处回摆','old','snake',-1,'night','突出',.16,3),
   deadEnd('终点在身后','old',5,-1,'night',0)
 ].map((r,i)=>{
-  const rad=Math.PI/180,[x,z,angle,w,l]=r.bay,[sx,sz,heading]=entries[i+1]||r.start;
-  const bay={x,z,a:angle*rad,half:w/2,halfL:l/2};
+  const rad=Math.PI/180,[x,z,angle,w,l]=r.bay,[sx,sz,heading]=pockets[i+1]||entries[i+1]||r.start;
+  const bay={x,z,a:angle*rad,half:w/(2*METRES),halfL:l/2};
   const street=r.site==='curb';
   if(street){
     r.actors=[...(r.actors||[]),...streetFlow(i,Math.sign(angle))];
@@ -290,6 +318,12 @@ export const ROUTES=[
   const parked=[...r.cars,...(r.far===false?[]:far).filter((_,j)=>j!==r.omitFar)].map(([x,z,a,color,type],j)=>({
     x,z,a:a*rad,color,type,...fleet[type],wear:(j+i)%4===0?.86:(j+i)%3===0?.46:.03,plate:(i*7+j)%24+1
   }));
+  const flank=flanks[i+1];
+  if(flank){
+    const [side,space]=flank;
+    const o=parked.find(o=>Math.abs(o.z-z)<1&&Math.abs(Math.sin(o.a))<.001&&side*(o.x-x)>0&&side*(o.x-x)<3.2);
+    if(o)o.x=x+side*(space/METRES+o.width/2);
+  }
   const fixtures=(r.fixtures||[]).map(([kind,x,z,width,length,a])=>({kind,x,z,width,length,a:a*rad}));
   // Some sites rely on paint alone. A flush rubber chock meets the tyres
   // inside the stall, whereas a raised kerb can meet the bumper.
@@ -297,9 +331,9 @@ export const ROUTES=[
   if(stopStyle!=='none'){
     const low=stopStyle==='low';
     for(const side of [-1,1]){
-      const u=side*.74,v=-r.dir*(low?1.86:l/2+.15);
+      const u=side*.615,v=-r.dir*(low?1.86:l/2+.15);
       fixtures.push({kind:'stop',height:low?.088:.27,low,x:x+Math.cos(bay.a)*u-Math.sin(bay.a)*v,
-        z:z+Math.sin(bay.a)*u+Math.cos(bay.a)*v,width:.72,length:.19,a:bay.a});
+        z:z+Math.sin(bay.a)*u+Math.cos(bay.a)*v,width:.616,length:.19,a:bay.a});
     }
   }
   const site=sites[r.site],open=r.uturn||r.open||street||i===11||i===12;
@@ -328,6 +362,8 @@ export const ROUTES=[
     const s=(i%2?1:-1)*([33,49,52].includes(i)?-1:1);
     people.push({...walk(s*9.29,-6.34,s*9.29,-2.72,false,1.02+(i%4)*.11),roam:true});
   }
+  const lane=crossings[i+1],approachMetres=runUp[i+1]||0;
+  if(lane)people.push(...throughLane(lane,i));
   const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
   const place=arrange(i,r,parked,fixtures,site);
   if(street){
@@ -343,8 +379,8 @@ export const ROUTES=[
     fixtures.push({kind,x:hx,z:hz,width,length,a:ha*rad});
   }
   const mark=({mall:'B',old:'A',lot:'C',curb:'L',lift:'M'})[r.site]+String(i+101);
-  return {...r,approach:entries[i+1]?.[3]||0,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
-    start:{x:sx,z:sz,a:heading*rad},cones};
+  return {...r,pocket:!!pockets[i+1],approach:entries[i+1]?.[3]||0,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
+    start:{x:sx-Math.sign(angle)*approachMetres,z:sz,a:heading*rad},cones,approachMetres,through:lane&&-Math.abs(lane)};
 });
 
 export const RACES=contests(fleet,sites,arrange);

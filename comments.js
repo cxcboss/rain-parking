@@ -38,6 +38,9 @@ export class Bystanders{
     if(g.ended||t>this.speech?.end)this.speech=null;
     if(g.ended||t<this.next||t<=0)return;
     this.next=t+.085;
+    if(g.complaint?.end>t){
+      this.speech=g.complaint;this.cooldown=t+1;return;
+    }
     if(g.honkTime!==this.honk){this.honk=g.honkTime;this.horns++}
     if(g.strikes!==this.hits){this.hits=g.strikes;this.impact=t}
     if(Math.abs(g.speed)>.06)this.stopped=t;
@@ -45,7 +48,7 @@ export class Bystanders{
     if(!hit&&t<this.cooldown)return;
     let who=null,best=7.5;
     for(const p of g.traffic){
-      if(p.type)continue;
+      if(p.type||p.driver)continue;
       const dx=g.car.x-p.x,dz=g.car.z-p.z;
       const d=Math.hypot(dx,dz);
       if(d>best||d>4&&!hit&&t-this.honk>.85&&dx*Math.sin(p.a)-dz*Math.cos(p.a)<-.25*d||occluded(g,p))continue;

@@ -78,7 +78,7 @@ try{
   assert.equal(await read('gear'),'D');assert.equal(await id('results').isVisible(),false);
   await p.keyboard.press('1');await tick(150);assert.equal(await read('gear'),'P');
   await p.mouse.up();await tick(800);
-  assert.equal(await read('headline'),'入库成功');await p.clock.resume();await p.waitForTimeout(400);await snap('result');
+  assert.match(await read('headline'),/^(满分入库|刷新纪录|顺利过关)$/);await p.clock.resume();await p.waitForTimeout(400);await snap('result');
   assert.ok(await read('review'));assert.ok(await read('losses'));
   assert.deepEqual(errors,[]);
   console.log(origin,name,'PASS',await read('score'),await read('review'));

@@ -8,26 +8,24 @@ uniform mat4 vp;
 uniform mat3 model;
 uniform vec3 origin,eye,bodyPaint,seatTint,wheelTint,decalTint;
 uniform float pass;
-uniform vec4 hubs; // track scale, wheelbase scale, roll, steering
+uniform vec4 hubs; // half track, tyre radius, roll, steering
+uniform vec3 axles; // front z, rear z, rear half track
 varying vec3 P,N,C,K;
 void main(){
   vec3 pos=aPos,normal=aN;
   C=aColor; K=aKind;
   if(abs(aKind.y)>=3.5 && aKind.x<4.5){
-    float side=sign(aKind.y),sx=hubs.x,sz=hubs.y;
+    float side=sign(aKind.y);
     bool front=abs(aKind.y)<4.5;
-    vec3 hub=vec3(side*.791*sx,.347,(front?-1.348:1.292)*sz);
+    vec3 hub=vec3(side*(front?hubs.x:axles.z),hubs.y,front?axles.x:axles.y);
     vec3 local=pos-hub;
-    // Undo the model length scale before rolling, then restore the arch fit.
     float t=hubs.z,ct=cos(t),st=sin(t);
     mat2 roll=mat2(ct,st,-st,ct);
-    local.z/=sz;
     local.yz=roll*local.yz;
-    local.z*=sz;
     normal.yz=roll*normal.yz;
     if(front){
       float tanA=tan(hubs.w);
-      float a=atan(tanA/(1.-side*.791*sx*tanA/(2.64*sz)));
+      float a=atan(tanA/(1.-side*hubs.x*tanA/(axles.y-axles.x)));
       mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
       local.xz=turn*local.xz;
       normal.xz=turn*normal.xz;
@@ -414,3 +412,22 @@ precision mediump float;
 varying vec4 rgba;
 void main(){gl_FragColor=rgba;}`;
 
+
+export const monitorVert=`attribute vec2 xy;
+varying vec2 uv;
+void main(){
+  uv=.5+.5*xy;
+  gl_Position=vec4(xy,0.,1.);
+}`;
+export const monitorFrag=`precision mediump float;
+uniform sampler2D video;
+uniform float pixel;
+varying vec2 uv;
+void main(){
+  vec2 dx=vec2(pixel,0.);
+  vec3 c=texture2D(video,uv).rgb*.5+
+    (texture2D(video,uv+dx).rgb+texture2D(video,uv-dx).rgb)*.25;
+  float l=dot(c,vec3(.299,.587,.114));
+  c=mix(c,vec3(l),.34)*vec3(.91,.97,.94)+.038;
+  gl_FragColor=vec4(c*(.978+.022*cos(uv.y*344.)),1.);
+}`;

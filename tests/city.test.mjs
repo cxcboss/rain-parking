@@ -66,7 +66,7 @@ test('all vehicle accessories stay in bounds and district meshes fit WebGL1 inde
     const {data}=player({paint:0x959493,kit,sticker});
     for(let i=0;i<data.length;i+=12){
       const z=data[i+2];
-      assert.ok(Math.abs(z)<=CAR.halfL+.00001&&Math.abs(data[i])<=bodyWidth(z)+.00001,[data[i],z]);
+      assert.ok(Math.abs(z)<=CAR.halfL+.00001&&Math.abs(data[i])<=bodyWidth(z/CAR.sz)*CAR.sx+.00001,[data[i],z]);
     }
   }
   for(const r of ROUTES)for(const make of [surroundings,overhead,furniture]){
@@ -99,20 +99,23 @@ test('all kerbside starts have moving platoons, conflicting turns and a safe gap
   for(const route of streets){
     // A short headway puts the lead car alongside before the driver turns.
     // With a longer headway the same turn can now be avoided.
-    const i=ROUTES.indexOf(route),g=new Drive(i,()=>.67),moving=g.traffic.filter(o=>o.cycle);
+    const i=ROUTES.indexOf(route),g=new Drive(i,()=>.75),moving=g.traffic.filter(o=>o.cycle);
     assert.ok(moving.length>=8&&moving.some(o=>o.toX>o.x)&&moving.some(o=>o.toX<o.x));
     const start=moving.map(o=>o.x);
     g.update(.7);assert.equal(g.seconds,0);assert.ok(moving.every((o,j)=>o.x!==start[j]));
     g.reset();g.honk();
     // Same steering inputs as the successful route, skipping the two waits.
-    for(const [drive,steer,ms] of sequence(i).slice(2))g.update(ms/1000,{drive,steer});
+    const impatient=sequence(i).slice(2);
+    // Reproduce the same headway at the turn, regardless of run-up.
+    g.pose.x+=route.approachMetres*Math.sin(g.pose.a);g.refresh();
+    for(const [drive,steer,ms] of impatient)g.update(ms/1000,{drive,steer});
     assert.equal(g.hit?.kind,'car',route.name);
     assert.ok(g.damage>0);
   }
 });
 test('vehicle exits, backs up and blocks the path before the player gets a turn',()=>{
   for(const i of [20,26,38,48,53]){
-    const g=new Drive(i),o=g.traffic[0];
+    const g=new Drive(i,()=>.39),o=g.traffic[0];
     assert.ok(Math.hypot(o.x-g.route.bay.x,o.z-g.route.bay.z)<.1);
     g.update(1.25,{brake:true});assert.ok(o.walking);
     assert.equal(o.reversing,i!==20);

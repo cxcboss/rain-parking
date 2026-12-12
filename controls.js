@@ -173,7 +173,7 @@ export class Inputs{
       return;
     }
     if(isPedal(f.id)){
-      const r=rect(this.nodes.brake.parentElement);
+      const r=rect(this.nodes.brake.style.translate?this.nodes.brake:this.nodes.brake.parentElement);
       const inside=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
       // A captured pedal touch can hit the brake without a new pointerdown.
       // Leaving it releases the brake, but only a fresh press re-arms gas.

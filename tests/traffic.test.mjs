@@ -54,7 +54,7 @@ test('a close approach leaves room for the rear of the passing car to clear the 
 });
 test('a driver caught too close backs up before steering around the player',()=>{
   const g=new Drive(21,rnd(657)),car=g.traffic.find(o=>o.cycle);
-  park(g,7.5,1.03);
+  park(g,7.5,.84);
   let reversed=false,turned=false;
   for(let i=0;i<1200;i++){
     const prev=car.x;

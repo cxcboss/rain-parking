@@ -2,26 +2,54 @@ import {clip} from './lot.js';
 
 export const SIDE_HEIGHT=.51;
 
+// Display scale, centre mirror width, door mirror width, mount style.
+// The last two analogue units have only a reversing camera.
+const cabins={
+  modely:[.97,1.01,1.09],pseven:[.93,.96,1.02],dolphin:[.87,.98,1.04],
+  gt:[1,1,1],mini:[.79,.89,.96],coupe:[.81,.88,.93,1],sedan:[.78,.96,1,1],
+  rally:[.83,.93,.98,1],wagon:[.94,1.02,1.04],suv:[1,1.06,1.12],
+  trail:[.87,1.05,1.16,1],pickup:[.92,1.07,1.18,1],mpv:[.99,1.08,1.11],
+  taxi:[.73,.94,.95,2],van:[.66,.88,1.19,2]
+};
 // CSS pixels. The compositor and WebGL use exactly the same cut-outs.
-export function lenses(w,h,look,reversing,workshop=false){
-  const wide=w/h>1.14,short=h<460,base=h*(wide?.623:.504);
-  const mw=Math.min(w*.365,Math.max(119,h*.32),290),mh=mw*.267;
+export function lenses(w,h,look,reversing,workshop=false,id='gt',fixed=false){
+  const [size,inner,outer,mount=0]=cabins[id]||cabins.gt;
+  const legacy=mount===2;
+  const portrait=fixed&&h>w;
+  if(fixed)look=0;
+  const wide=w/h>1.14,short=h<460,base=h*(wide?.623:portrait?.465:.504);
+  const mw=portrait?w*.31:fixed?Math.min(w*.213,h*.41)*inner:Math.min(w*.365,Math.max(119,h*.32),290)*inner,mh=mw*(legacy?.302:.267);
   const mx=w*.5-look*w*.29;
   // Reserve the left horn and the right PRD column on short phones.
   const center=wide?w*(w<545?.52:w<620?.542:.563):w*.5;
-  const sh=Math.min(h*(wide?.301:workshop?.175:.208),w*(wide?.15:.378));
-  const sw=sh*2.18,sx=center-sw/2,sy=wide?h*.653:base+h*.024;
-  const mirror=[mx-mw/2,short?12:Math.max(64,Math.min(h*.098,76)),mw,mh];
+  const full=Math.min(h*(wide?.301:workshop?.175:portrait?.16:.208),w*(wide?.15:.378));
+  const sh=full*size,sw=sh*(legacy?1.59:2.18),sx=center-sw/2;
+  const sy=(wide?h*.653:base+h*.024)+(full-sh)*.5;
+  const sideWidth=portrait?Math.min(w*.24*outer,w*.259):
+    Math.max(52,Math.min(w*.166*outer,h*.34*outer,(w-mw-222)/2));
+  const mirrorY=portrait?Math.max(98,h*.132):fixed?14+Math.max(0,(sideWidth*SIDE_HEIGHT-mh)/2):
+    short?12:Math.max(64,Math.min(h*.098,76));
+  const mirror=[mx-mw/2,mirrorY,mw,mh];
   const bird=[sx,sy,sh*.65,sh],feed=[sx+sh*.65+3,sy,sw-sh*.65-3,sh];
-  const frames=[['mirror',mirror],['bird',bird],[reversing?'back':'front',feed]];
+  const frames=[['mirror',mirror]];
+  const video=legacy?reversing||workshop?'back':'radio':reversing?'back':'front';
+  if(!legacy)frames.push(['bird',bird],[video,feed]);
+  else if(video==='back')frames.push(['back',[sx,sy,sw,sh]]);
   for(const side of [-1,1]){
+    if(fixed){
+      const width=sideWidth;
+      const offset=portrait?w*.029:Math.max(91,(w-mw-2*width)/2-Math.max(20,w*.056));
+      const x=side<0?offset:w-offset-width;
+      frames.push([side<0?'left':'right',[x,mirror[1]+(mh-width*SIDE_HEIGHT)*.5,width,width*SIDE_HEIGHT]]);
+      continue;
+    }
     const facing=side*look;
     if((!wide&&facing<.08)||facing<-.24)continue;
-    const width=Math.min(w*(wide?.129:.36),h*.33)*(1+.51*facing);
+    const width=Math.min(w*(wide?.129:.36),h*.33)*outer*(1+.51*facing);
     const x=side<0?0:w-width;
     frames.push([side<0?'left':'right',[x-side*(w*.025+w*.143*facing),Math.min(base*(short?.62:.65),base-width*SIDE_HEIGHT-8),width,width*SIDE_HEIGHT]]);
   }
-  return {base,frames,sx,sy,sw,sh,wide};
+  return {base,frames,sx,sy,sw,sh,wide,mount,legacy,video,fixed};
 }
 const ink='#101317',edge='#303338',chrome='#9da4ab';
 function path(c,color,...pts){
@@ -67,7 +95,7 @@ export class Cabin{
     const {w,h,views,custom}=scene,{frames,sh}=views,c=this.c;
     const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(1980000/(w*h)));
     const pw=Math.round(w*scale),ph=Math.round(h*scale);
-    const look=scene.cam.look||0,feed=frames[2][0],mirror=frames[0][1];
+    const look=scene.cam.look||0,feed=views.video,mirror=frames[0][1];
     const stable=this.canvas.width===pw&&this.canvas.height===ph&&
       this.w===w&&this.h===h&&this.custom===custom&&this.feed===feed&&this.look===look&&this.sh===sh;
     // The mirrors are holes in the fascia. Their video stays live when we
@@ -132,12 +160,29 @@ export class Cabin{
     c.restore();
     const [,mirror]=frames[0];
     c.fillStyle=ink;c.fillRect(mirror[0]+mirror[2]/2-7,0,14,mirror[1]+6);
-    rounded(c,sx-8,sy-8,sw+16,sh+16,10,chrome);
-    rounded(c,sx-7,sy-7,sw+14,sh+14,9,ink);
+    if(views.mount){
+      const pad=Math.max(16,sh*.22);
+      rounded(c,sx-pad,sy-13,sw+pad*2,sh+26,11,edge);
+      rounded(c,sx-pad+2,sy-11,sw+pad*2-4,sh+22,9,ink);
+      for(const side of [-1,1]){
+        const x=side<0?sx-pad*.64:sx+sw+pad*.64;
+        for(let j=0;j<3;j++)rounded(c,x-pad*.18,sy+sh*(.1+.17*j),pad*.36,sh*.115,2,edge);
+        const r=pad*.233;
+        rounded(c,x-r,sy+sh*.79-r,r*2,r*2,r,chrome);
+        rounded(c,x-r+1,sy+sh*.79-r+1,r*2-2,r*2-2,r-1,edge);
+      }
+      if(views.video==='radio'){
+        rounded(c,sx,sy,sw,sh,4,'#1d251f');
+        c.textAlign='center';c.fillStyle='#efaf62';c.font='bold '+Math.round(sh*.245)+'px monospace';
+        c.fillText('FM  98.7',sx+sw/2,sy+sh*.5);
+        for(let j=0;j<29;j++)c.fillRect(sx+sw*(.13+j*.026),sy+sh*.67,1,sh*(j%4?.05:.1));
+      }
+    }else rounded(c,sx-8,sy-8,sw+16,sh+16,10,chrome);
+    if(!views.mount)rounded(c,sx-7,sy-7,sw+14,sh+14,9,ink);
     for(const [kind,[x,y,a,b]] of frames){
       const side=kind==='left'||kind==='right',center=kind==='mirror';
-      const r=side?b*.37:center?Math.min(b*.36,16):4;
-      if(side){
+      const r=side?b*(views.mount?.24:.37):center?Math.min(b*(views.legacy?.21:.36),16):4;
+      if(side&&!views.fixed){
         const u=kind==='left'?x+a*.72:x+a*.28;
         path(c,ink,u-8,y+b*.7,u+9,y+b*.7,u+23,base+6,u-24,base+6);
       }

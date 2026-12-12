@@ -1,6 +1,6 @@
 // Small reader for our own Blender export: packed GLB, identity nodes,
 // uncompressed indexed triangles, material names carry a shader id and RGB.
-import {Mesh,rgb,M} from './mesh.js';
+import {Mesh,rgb,M,fitBody} from './mesh.js';
 import {bodyWidth,CAR,clip} from './lot.js';
 import {sign} from './signs.js';
 
@@ -24,13 +24,14 @@ export function decodeGT(buffer){
       const col=rgb(parseInt(hex,16)),pos=accessor(p.attributes.POSITION),n=accessor(p.attributes.NORMAL);
       const base=m.data.length/12;
       for(let i=0;i<pos.length;i+=3){
-        const z=clip(pos[i+2],-CAR.halfL,CAR.halfL),w=bodyWidth(z);
+        const z=clip(pos[i+2],-2.201,2.201),w=bodyWidth(z);
         m.data.push(clip(pos[i],-w,w),pos[i+1],z,n[i],n[i+1],n[i+2],...col,+kind,0,0);
       }
       for(const i of accessor(p.indices))m.index.push(base+i);
     }
   }
   if(!parts.body||!parts.hood||!parts.glass)throw Error('Incomplete GT model');
+  fitBody(parts.glass,CAR,1.35668);
   return parts;
 }
 
@@ -69,5 +70,5 @@ export function assembleGT(parts,custom){
     hood.tube([x+.218,.829,-.92],[x-.133,.825,-1.029],.0075,0x131922,M.RUBBER,6);
     hood.tube([x+.29,.827,-1.033],[x-.312,.829,-1.024],.008,0x101418,M.RUBBER,6);
   }
-  return {body:m,hood};
+  return {body:fitBody(m,CAR,1.35668),hood:fitBody(hood,CAR,1.35668)};
 }

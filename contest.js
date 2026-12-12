@@ -2,20 +2,20 @@
 // departing car, third (straight-through) contender, pinch point.
 const heats=[
   ['最后一格','mall','plaza','day',0,[0],1.32,1.30],
-  ['夜市双入口','lot','market','dusk',-3.24,[-1,1],1.47,1.66],
+  ['夜市双入口','lot','market','night',-3.24,[-1,1],1.47,1.66],
   ['错峰入场','old','flats','day',1.30,[0,1],1.66,1.68],
   ['刚好有人走','mall','fresh','day',0,[-1,0],1.78,1.62,-1],
-  ['码头截弯','lot','quay','dusk',1.51,[-1,1],1.72,1.78,null,null,0],
+  ['码头截弯','lot','quay','night',1.51,[-1,1],1.72,1.78,null,null,0],
   ['赶场看电影','mall','cinema','night',1.35,[-1,0,1],1.94,1.78,null,-1],
-  ['等位还是换位','old','repair','dusk',-.76,[-1,0,1],1.96,1.92,1,-1,null],
+  ['等位还是换位','old','repair','day',-.76,[-1,0,1],1.96,1.92,1,-1,null],
   ['露天三岔口','lot','garden','day',1.21,[-1,0,1],1.93,2.01,null,-1,null],
   ['地下末班场','mall','tower','night',-2.18,[-1,0,1],2.03,2.14,1,0],
   ['全场只剩俩','lot','market','night',2.08,[0,1],2.26,2.16,null,0,null],
   ['北门回家','lot','estate','day',0,[0,1],1.57,1.72],
-  ['放学高峰','lot','campus','dusk',0,[-1,0],1.82,1.68],
+  ['放学高峰','lot','campus','day',0,[-1,0],1.82,1.68],
   ['快递穿梭','lot','parcel','day',0,[0,1],1.89,1.88,1],
   ['喜宴散场','lot','hotel','night',0,[-1,0,1],2.03,1.99,null,-1],
-  ['终场哨响','lot','games','dusk',0,[-1,0,1],2.09,2.18,1,-1]
+  ['终场哨响','lot','games','night',0,[-1,0,1],2.09,2.18,1,-1]
 ];
 
 // Each row describes the gate and the centres of the gaps between the

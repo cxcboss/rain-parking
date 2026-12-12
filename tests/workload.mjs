@@ -15,7 +15,7 @@ try{
      };
    }
    const {Scene,maps}=await import('./draw.js'),{Drive,rnd}=await import('./lot.js'),{Cabin}=await import('./cabin.js');
-   const {STAGES}=await import('./levels.js');
+   const {STAGES,ROUTES}=await import('./levels.js');
    const sc=new Scene(document.querySelector('#world'),await maps()),cab=new Cabin(document.querySelector('#fascia'));
    sc.tune({model:'gt',paint:0x13969a,kit:0,rim:0,sticker:0,wheel:'#171d25',trim:'#948071',charm:1});
    const gl=sc.gl,rows=[];
@@ -33,8 +33,8 @@ try{
    measure(gl,'bufferData',(_,data)=>bytes+=data.byteLength||0);
    measure(cab.c,'lineTo',()=>lines++);
    const fence=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-   let retry;
-   for(const i of all?STAGES.keys():[0,2,21,37,59,60,70,74]){
+   const retries=[];
+   for(const i of all?STAGES.keys():[0,2,9,21,36,37,50,59,60,70,74]){
      const g=new Drive(i,rnd(632));
      sc.size(1280,720);
      for(const mode of [0,1,2]){
@@ -48,12 +48,15 @@ try{
        if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error in '+(i+1));
        rows.push([i+1,mode,Math.round(tris/frames),Math.round(calls/frames),Math.round(lines/frames),Math.round(uniforms/frames)]);
      }
-     if(i===STAGES.length-1){
-       const samples=[];bytes=0;
+     if(i===ROUTES.length-1||i===STAGES.length-1){
+       // Warm the same participants before checking map uploads. Randomizing
+       // the bystanders here would also count their first-use walking meshes.
+       const samples=[],parked=sc.parked[0];
+       g.random=rnd(632);g.reset();sc.cam.initial=true;sc.draw(g,0,0);fence();bytes=0;
        for(let j=0;j<5;j++){
-         g.reset();sc.cam.initial=true;const t=performance.now();sc.draw(g,0,0);fence();samples.push(performance.now()-t);
+         g.random=rnd(632);g.reset();sc.cam.initial=true;const t=performance.now();sc.draw(g,0,0);fence();samples.push(performance.now()-t);
        }
-       retry={medianMs:samples.sort((a,b)=>a-b)[2],bytes:bytes/5};
+       retries.push({stage:i+1,medianMs:samples.sort((a,b)=>a-b)[2],bytes:bytes/5,reused:parked===sc.parked[0]});
      }
    }
    // A separate CPU microbenchmark. Move every actor each iteration so a
@@ -71,11 +74,12 @@ try{
      }
      effects.push({stage:i+1,actors:g.traffic.length,movingUs:times.sort((a,b)=>a-b)[3]});
    }
-   return {rows,retry,effects};
+   return {rows,retries,effects};
  },{all:!!process.env.ALL,fallback:!!process.env.BASIC_GL,shadows:!!process.env.FX});
  console.table(result.rows.map(([stage,view,tris,draws,dashLines,uniforms])=>({stage,view,tris,draws,dashLines,uniforms})));
  console.log(JSON.stringify(result));
- assert.equal(result.retry.bytes,0,'retry should not upload the race map again');
+ assert.equal(result.retries.length,2);
+ for(const r of result.retries)assert.ok(r.reused&&r.bytes===0,'map reuploaded on retry '+r.stage);
  assert.ok(result.rows.every(r=>r[2]>1000&&r[4]<=8),'empty frame or repeated fascia painting');
  if(!process.env.ALL&&!process.env.BASIC_GL){
    assert.ok(result.rows.every(r=>r[2]<740000&&r[5]<190),'representative scene rendering budget exceeded');

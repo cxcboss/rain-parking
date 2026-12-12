@@ -252,7 +252,7 @@ export class Sound{
       if(g.hit?.kind!=='person')this.crush(g.heavy);
     }
     if(g.state!==this.state){
-      if(g.state==='expired'){this.tone(466,349,.39,.157);this.tone(311,233,.47,.145,.19)}
+      if(g.state==='expired'||g.state==='short'){this.tone(466,349,.39,.157);this.tone(311,233,.47,.145,.19)}
       if(g.state==='won'){
         [523.25,659.25,783.99,1046.5].forEach((hz,i)=>{
           this.tone(hz,hz,.68,.129,i*.092);this.tone(hz*2,hz*2,.49,.028,i*.092)

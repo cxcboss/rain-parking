@@ -3,7 +3,7 @@ import {loadGT,assembleGT} from './grandtour.js';
 import {atlas,plateTexture} from './signs.js';
 import {lenses,SIDE_HEIGHT} from './cabin.js';
 import * as shaders from './shaders.js';
-import {Mesh,rgb,bonnet,player,touring,tyre,caliper,fixedCar,walker} from './mesh.js';
+import {Mesh,rgb,bonnet,player,fitBody,fitWheel,touring,tyre,caliper,fixedCar,walker} from './mesh.js';
 import {accessRoad,surroundings,overhead,furniture} from './district.js';
 import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
@@ -272,6 +272,7 @@ export class Scene{
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);
     this.maxSurface=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
     this.frames=0;this.isLite=false;
+    this.touch=!!(navigator.maxTouchPoints||matchMedia("(pointer: coarse)").matches);
     this.reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   dispose(item){
@@ -295,14 +296,14 @@ export class Scene{
       const glass=gt&&(gt.glass||this.gt.glass);
       this.glass=glass&&mountedCar(gl,glass,this.spec);
       this.dispose(this.hero);this.hero=mountedCar(gl,gt?gt.body:player(custom),this.spec);
-      this.dispose(this.hood);this.hood=upload(gl,gt?gt.hood:bonnet(custom.paint,custom.sticker));
+      this.dispose(this.hood);this.hood=upload(gl,gt?gt.hood:fitBody(bonnet(custom.paint,custom.sticker),this.spec));
     }
-    if(!this.calipers||this.custom?.caliper!==custom.caliper){
+    if(!this.calipers||this.custom?.model!==custom.model||this.custom?.caliper!==custom.caliper){
       this.calipers?.forEach(m=>this.dispose(m));
-      this.calipers=[-1,1].map(s=>upload(gl,caliper(s,parseInt((custom.caliper||'#ef4419').slice(1),16))));
+      this.calipers=[-1,1].map(s=>upload(gl,fitWheel(caliper(s,parseInt((custom.caliper||'#ef4419').slice(1),16)),this.spec)));
     }
-    if(this.custom?.rim!==custom.rim){
-      this.tyres?.forEach(m=>this.dispose(m));this.tyres=[-1,1].map(s=>upload(gl,tyre(s,true,custom.rim)));
+    if(!this.tyres||this.custom?.model!==custom.model||this.custom?.rim!==custom.rim){
+      this.tyres?.forEach(m=>this.dispose(m));this.tyres=[-1,1].map(s=>upload(gl,fitWheel(tyre(s,true,custom.rim),this.spec)));
     }
     if(this.textures[3]&&custom.plate&&this.custom?.plate!==custom.plate){
       gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.textures[3]);
@@ -311,13 +312,33 @@ export class Scene{
     }
     this.custom={...custom};this.force=true;
   }
+  labels(route){
+    const key=route.race||route;
+    if(this.labelKey===key)return;
+    const gl=this.gl;
+    if(this.textures[3])gl.deleteTexture(this.textures[3]);
+    this.textures[3]=baseTexture(gl,atlas(route,this.custom.plate,this.atlasScale),3,false);
+    this.labelKey=key;
+  }
+  preview(route){
+    // A showroom needs the plate and badge atlas, but no level meshes,
+    // pavement or environment capture. Keep unused samplers complete.
+    if(this.textures[3])return;
+    this.labels(route);
+    const gl=this.gl,cube=gl.TEXTURE_CUBE_MAP;
+    const pixel=document.createElement('canvas');pixel.width=pixel.height=1;
+    this.textures[0]=baseTexture(gl,pixel,0,false);
+    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(cube,this.probe);
+    for(let i=0;i<6;i++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(cube,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  }
   layout(route,traffic){
     // Street drivers can change model and paint on restart. Rebuild only
     // those meshes, retaining the street, baked deck and parked-car batches.
     // A contest creates a fresh wrapper for its mutable bay selection. The
     // underlying stage, licence plates and scenery are identical on retry.
     const key=route.race||route;
-    if(route.street&&this.route===key&&this.drivers!==traffic){
+    if((route.street||route.through)&&this.route===key&&this.drivers!==traffic){
       for(const o of traffic)if(o.cycle){
         this.dispose(this.pool.get(o.plate));
         this.pool.set(o.plate,upload(this.gl,fixedCar(o)));
@@ -358,10 +379,9 @@ export class Scene{
     this.approach=route.lane?scenery(accessRoad(route)):null;
     this.fittings=scenery(streetscape(route));
     this.props=scenery(furniture(route));this.deck=scenery(surroundings(route));this.roof=scenery(overhead(route));
-    for(const [unit,source] of [[0,pavement(route)],[3,atlas(route,this.custom.plate,this.atlasScale)]]){
-      if(this.textures[unit])gl.deleteTexture(this.textures[unit]);
-      this.textures[unit]=baseTexture(gl,source,unit,false);
-    }
+    this.labels(route);
+    if(this.textures[0])gl.deleteTexture(this.textures[0]);
+    this.textures[0]=baseTexture(gl,pavement(route),0,false);
     this.force=true;
   }
   size(w,h){
@@ -513,13 +533,13 @@ export class Scene{
     if(cam.inside&&!reflected)this.mesh(this.hood,[q.x,0,q.z],model(q.a));
     if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,[q.x,0,q.z],model(q.a),cam.kind);
-      const {front,arm,track}=this.spec;
+      const {front,arm,track,rearTrack,wheelScale}=this.spec;
       for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-front,arm]){
-        const [x,z]=at(q,s*track,zz);
+        const [x,z]=at(q,s*(zz<0?track:rearTrack),zz);
         if(cam.inset&&!cam.sees(x,z,.4,.4,.347,.36))continue;
         const a=q.a+(zz<0?wheelAngle(g.steer,s,this.spec):0);
-        this.mesh(this.tyres[i],[x,.347,z],model(a,-g.travel/.346));
-        this.mesh(this.calipers[i],[x,.347,z],model(a));
+        this.mesh(this.tyres[i],[x,.347*wheelScale,z],model(a,-g.travel/(.346*wheelScale)));
+        this.mesh(this.calipers[i],[x,.347*wheelScale,z],model(a));
       }
     }
     if(cam.home)this.mesh(this.showroom);
@@ -537,14 +557,16 @@ export class Scene{
       if(o.type){
         const c=abs(o.b.c),s=abs(o.b.s);
         if(!cam.sees(o.x,o.z,c*o.b.hw+s*o.b.hl,s*o.b.hw+c*o.b.hl,y))return;
-        gl.uniform4f(p.hubs,o.width/1.886,o.length/4.402,o.roll,o.steering);
+        const v=vehicle(o.type);
+        gl.uniform4f(p.hubs,v.track,.347*v.wheelScale,o.roll,o.steering);
+        gl.uniform3f(p.axles,-v.front,v.arm,v.rearTrack);
         scalar(gl,p,'reverse',Number(o.reversing&&o.walking||false));
         scalar(gl,p,'brake',Number(!o.walking||!!o.slowing));
         this.mesh(this.pool.get(o.plate),[o.x,0,o.z],model(o.a));
         return;
       }
       if(!cam.sees(o.x,o.z,.55,.55,y))return;
-      const frame=o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0,v=o.variant,key=v*20+frame;
+      const frame=o.gesture??(o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0),v=o.variant,key=v*32+frame;
       if(!this.people.has(key)){
         // Uploading an element buffer changes the active VAO's binding.
         this.endMesh();this.people.set(key,upload(gl,walker(frame,v)));
@@ -574,9 +596,13 @@ export class Scene{
       if(!this.showroom)this.showroom=upload(gl,showroom());
       g={...g,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};
     }
-    this.layout(g.route,g.traffic);
-    if(this.probed!==this.route)this.capture(g);
+    if(cam.preview)this.preview(g.route);
+    else{
+      this.layout(g.route,g.traffic);
+      if(this.probed!==this.route)this.capture(g);
+    }
     if(cam.inside){
+      if(this.touch&&this.h>this.w)cam.look=cam.aim=0;
       const blend=this.reduce?1:1-Math.exp(-dt*17);
       const target=cam.aim||0;
       cam.look=abs(target-cam.look)<1e-6?target:cam.look+(target-cam.look)*blend;
@@ -592,7 +618,8 @@ export class Scene{
     }
     if(cam.preview||g.route.site==='mall')this.geometry(g,true);
     if(cam.inside){
-      this.views=lenses(this.w,this.h,cam.look||0,cam.feed==='auto'?g.gear<0:cam.feed==='back',cam.workshop);
+      this.birdPin=null;
+      this.views=lenses(this.w,this.h,cam.look||0,cam.feed==='auto'?g.gear<0:cam.feed==='back',cam.workshop,this.spec.id,this.touch);
       // Only the windshield is visible above the opaque dash. All live video
       // cut-outs get their own full resolution passes immediately afterwards.
       this.lower=max(0,Math.floor(this.H*(1-this.views.base/this.h))-3);
@@ -604,13 +631,39 @@ export class Scene{
       const sx=this.W/this.w,sy=this.H/this.h;
       for(const [kind,[x,y,w,h]] of this.views.frames){
         this.inset=[Math.floor(x*sx),Math.floor((this.h-y-h)*sy),Math.ceil(w*sx)+1,Math.ceil(h*sy)+1];
-        this.lens.lens(g,kind,w,h);this.paint(g,this.lens,time);
+        this.lens.lens(g,kind,w,h);
+        if(kind==='back'&&this.views.legacy)this.analogue(g,time);
+        else this.paint(g,this.lens,time);
         if(kind==='bird'&&g.hint>0){
           const [u,v]=this.lens.project(g.route.bay.x,g.route.bay.z);
           this.birdPin=[x+u,y+v];
         }
       }
     }
+  }
+  // Render the live rear lens at the sensor's effective resolution.
+  // Scale on the GPU. Neither the mirrors nor the main view are filtered.
+  analogue(g,time){
+    const gl=this.gl,viewport=this.inset,[x,y,w,h]=viewport;
+    const width=Math.min(this.spec.id==='van'?112:156,Math.ceil(w*.72)),height=Math.round(width*h/w);
+    this.inset=[x,y,width,height];this.paint(g,this.lens,time);this.inset=viewport;
+    if(!this.monitor){
+      this.monitor=program(gl,shaders.monitorVert,shaders.monitorFrag);
+      this.quad=buffer(gl,new Float32Array([-1,-1,1,-1,-1,1,1,1]));
+      this.video=gl.createTexture();
+    }
+    const p=this.monitor;
+    gl.useProgram(p.prog);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,this.video);
+    if(p.w!==width||p.h!==height){
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,width,height,0,gl.RGB,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+      gl.uniform1i(p.video,6);gl.uniform1f(p.pixel,1/width);p.w=width;p.h=height;
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,x,y,width,height);
+    gl.viewport(...viewport);gl.scissor(...viewport);gl.disable(gl.DEPTH_TEST);
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);attrib(gl,p.xy,2,2,0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);freeAttrs(gl,1);gl.enable(gl.DEPTH_TEST);
   }
   paint(g,cam,time){
     const gl=this.gl;

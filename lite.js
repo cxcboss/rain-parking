@@ -27,9 +27,13 @@ export class Plan{
       c.beginPath();if(c.roundRect)c.roundRect(x-w*.5,z-l*.5,w,l,r);else c.rect(x-w*.5,z-l*.5,w,l);
       c.fillStyle=color;c.fill();
     };
-    if(!g.route.street)for(const s of [-1,1])rect(s*(LOT.x+.28),-3.5,.56,19.78,0,'#9ba5ae');
+    if(!g.route.street)for(const s of [-1,1]){
+      const z=g.route.through;
+      if(!z)rect(s*(LOT.x+.28),-3.5,.56,19.78,0,'#9ba5ae');
+      else for(const [a,b] of [[-13,z-1.8],[z+1.8,6]])rect(s*(LOT.x+.28),(a+b)/2,.56,b-a,0,'#9ba5ae');
+    }
     for(const z of [(g.route.place.front??LOT.front)-.28,LOT.rear+.28])rect(0,z,24,.56,0,'#9ba5ae');
-    if(!g.route.street&&!g.route.uturn&&!g.route.race)for(const [x,z] of planters)rect(x,z,1.25,3.9,.12,'#4a735d');
+    if(!g.route.street&&!g.route.through&&!g.route.uturn&&!g.route.race)for(const [x,z] of planters)rect(x,z,1.25,3.9,.12,'#4a735d');
     for(const [x,z] of g.route.posts){rect(x,z,.586,.74,.04,'#fca237');rect(x,z,.44,.45,.06,'#35434e')}
     for(const [x,z] of cones){rect(x,z,.40,.40,.07,'#ec752f');rect(x,z,.23,.23,.12,'#f3f6f7')}
     for(const f of fixtures){

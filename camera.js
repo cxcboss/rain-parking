@@ -69,7 +69,9 @@ export class Camera{
     }
     const approach=this.initial?1:1-Math.exp(-dt*7.25);
     this.yaw=this.initial?yaw:this.yaw+wrap(yaw-this.yaw)*approach;
-    const s=sin(this.yaw),c=cos(this.yaw);
+    const arrival=this.arrival||0;
+    const angle=this.yaw+arrival*(g.route.bay.x>q.x?-.24:.24);
+    const s=sin(angle),c=cos(angle);
     let tilt=(wide?46:37.5)+(wide?11:13.5)*(1-t)+14*near;
     // Lift the sight line over a pier behind the car, including the light
     // arm extending from its cap. Never spin to face the opposite direction.
@@ -85,7 +87,7 @@ export class Camera{
       const risk=clip((3.4-side)/1.3)*clip((back-.86)/1.35)*clip((8-back)/3);
       tilt+=max(0,(o.type==='van'?74:65)-tilt)*risk;
     }
-    tilt=(this.top?79:tilt)*RAD;
+    tilt=(this.top?79:mix(tilt,71,arrival))*RAD;
     this.tilt=this.initial?tilt:mix(this.tilt,tilt,approach);
     const p=sin(this.tilt),b=cos(this.tilt);
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
@@ -120,6 +122,7 @@ export class Camera{
     }
     if(g.contest&&!g.hint)for(const b of g.route.bays)
       for(const side of [-1,1])ensure([b.x+side*b.half,0,b.z+1.8],.9,.9,.76,.77,clip((-q.z+1.5)/5)*(1-streetView));
+    dist+=arrival*3.2;
     this.d=this.initial?dist:mix(this.d,dist,approach);
     this.eye=sub(target,mul(this.front,this.d));this.initial=false;
     this.projection();

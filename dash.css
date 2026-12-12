@@ -939,6 +939,8 @@ dialog:not([open]){display:none!important}
 #shop #modelName{font-size:var(--label);color:var(--text);margin-right:var(--s2);line-height:1.4}
 #shop #figures,#shop #outputSpec{margin-top:var(--s1)}
 #shop #outputSpec{display:none}
+@container (max-width:760px),(max-height:540px){#shop #outputSpec span{display:none}}
+#shop[data-page=cars] #outputSpec{display:block}
 #shop #angles{display:flex;gap:var(--s1);margin:0;min-width:0;flex-shrink:0;align-self:center}
 #shop #angles button{min-width:var(--lg);padding:0 var(--s2)}
 #shop #listen{min-width:calc(2 * var(--lg))}
@@ -967,7 +969,6 @@ dialog:not([open]){display:none!important}
   #shop #shopHead{display:grid;grid-template-columns:1fr auto;gap:var(--s4)}
   #shop #specs,#shop #angles{grid-column:1/-1}
   #shop #angles{grid-row:3}
-  #shop[data-page=cars] #outputSpec{display:block}
   #shop #modelName{font-size:var(--title);color:var(--select)}
 }
 @container (max-aspect-ratio:114/100){
@@ -1025,6 +1026,16 @@ dialog:not([open]){display:none!important}
   #shop #choices.palette{grid-template-columns:repeat(5,minmax(0,1fr))}
   #shop #choices .swatch{padding:var(--s1)}
 }
+@container (max-width:364px), (max-height:540px) and (orientation:landscape){
+  #shop[data-page=cars] #specs{flex:1 1 0}
+  #shop[data-page=cars] #figures{display:block;white-space:normal;text-wrap:balance}
+  #shop[data-page=cars] #angles{flex-direction:column}
+  #shop[data-page=cars] #undo:disabled{display:none}
+}
+@container (max-width:640px) and (orientation:landscape){
+  #shop #choices .model .profile{display:none}
+  #shop #choices .model{justify-content:center}
+}
 @container (max-height:340px) and (orientation:landscape){
   #shop[open]{--panel-pad:var(--s1)}
   #shop #tabs{padding:0}
@@ -1038,4 +1049,60 @@ dialog:not([open]){display:none!important}
   #shop #choices .swatch small{display:none}
   #shop #choices .swatch i{height:var(--s8)}
   #shop #choices.palette{grid-template-columns:repeat(auto-fill,minmax(var(--lg),1fr))}
+}
+
+/* Thumb controls and live layout editor */
+#game.touch:not(.shopping) #controls #hornSlot{inset:auto var(--horn-in,0px) var(--horn-y,100%) auto}
+#game.touch:not(.shopping) #controls #locate{position:absolute;inset:auto auto var(--pin-y,100%) 0;padding:0}
+#game.touch #controls{--aux:clamp(56px,16cqmin,80px)}
+#game.touch #controls :is(#horn,#locate){width:var(--aux);height:var(--aux);border-radius:var(--round);touch-action:none}
+#game.touch #controls :is(#horn,#locate) svg{width:var(--s7);height:var(--s7)}
+#game.touch #controls #locate.held{background:var(--bay);color:var(--ink)}
+#game.shopping #locate{display:none}
+#game.touch #arrows{pointer-events:none}
+#game.touch #controls button{transform-origin:center}
+#game.touch #controls #horn{width:calc(var(--aux) + var(--s1));height:calc(var(--aux) + var(--s1))}
+#tactile{display:flex;gap:var(--s2);align-items:center}
+#tactile #vibration{flex:1;gap:var(--s1)}
+#tactile #testBuzz{padding:0 var(--s2);font-size:var(--body)}
+@container (orientation:portrait){
+  #game.touch{--touch-turn:clamp(56px,20cqw,108px);--touch-turn-h:clamp(80px,13.5cqh,124px);--pedal-h:clamp(60px,11cqh,108px)}
+  #game.touch:not(.real){--wheel:min(48cqw,27cqh,248px);--pedal-w:clamp(76px,25cqw,128px)}
+  #game.touch.real{--wheel:min(46cqw,26cqh,240px)}
+  #game.touch.real:not(.shopping) #steer #wheel{max-width:calc(100cqw - 176px)}
+  #game.touch.inside #note{top:calc(var(--safe-t) + 3 * var(--lg) + var(--s5))}
+  #game.touch.buttons.inside:not(.shopping) #steer{left:calc(var(--touch-turn) * 1.45);bottom:calc(var(--touch-turn-h) + var(--s6))}
+}
+@container (orientation:landscape){
+  #game.touch{--touch-turn:clamp(72px,min(15cqw,33cqh),152px);--touch-turn-h:clamp(78px,29cqh,144px)}
+  #game.touch:not(.real){--pedal-h:clamp(56px,22cqh,112px)}
+}
+#padEditor{position:fixed;inset:0;margin:0;padding:0;background:transparent;color:var(--text);border:0;border-radius:0;overflow:hidden;width:100cqw;height:100cqh;max-width:none;max-height:none;overscroll-behavior:contain;touch-action:none}
+#padEditor::backdrop{background:var(--shadow)}
+#padBar{position:absolute;z-index:2;top:var(--safe-t);left:var(--safe-l);right:var(--safe-r);margin:auto;max-width:680px;display:flex;gap:var(--s1);align-items:center;padding:var(--s1);background:var(--panel);border-radius:var(--r-lg)}
+#padBar button{padding:0 var(--s2)}
+#padValue{font-size:var(--caption);min-width:0;flex:0 0 6em;text-align:center}
+#padScale{height:var(--lg);margin:0;flex:1;min-width:0;cursor:pointer;accent-color:var(--color-accent);touch-action:auto}
+#padTargets button{position:absolute;touch-action:none;border:var(--stroke-strong) dashed var(--text-dim);border-radius:var(--r-lg);background:transparent;cursor:grab}
+#padTargets button[aria-pressed=true],#padTargets button:hover{border:var(--stroke-strong) solid var(--bay)}
+#padTargets button[aria-pressed=true]{z-index:1}
+#padTargets button.clash{border-color:var(--bad)}
+#padTargets button:active{cursor:grabbing}
+html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;translate:-50% -50%}
+
+#mainMenu #play{grid-column:1/-1}
+
+@container (orientation:landscape){
+  #game.touch.inside #levels{padding:0 var(--s2);gap:var(--s1);font-size:var(--caption)}
+  #game.touch.inside #levels .slot{font-size:var(--body)}
+  #game.touch.inside #top .clock{padding:0 var(--s2);font-size:var(--body)}
+  #game.touch.inside #controls .velocity{font-size:var(--caption);padding:0 var(--s1)}
+  #game.touch.inside #controls .velocity small{display:none}
+  #game.touch.inside #controls .velocity :is(b,span){font-size:var(--body)}
+  #game.touch.inside #controls{--aux:clamp(48px,14cqh,72px)}
+  #game.touch.inside #note{max-width:24%;text-overflow:ellipsis;overflow:hidden}
+}
+@container (orientation:landscape) and (max-height:370px){
+  #game.touch.inside #controls #locate{left:var(--s1)}
+  #game.touch.inside #controls #horn{width:var(--aux);height:var(--aux)}
 }

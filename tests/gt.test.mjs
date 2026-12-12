@@ -17,7 +17,7 @@ function check(mesh){
   for(let i=0;i<data.length;i+=12){
     const z=data[i+2],length=Math.hypot(data[i+3],data[i+4],data[i+5]);
     assert.ok(Math.abs(length-1)<.001);
-    assert.ok(Math.abs(z)<=CAR.halfL+.00001&&Math.abs(data[i])<=bodyWidth(z)+.00001);
+    assert.ok(Math.abs(z)<=CAR.halfL+.00001&&Math.abs(data[i])<=bodyWidth(z/CAR.sz)*CAR.sx+.00001);
     kinds.add(data[i+9]);
   }
   return kinds;

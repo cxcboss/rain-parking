@@ -5,7 +5,6 @@ import {button,icon,el} from './controls.js';
 // explicit navigation changes the active level. Visiting the garage is safe.
 export function homeMenu({launch,levels,garage,volume,mode,rotate}){
   const play=button('mainMenu','play','开始游戏',icon('play')+'<span id="playLabel"></span>','primary',launch);
-  const rush=button('mainMenu','rush','抢车位',icon('race')+'抢车位','secondary',()=>levels(true));
   const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',()=>levels(false));
   const car=button('mainMenu','customize','我的车库',icon('shop')+'我的车库','secondary',garage);
   const toggle=button('homeTools','mode','切换驾驶模式',icon('seat')+'<span id="modeLabel"></span>'+icon('switch'),'secondary',mode);
@@ -33,7 +32,7 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
     drag.x=point(e).clientX;
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
-  const menu=[play,rush,pick,car];
+  const menu=[play,pick,car];
   return {
     show(route,count,real,plate,muted,started,total){
       const label=started?'继续游戏':count?'继续挑战':'开始游戏';
@@ -58,7 +57,7 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
         if(document.activeElement?.matches?.('#home button'))return;
         play.click();
       }else{
-        const key={KeyB:rush,KeyL:pick,KeyG:car,KeyM:audio,KeyT:toggle,KeyF:screen}[e.code];
+        const key={KeyL:pick,KeyG:car,KeyM:audio,KeyT:toggle,KeyF:screen}[e.code];
         if(!key||key.hidden)return;
         key.click();
       }

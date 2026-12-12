@@ -1,6 +1,6 @@
 import {point} from './display.js';
 import {clip} from './lot.js';
-import {cars,vehicle} from './vehicles.js';
+import {cars,vehicle,METRES} from './vehicles.js';
 import {button,el,icon,input} from './controls.js';
 
 const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a','#13969a','#466ba2','#6b373d','#5a5047','#cfb28b'];
@@ -76,8 +76,11 @@ export function garage(read,save,onPreview,close,audition){
     el('modelName').textContent=spec.name;
     el('bodyType').textContent=spec.style;
     el('carCount').textContent=String(cars.indexOf(spec)+1).padStart(2,'0')+' / '+cars.length;
-    el('figures').textContent='车长 '+spec.length.toFixed(2)+' m　转弯半径 '+spec.radius.toFixed(2)+' m';
-    el('outputSpec').textContent='加速度 '+(real?spec.realAccel:spec.accel).toFixed(2)+' m/s²　前进上限 '+((real?spec.realForward:spec.forward)*3.6).toFixed(1)+' km/h';
+    el('figures').textContent=spec.mm.slice(0,3).join('×')+'　轴距 '+spec.mm[3]+' mm';
+    el('outputSpec').textContent='前轮转向　转弯半径 '+spec.radius.toFixed(2)+' m';
+    const speed=document.createElement('span');
+    speed.textContent='　限速 '+((real?spec.realForward:spec.forward)*3.6*METRES).toFixed(1)+' km/h';
+    el('outputSpec').append(speed);
     el('swapNotice').hidden=!active||initial===config.model;
     const action=initial===config.model?'保存':active?'换车并重开':'使用这辆车';
     el('finish').textContent=action;el('finish').setAttribute('aria-label',action);
@@ -267,6 +270,8 @@ function inspection(surface,view,changed){
 
 // Distinct roof lines also identify a vehicle without relying on paint colour.
 const roofs={
+  modely:'L15 14 Q28 3 40 4 Q58 4 73 15',pseven:'L21 14 Q34 5 43 6 Q54 6 72 16',
+  dolphin:'L14 14 Q24 3 31 4 H56 L68 16',
   gt:'Q14 13 25 8 Q37 3 51 8 L71 16',mini:'L15 13 Q19 3 24 3 H50 Q57 3 59 16',
   coupe:'Q23 14 31 9 Q44 4 53 10 L69 16',sedan:'L17 15 28 7 H48 L61 14 72 16',
   taxi:'L18 14 27 7 H33 V4 H42 V7 H49 L62 15 74 16',rally:'L16 13 25 6 H60 L65 4 63 8 68 16',
@@ -275,7 +280,7 @@ const roofs={
   mpv:'L12 13 Q20 2 27 2 H65 Q73 2 74 16',van:'L8 12 17 1 H70 Q74 1 74 16'
 };
 function profile(v,c){
-  const end=v.id==='mini'?60:v.id==='rally'?69:74,axle=end-12;
+  const end=v.id==='mini'?60:v.id==='rally'||v.id==='dolphin'?69:74,axle=end-12;
   const paint='#'+c.paint.toString(16).padStart(6,'0');
   const wheel=x=>'<circle cx="'+x+'" cy="23" r="6" fill="#13181d"/><circle cx="'+x+'" cy="23" r="3" fill="#acb6bd"/>';
   const glass=v.id==='van'?'M12 13 19 4H27V13Z':'M21 14 30 8H36V14ZM39 8H48L54 14H39Z';

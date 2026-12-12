@@ -44,6 +44,18 @@ export const paths=[
   snake,r,mirror(pull),mirror(hook),round[5],mirror(zag),mirror(q),mirror(cut(1560,4340,1900)),mirror(snake),mirror(round[5])
 ];
 // Additional moves needed to reach the turning point from the offset starts.
+const borrow={
+  10:[-1,-1,1540],
+  18:[-1,1,1750],
+  20:[-1,1,1750],
+  24:[-1,-1,1750],
+  29:[1,-1,1750],
+  34:[1,-1,1750],
+  40:[1,-1,1750],
+  43:[1,-1,1750],
+  44:[-1,-1,1750],
+  53:[1,-1,1750],
+};
 const approach={
   7:[1,1,1620],
   13:[1,-1,1620],
@@ -69,22 +81,31 @@ const approach={
 export const needsHorn=i=>[1,3,17,19,43].includes(i)||ROUTES[i].street||['出库','倒出','接力','横穿','散场','看手机','顶车'].includes(ROUTES[i].scene);
 export function sequence(index){
   const lead=approach[index+1];
-  const list=lead?[lead,[0,0,820],...paths[index]]:paths[index],moves=[];
+  const list=lead?[lead,[0,0,820],...paths[index]]:[...paths[index]],moves=[];
   const delay=({'出库':6800,'倒出':6800,'接力':10300,'横穿':5800,'散场':6700,'看手机':3700,'顶车':2300})[ROUTES[index].scene];
   if(ROUTES[index].street){
     const gap=Math.round(36100/ROUTES[index].actors.find(o=>o.cycle).speed);
-    moves.push([0,0,4900],[0,0,gap-4900,true]);
+    const d=ROUTES[index].approachMetres;
+    if(d){
+      const run=Math.round(d*1000/1.86)+300;
+      moves.push([1,0,run],[0,0,gap-run,true]);
+    }else moves.push([0,0,4900],[0,0,gap-4900,true]);
   }
   if(delay)moves.push([0,0,delay]);
   if(index===3)moves.push([0,0,4100]);
   if(index===1)moves.push([0,0,1800]);
+  if(borrow[index+1]){
+    const [d,s,ms]=borrow[index+1];
+    moves.push([0,s,540],[d,s,ms],[0,0,820,index===17||index===19]);
+  }
   for(const [drive,steer,ms] of list){
     if(steer&&(!moves.length||!moves.at(-1)[0]))moves.push([0,steer,540]);
     if(index===59&&moves.length===1)moves.push([0,0,820,true]);
     if(index===43&&drive<0&&steer)moves.push([0,0,20,true]);
     if(index===11&&steer===-1)moves.push([0,steer,25,true]);
-    if(!drive||ms<4000||index!==14)moves.push([drive,steer,ms]);
+    if(index===29&&drive>0)moves.push([drive,steer,ms,true]);
+    else if(!drive||ms<4000||index!==14)moves.push([drive,steer,ms]);
     else moves.push([drive,steer,4000],[drive,steer,ms-4000,true]);
   }
-  return [...moves,[0,0,1300]];
+  return [...moves,[0,0,2450]];
 }

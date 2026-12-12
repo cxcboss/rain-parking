@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Drive,rnd,gap,polygonGap} from '../lot.js';
 import {RACES,ROUTES} from '../levels.js';
+import {vehicle} from '../vehicles.js';
 import {fixedCar} from '../mesh.js';
 import {races,raceInputs} from './race-routes.mjs';
 
@@ -24,15 +25,15 @@ test('traffic rolls and steers with a rear axle that does not skid sideways',()=
   const ids=new Set();
   for(let k=10;k<mesh.data.length;k+=12)if(Math.abs(mesh.data[k])>=3.5)ids.add(mesh.data[k]);
   assert.deepEqual(ids,new Set([-4,-5,4,5]));
-  g.pose.z=.94;g.refresh();
-  const rear=()=>[o.x-o.wheelbase*.4894*Math.sin(o.a),o.z+o.wheelbase*.4894*Math.cos(o.a)];
+  g.pose.x+=g.route.approachMetres;g.pose.z=.94;g.refresh();
+  const rear=()=>[o.x-vehicle(o.type).arm*Math.sin(o.a),o.z+vehicle(o.type).arm*Math.cos(o.a)];
   let changes=0,positive=false,negative=false;
   for(let j=0;j<540;j++){
     const [x,z]=rear(),a=o.a,t=o.roll;
     g.update(1/120);const [u,v]=rear(),mid=(a+o.a)*.5;
     const ds=Math.hypot(u-x,v-z);
     assert.ok(Math.abs((u-x)*Math.cos(mid)+(v-z)*Math.sin(mid))<.00001);
-    assert.ok(Math.abs(ds+.345*Math.atan2(Math.sin(o.roll-t),Math.cos(o.roll-t)))<.00001);
+    assert.ok(Math.abs(ds+.345*vehicle(o.type).wheelScale*Math.atan2(Math.sin(o.roll-t),Math.cos(o.roll-t)))<.00001);
     if(o.roll!==t)changes++;
     if(o.steering>.04)positive=true;
     if(o.steering<-.04)negative=true;
