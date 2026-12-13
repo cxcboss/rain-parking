@@ -1,7 +1,8 @@
+import {say,host} from './language.js';
 // Web views without native rotation keep the simulation and open modal alive.
 // Pointer events arrive in physical viewport coordinates even after a CSS turn.
 let turn=0;
-export const touchDevice=()=>!!(window.matchMedia?.('(pointer: coarse)').matches||window.navigator?.maxTouchPoints);
+export const touchDevice=()=>host?.device?['mobile','tablet'].includes(host.device):!!(window.matchMedia?.('(pointer: coarse)').matches||window.navigator?.maxTouchPoints);
 export function point(e){
   if(!turn)return e;
   return turn>0?{clientX:e.clientY,clientY:document.documentElement.clientWidth-e.clientX}:
@@ -24,9 +25,9 @@ export function screenMode(resize){
     turn=next;
     root.classList.toggle('cw',turn===1);
     root.classList.toggle('ccw',turn===-1);
-    const label=(wanted||native)==='portrait'?'横屏':'竖屏';
+    const label=(wanted||native)==='portrait'?say('横屏','Landscape'):say('竖屏','Portrait');
     for(const b of buttons){
-      b.setAttribute('aria-label','切换到'+label);
+      b.setAttribute('aria-label',say('切换到','Switch to ')+label);
       b.querySelector('span').textContent=label;
     }
     if(turned)resize();
@@ -34,7 +35,7 @@ export function screenMode(resize){
   const full=()=>document.fullscreenElement||document.webkitFullscreenElement;
   const supported=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
   async function enter(force=false){
-    if(!touchDevice()||full()||attempted&&!force||!supported())return;
+    if(host||!touchDevice()||full()||attempted&&!force||!supported())return;
     attempted=true;
     try{
       if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
@@ -56,7 +57,7 @@ export function screenMode(resize){
   document.addEventListener('fullscreenchange',sync);
   return {enter,flip,connect(...items){
     buttons=items;
-    for(const b of buttons)b.hidden=!touchDevice();
+    for(const b of buttons)b.hidden=!!host||!touchDevice();
     sync();
   }};
 }

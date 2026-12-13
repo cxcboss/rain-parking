@@ -1,3 +1,4 @@
+import {say} from './language.js';
 import {cars} from './vehicles.js';
 // A single glyph atlas for signs, number plates and decals. Each cell is 4:1.
 export function plateTexture(value,scale=1){
@@ -22,21 +23,21 @@ export function atlas(route,plate,scale=1){
   }
   for(let i=0;i<25;i++){
     const ev=i%3===0;
-    tile(i,'沪'+['A','B','D','F'][i%4]+'·'+(ev?'D':'')+(i?18015+3197*i:52186),ev?'#69da93':'#1548b3',ev?'#09261d':white,101);
+    tile(i,say('沪','P')+['A','B','D','F'][i%4]+'·'+(ev?'D':'')+(i?18015+3197*i:52186),ev?'#69da93':'#1548b3',ev?'#09261d':white,101);
   }
   if(plate)c.drawImage(plateTexture(plate),0,0);
-  tile(48,'早点铺','#8e4427');tile(49,'便民超市','#266650');
-  tile(50,'修车洗车','#19497d');tile(51,'兰州拉面','#ac3216');
+  tile(48,say('早点铺','Sunny Deli'),'#8e4427');tile(49,say('便民超市','Mini Mart'),'#266650');
+  tile(50,say('修车洗车','Auto Wash'),'#19497d');tile(51,say('兰州拉面','Noodle Bar'),'#ac3216');
   tile(52,'L  I  N  G   G  T','#152328','#dde9ed',74);
   tile(53,route.place.title,color,white,85);
   tile(54,route.place.line,'#1b2936','#ffdf9e',74);
-  tile(55,'就停五分钟','#fde4a1','#5f2418',91);
-  tile(56,'车里没钱','#fff2d0','#24272c',88);
-  tile(57,['面包会有的','专业搬家','一车的希望','豆浆配送'][Number(route.number)%4],'#186064','#fffad3',77);
-  tile(58,'阿强烤串','#a72715','#ffecad');
-  tile(59,'时令鲜果','#186354','#fff3a2');
+  tile(55,say('就停五分钟','Back in 5'),'#fde4a1','#5f2418',91);
+  tile(56,say('车里没钱','No Cash Inside'),'#fff2d0','#24272c',88);
+  tile(57,[say('面包会有的','On a Roll'),say('专业搬家','We Move You'),say('一车的希望','Precious Cargo'),say('豆浆配送','Milk Run')][Number(route.number)%4],'#186064','#fffad3',77);
+  tile(58,say('阿强烤串','Ray’s BBQ'),'#a72715','#ffecad');
+  tile(59,say('时令鲜果','Fresh Fruit'),'#186354','#fff3a2');
   tile(63,'T R A I L','#111c22','#e5eae5');
-  tile(60,'非机动车停放处',color,'#ffefbd',68);
+  tile(60,say('非机动车停放处','Bike Parking'),color,'#ffefbd',68);
   // Printed wall murals share the plate atlas, including their illustrations.
   tile(61,'','#171524');tile(62,'','#00395d');
   for(const cell of [61,62]){
@@ -67,23 +68,23 @@ export function atlas(route,plate,scale=1){
       c.fillStyle='#c3f9fe';
     }
     c.textAlign='left';c.font='bold 78px "PingFang SC",sans-serif';c.scale(1,.46);
-    c.fillText(cinema?'车位':'蓝湾',24,79);
-    c.font='bold 54px "PingFang SC",sans-serif';c.fillText(cinema?'消失术':'水族馆',28,157);
+    c.fillText(cinema?say('车位','Now'):say('蓝湾','Blue Bay'),24,79,198);
+    c.font='bold 54px "PingFang SC",sans-serif';c.fillText(cinema?say('消失术','Showing'):say('水族馆','Aquarium'),28,157,198);
     c.restore();
   }
-  tile(47,'慢行  礼让行人',bg,'#ffbf42');
-  tile(25,'← 出口  EXIT',bg,'#fff6c7');tile(26,route.place.zone+'   '+route.mark,color);
-  tile(27,'消 火 栓','#ce2c28');tile(28,'电梯厅  ↑',bg);
-  tile(29,'限高 2.1 m','#f3be3d',bg);tile(30,'P  收费泊位','#205192');
-  tile(31,'禁止跨线','#eaa421',bg);tile(32,'江南面馆','#932520');tile(33,'好邻便利','#21756c');
-  tile(34,'鲜 果 坊','#465e27');tile(35,'沿 江 路','#21559c');tile(36,'社区药房','#197664');
-  tile(37,'请勿占用通道','#934335');tile(38,'B1   商场入口   →',bg);
-  tile(39,'限重 2000 kg','#fbcc46',bg);
-  tile(40,'TAXI','#ffdb48',bg);tile(41,'P  南区停车场','#1d6450');
-  tile(42,'夜 市  ·  入口','#99332b');tile(43,'慢   行','#eeab32',bg);
+  tile(47,say('慢行  礼让行人','Yield to Pedestrians'),bg,'#ffbf42');
+  tile(25,say('← 出口  EXIT','← EXIT'),bg,'#fff6c7');tile(26,route.place.zone+'   '+route.mark,color);
+  tile(27,say('消 火 栓','FIRE HOSE'),'#ce2c28');tile(28,say('电梯厅  ↑','Elevator ↑'),bg);
+  tile(29,say('限高 2.1 m','Max 2.1 m'),'#f3be3d',bg);tile(30,say('P  收费泊位','P • Pay Here'),'#205192');
+  tile(31,say('禁止跨线','Stay in Lines'),'#eaa421',bg);tile(32,say('江南面馆','Noodle House'),'#932520');tile(33,say('好邻便利','Quick Mart'),'#21756c');
+  tile(34,say('鲜 果 坊','Orchard'),'#465e27');tile(35,say('沿 江 路','River Rd'),'#21559c');tile(36,say('社区药房','Pharmacy'),'#197664');
+  tile(37,say('请勿占用通道','Keep Clear'),'#934335');tile(38,say('B1   商场入口   →','B1  Mall →'),bg);
+  tile(39,say('限重 2000 kg','Max 2000 kg'),'#fbcc46',bg);
+  tile(40,'TAXI','#ffdb48',bg);tile(41,say('P  南区停车场','P  South Lot'),'#1d6450');
+  tile(42,say('夜 市  ·  入口','Night Market →'),'#99332b');tile(43,say('慢   行','SLOW'),'#eeab32',bg);
   tile(44,'07   SPORT',white,bg,104);
   tile(45,'CITY  CLUB','#21344b','#ffe79e');
-  tile(46,'临时停车','#ffe1ac','#923314');
+  tile(46,say('临时停车','Back in 5'),'#ffe1ac','#923314');
   printDistrict(c,route,tile,color);
   return canvas;
 }
@@ -100,19 +101,19 @@ function printDistrict(c,r,tile,accent){
   const pale='#f7f4e8',ink='#142330',blue='#146386',red='#a62e21',gold='#ffca50';
   const {key,label,zone}=r.place;
   const tokens=[
-    ['先缴费 · 后出场',ink,pale],['停车缴费',accent,pale],['空位  016  ↗',ink,'#76ffab'],
-    ['充电车位', '#16675d',pale],['检修中',gold,ink],['高压危险',gold,ink],
-    ['禁止堆物',red,pale],['24h 自助取件','#f59c30',ink],['文明停车',blue,pale],
-    ['当心夹手',red,pale],['按层取车',ink,gold],['空车请入库',ink,'#8bff86'],
-    ['禁止烟火',red,pale],['出口通道 →','#185549',pale],['VIP  ·  会员',ink,gold],['B1  电梯厅',accent,pale],
-    ['社区公告',red,pale],['北门  ·  2号楼','#305650',pale],['今日特价',red,pale],
-    ['老周快修',ink,gold],['设备间',blue,pale],['江滨绿道','#225131',pale],['便民服务',blue,pale],
-    ['末班船 21:30',ink,gold],['小满速运','#147477',pale],['现做煎饼',red,pale],['冰粉凉虾','#116c66',pale],
-    ['生煎馄饨',ink,pale],['糖炒栗子','#8b4026',gold],['小碗烤肉',red,pale],['手打柠檬茶','#356831',pale],['老冰棍',blue,pale],
-    ['打包取餐 ↗','#673408',gold],['夜间急诊','#992322',pale],['无障碍电梯',blue,pale],['潮汐剧场','#113256','#7de6ff'],
-    ['1–6 厅  ↑',ink,gold],['临时装卸区',gold,ink],['严禁占道',red,pale],['车到请招手',blue,pale],
-    ['沿江路  218',blue,pale],['候车区',blue,pale],['限停 3 分钟',red,pale],['防洪通道',blue,pale],
-    ['青山公园','#2a5940',pale],['门口请勿停车',red,pale],['小区慢行','#942117',pale],['梧桐路站',blue,pale],
+    [say('先缴费 · 后出场','Pay Before Exit'),ink,pale],[say('停车缴费','Pay Station'),accent,pale],[say('空位  016  ↗','016 Open ↗'),ink,'#76ffab'],
+    [say('充电车位','EV Charging'), '#16675d',pale],[say('检修中','Out of Order'),gold,ink],[say('高压危险','High Voltage'),gold,ink],
+    [say('禁止堆物','Keep Clear'),red,pale],[say('24h 自助取件','24h Lockers'),'#f59c30',ink],[say('文明停车','Park in Bay'),blue,pale],
+    [say('当心夹手','Pinch Point'),red,pale],[say('按层取车','Select Level'),ink,gold],[say('空车请入库','Drive In'),ink,'#8bff86'],
+    [say('禁止烟火','No Smoking'),red,pale],[say('出口通道 →','Exit →'),'#185549',pale],[say('VIP  ·  会员','Members Only'),ink,gold],[say('B1  电梯厅','B1 Elevator'),accent,pale],
+    [say('社区公告','Notices'),red,pale],[say('北门  ·  2号楼','North Gate • B2'),'#305650',pale],[say('今日特价','Today’s Deals'),red,pale],
+    [say('老周快修','Joe’s Auto'),ink,gold],[say('设备间','Utility Room'),blue,pale],[say('江滨绿道','River Trail'),'#225131',pale],[say('便民服务','Help Desk'),blue,pale],
+    [say('末班船 21:30','Last Ferry 9:30 PM'),ink,gold],[say('小满速运','Zip Express'),'#147477',pale],[say('现做煎饼','Hot Crepes'),red,pale],[say('冰粉凉虾','Ice Jelly'),'#116c66',pale],
+    [say('生煎馄饨','Dumplings'),ink,pale],[say('糖炒栗子','Chestnuts'),'#8b4026',gold],[say('小碗烤肉','BBQ Bowls'),red,pale],[say('手打柠檬茶','Lemon Tea'),'#356831',pale],[say('老冰棍','Ice Pops'),blue,pale],
+    [say('打包取餐 ↗','Pick-up ↗'),'#673408',gold],[say('夜间急诊','Emergency'),'#992322',pale],[say('无障碍电梯','Accessible Lift'),blue,pale],[say('潮汐剧场','Tide Theater'),'#113256','#7de6ff'],
+    [say('1–6 厅  ↑','Screens 1–6 ↑'),ink,gold],[say('临时装卸区','Loading Only'),gold,ink],[say('严禁占道','Keep Clear'),red,pale],[say('车到请招手','Flag to Stop'),blue,pale],
+    [say('沿江路  218','218 River Rd'),blue,pale],[say('候车区','Waiting Area'),blue,pale],[say('限停 3 分钟','3 Min Limit'),red,pale],[say('防洪通道','Flood Route'),blue,pale],
+    [say('青山公园','Hill Park'),'#2a5940',pale],[say('门口请勿停车','No Parking'),red,pale],[say('小区慢行','Drive Slowly'),'#942117',pale],[say('梧桐路站','Maple St'),blue,pale],
     ...cars.slice(0,12).map(v=>[v.name,ink,pale])
   ];
   for(const [j,[title,bg,fg]] of tokens.entries())tile(64+j,title,bg,fg,j>=48?80:75);

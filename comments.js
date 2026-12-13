@@ -1,19 +1,20 @@
+import {say} from './language.js';
 // Bystanders react to witnessed input, independently from the traffic RNG.
 // Pick the closest person with an unobstructed line of sight to the driver.
 const lines={
-  scrape:['这声我听着都贵。','漆留下，人先走？','钣金师傅来活了。','这下两车同色了。'],
-  bump:['柱子可没动啊！','我都替你踩刹车了。','这动静，楼上都听见了。'],
-  shuffle:['师傅，揉面呢？','再来回两趟，地都抛光了。','要不我给你喊拍子？','这车位按次收费吗？'],
-  horn:['听见啦，这就让。','别催，腿没倒挡。','你先过，我不着急。'],
-  impatient:['按喇叭能把车位按大吗？','知道了，知道了！','喇叭倒是停得挺准。'],
-  wait:['谢谢啊，借过一下。','慢点，还有人呢。','这位师傅挺讲究。'],
-  close:['差一点就贴上了。','后视镜收一收呀。','你这空隙按毫米算？'],
-  wrong:['地上那箭头看见没？','车头又跑反了。'],
-  clean:['嚯，一把进！','这手可以啊。','我还准备给你指挥呢。'],
-  angle:['你这停法，隔壁咋开门？','斜着停能省停车费？','线在那边呢。'],
-  race:['这格我也看上了。','那边还有人抢呢！','别急，等人家先出来。'],
-  creep:['师傅，车还在溜。','轻点刹车，快到了。'],
-  step:['我让，我让。','你慢慢倒，我绕一下。','我走这边，别跟着我呀。']
+  scrape:[say('这声我听着都贵。','That sounded expensive.'),say('漆留下，人先走？','Leaving a paint sample?'),say('钣金师傅来活了。','My cousin does bodywork.'),say('这下两车同色了。','Hey, matching paint!')],
+  bump:[say('柱子可没动啊！','That post came out of nowhere!'),say('我都替你踩刹车了。','I hit my imaginary brake.'),say('这动静，楼上都听见了。','They heard that upstairs.')],
+  shuffle:[say('师傅，揉面呢？','Is this a three-point turn or a tour?'),say('再来回两趟，地都抛光了。','Nice job buffing the floor.'),say('要不我给你喊拍子？','Want me to count you in?'),say('这车位按次收费吗？','Do they charge per try?')],
+  horn:[say('听见啦，这就让。','I hear you! I’m moving.'),say('别催，腿没倒挡。','I don’t have reverse!'),say('你先过，我不着急。','Go ahead, I’ve got time.')],
+  impatient:[say('按喇叭能把车位按大吗？','Honk again. Maybe it’ll get wider.'),say('知道了，知道了！','Okay, okay!'),say('喇叭倒是停得挺准。','At least the horn works.')],
+  wait:[say('谢谢啊，借过一下。','Thanks for stopping!'),say('慢点，还有人呢。','Easy, I’m still here.'),say('这位师傅挺讲究。','Now that’s how you yield.')],
+  close:[say('差一点就贴上了。','That was close.'),say('后视镜收一收呀。','Mind the mirrors!'),say('你这空隙按毫米算？','Got a ruler in there?')],
+  wrong:[say('地上那箭头看见没？','See that arrow?'),say('车头又跑反了。','Other way around!')],
+  clean:[say('嚯，一把进！','First try!'),say('这手可以啊。','Now that’s parking.'),say('我还准备给你指挥呢。','Guess you don’t need a spotter.')],
+  angle:[say('你这停法，隔壁咋开门？','How do I get out now?'),say('斜着停能省停车费？','Two spots for the price of one?'),say('线在那边呢。','The lines are over there.')],
+  race:[say('这格我也看上了。','I had my eye on that one.'),say('那边还有人抢呢！','You’ve got company!'),say('别急，等人家先出来。','Let them pull out first.')],
+  creep:[say('师傅，车还在溜。','You’re still rolling!'),say('轻点刹车，快到了。','Easy on the brake.')],
+  step:[say('我让，我让。','I’m moving!'),say('你慢慢倒，我绕一下。','Go ahead, I’ll walk around.'),say('我走这边，别跟着我呀。','I’ll go this way. You stay there.')]
 };
 function occluded(g,p){
   const dx=p.x-g.car.x,dz=p.z-g.car.z;

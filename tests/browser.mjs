@@ -18,7 +18,7 @@ async function run(name){
   const shot=(p,key)=>p.screenshot({path:out+'/'+name+'-'+key+'.png',scale:'css'});
   try{
     async function open(width,height,mobile=false){
-      const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1});
+      const page=await browser.newPage({locale:'zh-CN',viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1});
       page.setDefaultTimeout(12000);
       page.on('pageerror',e=>report.errors.push(String(e)));
       page.on('console',msg=>{

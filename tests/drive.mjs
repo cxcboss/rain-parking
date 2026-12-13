@@ -9,7 +9,7 @@ mkdirSync(dir,{recursive:true});
 const web=process.argv[2]==='webkit',name=web?'webkit':'chrome';
 const browser=await (web?webkit:chromium).launch(web?{}:{channel:'chrome'});
 try{
-  const p=await browser.newPage({viewport:{width:1152,height:720},hasTouch:false});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:1152,height:720},hasTouch:false});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||m.text().includes('切换至俯视'))errors.push(m.text())});

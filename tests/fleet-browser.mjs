@@ -10,7 +10,7 @@ const browser=await (apple?webkit:chromium).launch(apple?{}:{channel:'chrome'});
 try{
   const out='output/playwright/fleet-'+engine;
   mkdirSync(out,{recursive:true});
-  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const issues=[];
   p.on('pageerror',e=>issues.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||/车模加载失败|切换至俯视/.test(m.text()))issues.push(m.text())});

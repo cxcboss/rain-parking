@@ -1,23 +1,24 @@
+import {say,level,host} from './language.js';
 import {point} from './display.js';
 import {button,icon,el} from './controls.js';
 
 // The title screen shares the running car, save slots and settings. Only
 // explicit navigation changes the active level. Visiting the garage is safe.
 export function homeMenu({launch,levels,garage,volume,rotate}){
-  const play=button('mainMenu','play','开始游戏',icon('play')+'<span id="playLabel"></span>','primary',launch);
-  const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',levels);
-  const car=button('mainMenu','customize','我的车库',icon('shop')+'我的车库','secondary',garage);
-  const audio=button('homeTools','music','静音',icon('sound'),'ghost',volume);
-  const screen=button('homeTools','expand','全屏',icon('expand'),'ghost',async()=>{
+  const play=button('mainMenu','play',say('开始游戏','Play'),icon('play')+'<span id="playLabel"></span>','primary',launch);
+  const pick=button('mainMenu','pick',say('选择关卡','Levels'),icon('levels')+say('选择关卡','Levels'),'secondary',levels);
+  const car=button('mainMenu','customize',say('我的车库','Garage'),icon('shop')+say('我的车库','Garage'),'secondary',garage);
+  const audio=button('homeTools','music',say('静音','Mute'),icon('sound'),'ghost',volume);
+  const screen=host?null:button('homeTools','expand',say('全屏','Fullscreen'),icon('expand'),'ghost',async()=>{
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     }catch{screen.hidden=true}
   });
-  screen.hidden=!document.fullscreenEnabled;
-  document.addEventListener('fullscreenchange',()=>{
+  if(screen)screen.hidden=!document.fullscreenEnabled;
+  if(screen)document.addEventListener('fullscreenchange',()=>{
     screen.innerHTML=icon(document.fullscreenElement?'shrink':'expand');
-    screen.setAttribute('aria-label',document.fullscreenElement?'退出全屏':'全屏');
+    screen.setAttribute('aria-label',document.fullscreenElement?say('退出全屏','Exit fullscreen'):say('全屏','Fullscreen'));
   });
   let drag;
   const canvas=el('street');
@@ -34,14 +35,14 @@ export function homeMenu({launch,levels,garage,volume,rotate}){
   const menu=[play,pick,car];
   return {
     show(route,count,plate,muted,started,total){
-      const label=started?'继续游戏':count?'继续挑战':'开始游戏';
+      const label=started?say('继续游戏','Resume'):count?say('继续挑战','Continue'):say('开始游戏','Play');
       el('playLabel').textContent=label;play.setAttribute('aria-label',label);
       el('wins').textContent=count;el('total').textContent='/ '+total;
-      el('homeNumber').textContent=(route.race?'抢车位 ':'第 ')+route.number+' 关';
+      el('homeNumber').textContent=level(route.number);
       el('homePlace').textContent=route.place.label;
       el('homePlate').textContent=plate.length>2?plate.slice(0,2)+'·'+plate.slice(2):plate;
       audio.innerHTML=icon(muted?'mute':'sound');
-      audio.setAttribute('aria-label',muted?'打开声音':'静音');
+      audio.setAttribute('aria-label',muted?say('打开声音','Unmute'):say('静音','Mute'));
     },
     focus(id='play'){el(id).focus({preventScroll:true})},
     key(e){

@@ -30,7 +30,7 @@ async function open(){
   const warnings=[];
   let response=.99;
   runInNewContext(document.querySelector('script').textContent,{
-    window,document,localStorage,Image,devicePixelRatio:1,performance:{now:()=>now},
+    window,navigator:{language:"zh-CN"},document,localStorage,Image,devicePixelRatio:1,performance:{now:()=>now},
     Math:Object.assign(Object.create(Math),{random:()=>response}),
     requestAnimationFrame:f=>{frame=f},console:{warn:(...msg)=>warnings.push(msg.join(' '))}
   });

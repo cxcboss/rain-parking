@@ -1,3 +1,4 @@
+import {say} from './language.js';
 import {point,rect,touchDevice} from './display.js';
 import {backButton,button,input,el,icon} from './controls.js';
 import {clip} from './lot.js';
@@ -9,11 +10,11 @@ export function pads(read,save){
   const root=el('game'),dialog=el('padEditor'),bar=el('padBar'),value=el('padValue');
   const handles=el('padTargets'),items=new Map(),buttons=[...el('controls').querySelectorAll('button')];
   let key='',W,H,draft,selected,drag,done;
-  const slider=input(bar,'padScale','按键大小','range','100');
+  const slider=input(bar,'padScale',say('按键大小','Button size'),'range','100');
   slider.step='5';slider.max='220';slider.min='75';
-  button('padBar','padReset','恢复默认',icon('reset'),'secondary',()=>{draft={};render()});
+  button('padBar','padReset',say('恢复默认','Reset layout'),icon('reset'),'secondary',()=>{draft={};render()});
   backButton('padBar','padCancel',()=>finish(false));
-  const apply=button('padBar','padSave','保存按键','保存','primary',()=>finish(true));
+  const apply=button('padBar','padSave',say('保存按键','Save layout'),say('保存','Save'),'primary',()=>finish(true));
   const percent=n=>Math.round(n*100);
   function set(item,x,y,k){
     const {node,cx,cy,w,h,handle}=item;
@@ -42,7 +43,7 @@ export function pads(read,save){
     slider.min=Math.ceil(Math.max(75,4400/selected.w,4400/selected.h));
     slider.max=Math.floor(Math.min(220,(W-12)*100/selected.w,(H-78)*100/selected.h));
     slider.value=percent(selected.k);
-    value.textContent=conflict?'按键重叠':selected.node.getAttribute('aria-label')+' '+percent(selected.k)+'%';
+    value.textContent=conflict?say('按键重叠','Buttons overlap'):selected.node.getAttribute('aria-label')+' '+percent(selected.k)+'%';
   }
   function adjust(x,y,k){
     set(selected,x,y,k);
@@ -50,7 +51,7 @@ export function pads(read,save){
   }
   slider.addEventListener('input',()=>adjust(selected.x,selected.y,Number(slider.value)/100));
   function target(item){
-    const b=button('padTargets','move-'+item.node.id,'移动'+item.node.getAttribute('aria-label'),'','ghost');
+    const b=button('padTargets','move-'+item.node.id,say('移动','Move ')+item.node.getAttribute('aria-label'),'','ghost');
     item.handle=b;
     b.addEventListener('pointerdown',e=>{
       if(drag)return;

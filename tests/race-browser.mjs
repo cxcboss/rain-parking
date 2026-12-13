@@ -10,7 +10,7 @@ const browser=await (apple?webkit:chromium).launch(apple?{}:{channel:'chrome'});
 try{
   const out='output/rival';
   mkdirSync(out,{recursive:true});
-  const p=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:1280,height:800},reducedMotion:'reduce'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||/切换至俯视|车模加载失败/.test(m.text()))errors.push(m.text())});

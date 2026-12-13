@@ -1,3 +1,4 @@
+import {say} from './language.js';
 import {LINE_WIDTH,PI,planters,rnd} from './lot.js';
 
 // Shared metres-to-texels transform for the ground shader and Canvas recovery.
@@ -73,10 +74,10 @@ export function pavement(route){
           for(const z of [-7.19,-.77])rect(x-1,z-.073,2,.163,white);
         }
         local({x:s*4.048,z:-3.923,a:s*PI*.5},()=>{
-          if(lift)label('低速慢行',0,.134,.351,yellow);
+          if(lift)label(say('低速慢行','SLOW'),0,.134,.351,yellow);
           else{
             rect(-.77,-.464,1.541,1.032,place.floor);
-            label(zone,0,-.098,.355);label('限 速  5',0,.351,.234);
+            label(zone,0,-.098,.355);label(say('限 速  5','MAX 5'),0,.351,.234);
           }
         });
       }
@@ -192,8 +193,8 @@ export function pavement(route){
       }
       const heading=Math.atan2(u-x,start-v);
       local({x:x+(u-x)*.24,z:start+(v-start)*.29,a:heading},()=>arrow(0,0,1.61,white));
-      if(i===0)local({x,z:start-1.66,a:PI},()=>label('入口',0,0,.57));
-      else local({x,z:start-.58,a:PI},()=>label(i%2?'慢 行':'P  ↑',0,0,.68));
+      if(i===0)local({x,z:start-1.66,a:PI},()=>label(say('入口','IN'),0,0,.57));
+      else local({x,z:start-.58,a:PI},()=>label(i%2?say('慢 行','SLOW'):'P  ↑',0,0,.68));
     }
     for(const o of route.actors)if(o.crossing){
       for(let k=-9;k<=9;k++)rect(k*.82-.23,o.z-1.02,.46,2.04,'#eee9d9');
@@ -209,7 +210,7 @@ export function pavement(route){
       local({x:6.8*d,z:d<0?-5.57:-5.96,a:-d*PI/2},()=>arrow(0,0,1.1,white));
       line(d*5.54,-12.8,d*5.54,-9.15,.09,yellow);
     }
-    local({x,z:-8.35,a:PI},()=>{arrow(0,0,1.1,white);label('入 口',0,1.25,.46)});
+    local({x,z:-8.35,a:PI},()=>{arrow(0,0,1.1,white);label(say('入 口','IN'),0,1.25,.46)});
     for(const o of route.parked){
       if(o.roadside)continue;
       c.strokeStyle=white;c.lineWidth=.08;c.strokeRect(o.x-1.22,-.05,2.44,5.27);
@@ -231,7 +232,7 @@ export function pavement(route){
       const z=-12.75+2.94*i;
       line(4.64*s,z,10.42*s,z,.08,white);line(4.64*s,z-.25,4.64*s,z+.25,.08,white);
     }
-    local({x:0,z:-3.13,a:PI},()=>label('减 速 慢 行',0,0,.65,yellow));
+    local({x:0,z:-3.13,a:PI},()=>label(say('减 速 慢 行','SLOW'),0,0,.65,yellow));
     local({x:0,z:-6,a:PI},()=>arrow(0,0,1.44,white));
   }
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;
@@ -283,13 +284,13 @@ export function pavement(route){
     rect(x-.18,-12.8,6.427,5.44,place.floor);
     c.lineWidth=.08;c.strokeStyle=white;c.strokeRect(x,z,6.03,2.557);
     for(let j=0;j<13;j++)line(x+.405*j,-9.738,x+.405*j+.762,-8.83,.106,yellow);
-    label('装 卸 区',car.x,-8.24,.471,white);
+    label(say('装 卸 区','LOADING'),car.x,-8.24,.471,white);
   }
   for(const o of route.fixtures)if(o.feature)local(o,()=>{
     const w=o.width/2+.14,l=o.length/2;
     rect(-w,-l,2*w,2*l+.32,'#495154');
     for(let i=-w;i<w-.25;i+=.334)line(i,l,i+.219,l+.302,.117,yellow);
-    if(o.feature==='cart')label('还 车 区',0,l+.581,.268,yellow);
+    if(o.feature==='cart')label(say('还 车 区','CARTS'),0,l+.581,.268,yellow);
   });
   if(!curb&&!route.uturn&&place.prop!=='garden'){
     for(const x of [-9.72,9.72])for(let j=0;j<8;j++){
@@ -327,7 +328,7 @@ export function pavement(route){
       }
       c.globalAlpha=Math.max(.52,paint);
       arrow(0,-.85,1.08,white);
-      label('车头方向',0,.28,.38);
+      label(say('车头方向','FRONT'),0,.28,.38);
       label(target.mark||route.mark,0,route.dir*(l-.48),lift?.36:.52);
     }else{
       for(const end of [-1,1])for(const side of [-1,1]){

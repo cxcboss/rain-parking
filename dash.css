@@ -1079,3 +1079,22 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
   #game.touch.inside #controls #locate{left:var(--s1)}
   #game.touch.inside #controls #horn{width:var(--aux);height:var(--aux)}
 }
+
+/* English title uses two stacked lines in the original SVG viewBox. */
+:lang(en) .wordmark text{font-family:"Arial Black",Arial,sans-serif;font-size:36px;letter-spacing:-1px}
+:lang(en) .wordmark text:last-child{font-size:52px;fill:var(--gold)}
+:lang(en) .wordmark g{display:none}
+:lang(en) #note{overflow-wrap:anywhere}
+:lang(en) #remark{max-width:min(64%,18em)}
+:lang(en) #shop #subtabs button{flex:1 0 auto;padding-inline:var(--s2)}
+:lang(en) #sites button{padding-inline:0}
+:lang(en) #pauseActions .control{gap:var(--s1)}
+@container (max-width:500px),(max-height:470px){
+  :lang(en) #pauseActions svg{display:none}
+  :lang(en) :is(#pauseActions,#tabs,#layouts) button{font-size:var(--caption)}
+}
+@container (max-width:480px){
+  :lang(en) #stageHeadRotate span{display:none}
+  :lang(en) #stageHeadRotate{min-width:var(--lg)}
+  :lang(en) #padValue{overflow-wrap:anywhere}
+}

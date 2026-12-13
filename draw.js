@@ -1,3 +1,5 @@
+import {host} from './language.js';
+import {touchDevice} from './display.js';
 import {streetscape} from './streetscape.js';
 import {loadGT,assembleGT} from './grandtour.js';
 import {atlas,plateTexture} from './signs.js';
@@ -247,7 +249,9 @@ export class Scene{
     this.gt=art[2];
     // Older WebGL devices can cap a texture at 2048. Keep the full tile set
     // and use the same scale for subsequent plate edits.
-    this.atlasScale=Math.min(1,gl.getParameter(gl.MAX_TEXTURE_SIZE)/4096);
+    // Constrain texture and framebuffer memory on entry-level portal devices.
+    this.compact=!!host&&(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4);
+    this.atlasScale=Math.min(this.compact?.5:1,gl.getParameter(gl.MAX_TEXTURE_SIZE)/4096);
 
     this.textures=[null,...art.slice(0,2).map((im,i)=>baseTexture(gl,im,i+1,true))];
     this.people=new Map();
@@ -272,7 +276,7 @@ export class Scene{
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);
     this.maxSurface=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
     this.frames=0;this.isLite=false;
-    this.touch=!!(navigator.maxTouchPoints||matchMedia("(pointer: coarse)").matches);
+    this.touch=touchDevice();
     this.reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   dispose(item){
@@ -404,7 +408,7 @@ export class Scene{
   }
   size(w,h){
     this.w=w;this.h=h;
-    const gl=this.gl,cap=1.78,budget=1440000;
+    const gl=this.gl,cap=this.compact?1.25:1.78,budget=this.compact?800000:1440000;
     const scale=min(devicePixelRatio||1,cap,Math.sqrt(budget/(w*h)),this.maxSurface/max(w,h));
     const W=max(1,Math.round(w*scale)),H=max(1,Math.round(h*scale));
     if(this.W===W&&this.H===H){this.force=true;return}

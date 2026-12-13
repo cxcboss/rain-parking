@@ -7,64 +7,65 @@
 <meta name="color-scheme" content="dark">
 <title>泊车日常</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./dash.css?v=6306033f1018">
+<link rel="stylesheet" href="./dash.css?v=7ad291113b2f">
 
 <link rel="preload" href="./ripple.webp" as="image">
 <script type="importmap">{
   "imports": {
-    "./architecture.js": "./architecture.js?v=6306033f1018",
-    "./bodywork.js": "./bodywork.js?v=6306033f1018",
-    "./cabin.js": "./cabin.js?v=6306033f1018",
-    "./camera.js": "./camera.js?v=6306033f1018",
-    "./comments.js": "./comments.js?v=6306033f1018",
-    "./contest.js": "./contest.js?v=6306033f1018",
-    "./controls.js": "./controls.js?v=6306033f1018",
-    "./display.js": "./display.js?v=6306033f1018",
-    "./district.js": "./district.js?v=6306033f1018",
-    "./draw.js": "./draw.js?v=6306033f1018",
-    "./feedback.js": "./feedback.js?v=6306033f1018",
-    "./footpaths.js": "./footpaths.js?v=6306033f1018",
-    "./game.js": "./game.js?v=6306033f1018",
-    "./garage.js": "./garage.js?v=6306033f1018",
-    "./grandtour.js": "./grandtour.js?v=6306033f1018",
-    "./home.js": "./home.js?v=6306033f1018",
-    "./landmarks.js": "./landmarks.js?v=6306033f1018",
-    "./levels.js": "./levels.js?v=6306033f1018",
-    "./lite.js": "./lite.js?v=6306033f1018",
-    "./lot.js": "./lot.js?v=6306033f1018",
-    "./menu.js": "./menu.js?v=6306033f1018",
-    "./mesh.js": "./mesh.js?v=6306033f1018",
-    "./pads.js": "./pads.js?v=6306033f1018",
-    "./pavement.js": "./pavement.js?v=6306033f1018",
-    "./places.js": "./places.js?v=6306033f1018",
-    "./powertrain.js": "./powertrain.js?v=6306033f1018",
-    "./regions.js": "./regions.js?v=6306033f1018",
-    "./shaders.js": "./shaders.js?v=6306033f1018",
-    "./showroom.js": "./showroom.js?v=6306033f1018",
-    "./signs.js": "./signs.js?v=6306033f1018",
-    "./sound.js": "./sound.js?v=6306033f1018",
-    "./streetscape.js": "./streetscape.js?v=6306033f1018",
-    "./traffic.js": "./traffic.js?v=6306033f1018",
-    "./vehicles.js": "./vehicles.js?v=6306033f1018"
+    "./architecture.js": "./architecture.js?v=7ad291113b2f",
+    "./bodywork.js": "./bodywork.js?v=7ad291113b2f",
+    "./cabin.js": "./cabin.js?v=7ad291113b2f",
+    "./camera.js": "./camera.js?v=7ad291113b2f",
+    "./comments.js": "./comments.js?v=7ad291113b2f",
+    "./contest.js": "./contest.js?v=7ad291113b2f",
+    "./controls.js": "./controls.js?v=7ad291113b2f",
+    "./display.js": "./display.js?v=7ad291113b2f",
+    "./district.js": "./district.js?v=7ad291113b2f",
+    "./draw.js": "./draw.js?v=7ad291113b2f",
+    "./feedback.js": "./feedback.js?v=7ad291113b2f",
+    "./footpaths.js": "./footpaths.js?v=7ad291113b2f",
+    "./game.js": "./game.js?v=7ad291113b2f",
+    "./garage.js": "./garage.js?v=7ad291113b2f",
+    "./grandtour.js": "./grandtour.js?v=7ad291113b2f",
+    "./home.js": "./home.js?v=7ad291113b2f",
+    "./landmarks.js": "./landmarks.js?v=7ad291113b2f",
+    "./language.js": "./language.js?v=7ad291113b2f",
+    "./levels.js": "./levels.js?v=7ad291113b2f",
+    "./lite.js": "./lite.js?v=7ad291113b2f",
+    "./lot.js": "./lot.js?v=7ad291113b2f",
+    "./menu.js": "./menu.js?v=7ad291113b2f",
+    "./mesh.js": "./mesh.js?v=7ad291113b2f",
+    "./pads.js": "./pads.js?v=7ad291113b2f",
+    "./pavement.js": "./pavement.js?v=7ad291113b2f",
+    "./places.js": "./places.js?v=7ad291113b2f",
+    "./powertrain.js": "./powertrain.js?v=7ad291113b2f",
+    "./regions.js": "./regions.js?v=7ad291113b2f",
+    "./shaders.js": "./shaders.js?v=7ad291113b2f",
+    "./showroom.js": "./showroom.js?v=7ad291113b2f",
+    "./signs.js": "./signs.js?v=7ad291113b2f",
+    "./sound.js": "./sound.js?v=7ad291113b2f",
+    "./streetscape.js": "./streetscape.js?v=7ad291113b2f",
+    "./traffic.js": "./traffic.js?v=7ad291113b2f",
+    "./vehicles.js": "./vehicles.js?v=7ad291113b2f"
   }
 }</script>
-<link rel="modulepreload" href="./draw.js?v=6306033f1018">
+<link rel="modulepreload" href="./draw.js?v=7ad291113b2f">
 </head>
 <body>
-<main id="game" class="atHome" aria-label="泊车日常" aria-busy="true">
-  <canvas id="street" aria-label="城市停车场"></canvas>
+<main id="game" class="atHome" aria-label="泊车日常" data-en-label="Will It Park?" aria-busy="true">
+  <canvas id="street" aria-label="城市停车场" data-en-label="City parking lot"></canvas>
   <canvas id="cabin" aria-hidden="true" hidden></canvas>
-  <section id="home" aria-label="主菜单">
+  <section id="home" aria-label="主菜单" data-en-label="Main menu">
     <header class="homeTop">
       <div class="progress">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6c0 4-2.5 7-6 7s-6-3-6-7V3Zm0 2H2v2c0 4 2 6 5 6m11-8h4v2c0 4-2 6-5 6m-5 3v4m-5 1h10"/></svg>
-        <span>已通关</span><b id="wins">0</b><span id="total">/ 80</span>
+        <span data-en="Cleared">已通关</span><b id="wins">0</b><span id="total">/ 80</span>
       </div>
-      <nav id="homeTools" aria-label="游戏设置"></nav>
+      <nav id="homeTools" aria-label="游戏设置" data-en-label="Game settings"></nav>
     </header>
     <div id="homeMain">
       <h1 class="wordmark">
-        <svg viewBox="0 0 298 89" role="img" aria-label="泊车日常">
+        <svg viewBox="0 0 298 89" role="img" aria-label="泊车日常" data-en-label="Will It Park?">
           <g transform="translate(15 0) skewX(-12)" fill="currentColor" fill-rule="evenodd">
             <path d="M2 4h11l6 12H8ZM0 21h11l6 12H6ZM10 38h11L12 63H0ZM22 10h13l3-9h13l-4 9h17v53H22Zm11 10v11h20V20Zm0 20v13h20V40Z"/>
             <path transform="translate(70)" d="M1 9h15l4-8h14l-4 8h33v10H25l-7 13h12v-9h12v9h18v10H42v5h22v10H42v7H30v-7H0V47h30v-5H3v-9l8-14H1Z"/>
@@ -75,10 +76,10 @@
             <path d="M4 0h27v10H4zm31 0h10v10H35zm14 0h6v10h-6z"/>
             <path d="M216 0h58v10h-58z"/>
           </g>
-          <text x="66" y="86" fill="currentColor" textLength="139" lengthAdjust="spacingAndGlyphs">PARKING DAYS</text>
+          <text x="66" y="86" fill="currentColor" textLength="139" lengthAdjust="spacingAndGlyphs">WILL IT PARK?</text>
         </svg>
       </h1>
-      <nav id="mainMenu" aria-label="游戏入口"></nav>
+      <nav id="mainMenu" aria-label="游戏入口" data-en-label="Play options"></nav>
     </div>
     <footer class="homeBottom">
       <div class="destination">
@@ -87,15 +88,15 @@
       </div>
       <div class="signature">
         <svg viewBox="0 0 32 16" aria-hidden="true"><path fill="currentColor" d="M0 1l15 6v8L6 9zm32 0L17 7v8l9-6z"/></svg>
-        <b id="homeModel">大米 SU7</b><span id="homePlate"></span>
+        <b id="homeModel" data-en="Ling GT">大米 SU7</b><span id="homePlate"></span>
       </div>
     </footer>
   </section>
   <header id="top">
     <div id="routeSlot"></div>
     <div class="clock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.4"/><path d="M9 1h6m-3 0v3m7 2 1-1m-8 3v5l3 2"/></svg><span id="seconds">75</span></div>
-    <nav id="tools" aria-label="车辆和设置"></nav>
-    <nav id="views" aria-label="视角和车位"></nav>
+    <nav id="tools" aria-label="车辆和设置" data-en-label="Car and settings"></nav>
+    <nav id="views" aria-label="视角和车位" data-en-label="Camera and parking spot"></nav>
   </header>
   <span id="beacon" hidden></span>
   <div id="remark" role="status" hidden></div>
@@ -107,7 +108,7 @@
     <div id="hornSlot"></div>
     <div id="steer"></div>
     <div id="arrows"><div id="lockScale"><i id="direction"></i></div></div>
-    <section id="dash" aria-label="仪表盘">
+    <section id="dash" aria-label="仪表盘" data-en-label="Dashboard">
       <div class="velocity"><span id="gear">P</span><b id="speed">0</b><small>km/h</small></div>
       <div id="brakeSlot"></div>
     </section>
@@ -115,26 +116,26 @@
   </div>
   <div id="loading" role="status"><span class="spinner"></span></div>
 </main>
-<dialog id="padEditor" aria-label="自定义按键">
+<dialog id="padEditor" aria-label="自定义按键" data-en-label="Edit controls">
   <div id="padTargets"></div>
   <div id="padBar">
     <span id="padValue" aria-live="polite"></span>
   </div>
 </dialog>
 <dialog id="stages" aria-labelledby="menuTitle">
-  <header id="stageHead"><h1 id="menuTitle">选择关卡</h1><div id="progressCount"><span>已通关</span> <b id="completed"></b></div></header>
+  <header id="stageHead"><h1 id="menuTitle" data-en="Levels">选择关卡</h1><div id="progressCount"><span data-en="Cleared">已通关</span> <b id="completed"></b></div></header>
   <div id="pauseBody" hidden>
     <div id="pauseInfo"><b id="roundName"></b><span id="roundState"></span></div>
-    <div id="cameras" role="group" aria-label="切换视角"></div>
+    <div id="cameras" role="group" aria-label="切换视角" data-en-label="Camera view"></div>
     <div id="pauseActions"></div>
   </div>
   <div id="layoutBody" hidden>
-    <div id="layouts" role="group" aria-label="转向布局"></div>
+    <div id="layouts" role="group" aria-label="转向布局" data-en-label="Steering controls"></div>
     <p id="layoutTip" aria-live="polite"></p>
     <div id="tactile"></div>
   </div>
-  <nav id="sites" aria-label="按场景筛选"></nav>
-  <nav id="ranges" aria-label="跳转关号"></nav>
+  <nav id="sites" aria-label="按场景筛选" data-en-label="Filter levels by location"></nav>
+  <nav id="ranges" aria-label="跳转关号" data-en-label="Jump to levels"></nav>
   <div id="stageGrid"></div>
   <div id="menuBottom"></div>
 </dialog>
@@ -142,23 +143,23 @@
   <header id="resultHead"><div id="roundTitle"></div></header>
   <div id="stats">
     <h1 id="headline"></h1>
-    <strong id="score"><span id="points"></span> 分</strong>
+    <strong id="score"><span id="points"></span> <span data-en="pts">分</span></strong>
   </div>
-  <div id="losses" role="list" aria-label="扣分明细" hidden></div>
+  <div id="losses" role="list" aria-label="扣分明细" data-en-label="Score breakdown" hidden></div>
   <div id="actions"></div>
 </dialog>
 <dialog id="shop" aria-labelledby="shopTitle">
-  <div id="orbit" role="img" aria-label="车辆预览，可拖动旋转、双指缩放、双击复位"></div>
-  <header id="shopHead"><h1 id="shopTitle">我的车库</h1><span id="carCount"></span>
+  <div id="orbit" role="img" aria-label="车辆预览，可拖动旋转、双指缩放、双击复位" data-en-label="Drag to rotate, pinch to zoom, double-tap to reset"></div>
+  <header id="shopHead"><h1 id="shopTitle" data-en="Garage">我的车库</h1><span id="carCount"></span>
   <div id="specs" aria-live="polite"><div><b id="modelName"></b><span id="bodyType"></span></div><div id="figures"></div><div id="outputSpec"></div></div>
     <div id="angles"></div>
   </header>
-  <nav id="tabs" aria-label="车库分类"></nav>
-  <nav id="subtabs" aria-label="改装项目" hidden></nav>
+  <nav id="tabs" aria-label="车库分类" data-en-label="Garage categories"></nav>
+  <nav id="subtabs" aria-label="改装项目" data-en-label="Customization options" hidden></nav>
   <div id="choices"></div>
-  <footer id="shopBottom"><div id="swapNotice" role="status" hidden>换车会重开本关</div><div id="shopActions"></div></footer>
+  <footer id="shopBottom"><div id="swapNotice" role="status" hidden data-en="Switching cars restarts this level">换车会重开本关</div><div id="shopActions"></div></footer>
 </dialog>
-<script type="module" src="./game.js?v=6306033f1018"></script>
+<script type="module" src="./game.js?v=7ad291113b2f"></script>
 </body>
 </html>
 

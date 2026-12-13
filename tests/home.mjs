@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 
 const browser=await chromium.launch({channel:'chrome'});
 try{
-  const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  const page=await browser.newPage({locale:'zh-CN',viewport:{width:1280,height:720},reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',msg=>{if(msg.type()==='error'||msg.text().includes('切换至俯视'))errors.push(msg.text())});

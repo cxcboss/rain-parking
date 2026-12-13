@@ -1,3 +1,4 @@
+import {say} from './language.js';
 import {clip} from './lot.js';
 
 export const SIDE_HEIGHT=.51;
@@ -74,11 +75,11 @@ function pendant(c,x,y,len,style,angle){
     rounded(c,-2,28,4,10,1,'#d24228');
   }else if(style===4){
     rounded(c,-11,-5,22,39,6,'#955633');rounded(c,-9,-3,18,35,4,'#286758');
-    c.fillStyle='#ffdea1';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText('平',0,12);c.fillText('安',0,27);
+    c.fillStyle='#ffdea1';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(say('平','GO'),0,12);c.fillText(say('安','SAFE'),0,27);
   }else if(style===1){
     path(c,'#922119',0,-4,-15,11,0,26,15,11);
     path(c,'#e84228',0,-1,-12,11,0,23,12,11);
-    c.fillStyle='#ffe596';c.textAlign='center';c.font='bold 13px sans-serif';c.fillText('福',0,15);
+    c.fillStyle='#ffe596';c.textAlign='center';c.font='bold 13px sans-serif';c.fillText(say('福','★'),0,15);
     for(let i=-2;i<=2;i++){c.fillStyle=i%2?'#f29223':'#bd2924';c.fillRect(i*1.6,25,1.6,15-Math.abs(i))}
   }else{
     path(c,'#f9e3b5',-14,-4,-4,3,6,3,14,-4,14,19,-14,19);
@@ -193,7 +194,7 @@ export class Cabin{
       }
       c.save();rounded(c,x,y,a,b,r,ink);c.clip();c.clearRect(x,y,a,b);c.restore();
       if(kind==='front'||kind==='back'||kind==='bird'){
-        const text=kind==='bird'?'360°':kind==='front'?'前视':'后视';
+        const text=kind==='bird'?'360°':kind==='front'?say('前视','Front'):say('后视','Rear');
         rounded(c,x+4,y+4,36,18,5,'#0d1119cf');
         c.fillStyle='#fff';c.font='500 12px sans-serif';c.textAlign='center';c.fillText(text,x+22,y+17);
       }

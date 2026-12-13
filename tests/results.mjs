@@ -8,7 +8,7 @@ const browser=await (apple?webkit:chromium).launch(apple?{}:{channel:'chrome'});
 try{
   const dir='output/playwright/results-'+engine;
   mkdirSync(dir,{recursive:true});
-  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(10000);

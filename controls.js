@@ -1,3 +1,4 @@
+import {say} from './language.js';
 import {point,rect} from './display.js';
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
@@ -58,7 +59,7 @@ export function button(parent,id,name,content,variant='ghost',onClick=null,css='
   el(parent).append(b);return b;
 }
 // One exit affordance and focus order across all top-layer panels.
-export function backButton(parent,id,action,label='返回'){
+export function backButton(parent,id,action,label=say('返回','Back')){
   const back=button(parent,id,label,icon('left')+label,'secondary',action,'back');
   back.setAttribute('aria-keyshortcuts','Escape');
   el(parent).prepend(back);
@@ -99,12 +100,12 @@ export class Inputs{
     this.wake=wake;this.step=step;this.interrupt=interrupt;this.available=available;
     this.touch=touch;this.buttons=false;this.nudge=null;
     this.nodes={
-      left:button('arrows','left','向左打方向',icon('left'),'secondary'),
-      right:button('arrows','right','向右打方向',icon('right'),'secondary'),
-      wheel:button('steer','wheel','方向盘',steering,'ghost',null,'wheel'),
-      forward:button('pedals','forward','前进',foot('D','up'),'secondary',null,'pedal'),
-      reverse:button('pedals','reverse','倒车',foot('R','down'),'primary',null,'pedal'),
-      brake:button('brakeSlot','brake','刹车',icon('brake')+'<span>刹车</span>','secondary',null,'brake')
+      left:button('arrows','left',say('向左打方向','Steer left'),icon('left'),'secondary'),
+      right:button('arrows','right',say('向右打方向','Steer right'),icon('right'),'secondary'),
+      wheel:button('steer','wheel',say('方向盘','Wheel'),steering,'ghost',null,'wheel'),
+      forward:button('pedals','forward',say('前进','Drive'),foot('D','up'),'secondary',null,'pedal'),
+      reverse:button('pedals','reverse',say('倒车','Reverse'),foot('R','down'),'primary',null,'pedal'),
+      brake:button('brakeSlot','brake',say('刹车','Brake'),icon('brake')+'<span>'+ say('刹车','Brake')+'</span>','secondary',null,'brake')
     };
     this.inside=false;this.turn=0;
     this.rim=this.nodes.wheel.querySelector('.rim');

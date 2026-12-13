@@ -1,3 +1,4 @@
+import {say} from './language.js';
 // Scene units in a right-handed space. The pose is the rear axle centre.
 // Heading zero points towards -Z; a right turn has positive front-wheel angle.
 export const PI=Math.PI, TAU=PI*2, RAD=PI/180, {sin,cos,tan,abs,min,max,hypot}=Math;
@@ -241,8 +242,8 @@ function react(g,o){
 // Only the first blocked driver escalates. A queue waiting for another
 // car, a crossing pedestrian, or its scheduled departure has no grievance.
 function complain(g,who,loud){
-  const lines=loud?['你倒是挪啊！','驾照抽奖送的？','停个车要过年啊？','这条道你家开的？']:
-    ['借过一下！','师傅，后面排队呢！','往边上让让吧！','等你半天啦！'];
+  const lines=loud?[say('你倒是挪啊！','Move it!'),say('驾照抽奖送的？','Did you win your license in a raffle?'),say('停个车要过年啊？','Any time this year!'),say('这条道你家开的？','Save some road for us!')]:
+    [say('借过一下！','Can I squeeze by?'),say('师傅，后面排队呢！','There’s a line back here!'),say('往边上让让吧！','Give us a little room!'),say('等你半天啦！','Still waiting!')];
   g.complaint={who,text:lines[Math.floor(g.random()*lines.length)],end:g.seconds+2.35};
 }
 function impatient(g,o,dt){
@@ -456,20 +457,20 @@ export class Drive {
   get deductions(){
     const {dx,dz,angle,wrong}=this.fit;
     const extra=max(0,this.shifts-Number(!!this.route.extraTurn)-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
-    const items=[['碰擦',this.damage]];
+    const items=[[say('碰擦','Scrapes & hits'),this.damage]];
     if(this.state==='won'||this.state==='short'){
       const {over,edgeX,edgeZ}=this.fit;
       if(over>0){
         const cm=centimetres(over);
         const two=edgeX<0&&edgeZ<0;
-        items.push([(two?'两边':'')+(this.route.paint?'压线':'越界')+' '+cm+' cm',4+Math.round(145*over*METRES)+(two?6:0)]);
+        items.push([say((two?'两边':'')+(this.route.paint?'压线':'越界')+' '+cm+' cm',(two?'Both sides':'Over edge')+' · '+cm+' cm'),4+Math.round(145*over*METRES)+(two?6:0)]);
       }
       // The tyre stop is itself a valid longitudinal parking reference.
       const depthLoss=this.blocked?.low?0:Math.round(18*dz);
-      items.push(['车头反向',wrong?40:0],['横向偏移',Math.round(32*dx)],['前后偏移',depthLoss],
-        ['车身偏斜',Math.round(1.45*angle/RAD)],['多次换挡',Math.round(2.4*extra)],
-        ['耗时',Math.round(.42*max(0,this.seconds-max(10,this.limit*.21)))]);
-    }else items.push([this.state==='lost'?'车位被抢':this.state==='pedestrian'?'未避让行人':this.state==='impact'?'损伤超限':'超时',100]);
+      items.push([say('车头反向','Wrong way'),wrong?40:0],[say('横向偏移','Off center'),Math.round(32*dx)],[say('前后偏移','Too far in or out'),depthLoss],
+        [say('车身偏斜','At an angle'),Math.round(1.45*angle/RAD)],[say('多次换挡','Extra shifts'),Math.round(2.4*extra)],
+        [say('耗时','Time penalty'),Math.round(.42*max(0,this.seconds-max(10,this.limit*.21)))]);
+    }else items.push([this.state==='lost'?say('车位被抢','Spot taken'):this.state==='pedestrian'?say('未避让行人','Hit a pedestrian'):this.state==='impact'?say('损伤超限','Too much damage'):say('超时','Time’s up'),100]);
     let remaining=100;
     return items.map(([name,cost])=>{
       const loss=min(remaining,cost);remaining-=loss;return [name,loss];

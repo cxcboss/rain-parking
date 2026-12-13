@@ -1,3 +1,4 @@
+import {say,level,localizePage,english,host} from './language.js';
 import {centimetres,METRES} from './vehicles.js';
 import {point,screenMode,touchDevice} from './display.js';
 import {pads} from './pads.js';
@@ -13,11 +14,13 @@ import {backButton,el,Inputs,button,icon} from './controls.js';
 import {Scene,maps} from './draw.js';
 import {Sound} from './sound.js';
 import {Plan} from './lite.js';
+localizePage();
+const goals={'驶入':'Pull in','倒入':'Back in','斜入':'Angle in','斜倒':'Back in at an angle','侧方':'Parallel park','调头倒入':'Turn, then back in','绕行':'Go around'};
 const box=el('game'),dialog=el('results'),note=el('note'),clock=el('seconds'),locator=el('locator');
 box.classList.toggle('touch',touchDevice());
 const display=screenMode(resize);
 const crowd=new Bystanders(),bubble=el('remark');
-const storeKey='citypark.v2.';
+const storeKey=host?'willitpark.cg.v1.':'citypark.v2.';
 const read=(k,fallback)=>{try{return localStorage.getItem(storeKey+k)??fallback}catch{return fallback}};
 const save=(k,v)=>{try{localStorage.setItem(storeKey+k,String(v))}catch{}};
 const stages=el('stages'),cabin=new Cabin(el('cabin'));
@@ -52,11 +55,11 @@ const controls=new Inputs({
   wake:playSound,step:advance,interrupt:()=>{if(!g.ended)g.interrupt()},
   available:()=>prepared&&!atHome&&!g.ended&&!paused
 });
-const orientation=where=>button(where,where+'Rotate','切换到横屏',icon('rotate')+'<span>横屏</span>','secondary',display.flip,'rotate');
-display.connect(orientation('homeTools'),orientation('stageHead'));
-const stageKey=button('routeSlot','levels','暂停与选关',icon('pause')+'<span class="slot" id="number"></span><span id="goal"></span><span id="place"></span>','secondary',openStages,'goal');
+const orientation=where=>button(where,where+'Rotate','Rotate',icon('rotate')+'<span></span>','secondary',display.flip,'rotate');
+if(!host)display.connect(orientation('homeTools'),orientation('stageHead'));
+const stageKey=button('routeSlot','levels',say('暂停与选关','Pause and select level'),icon('pause')+'<span class="slot" id="number"></span><span id="goal"></span><span id="place"></span>','secondary',openStages,'goal');
 function stageLabel(){
-  setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
+  setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),say(g.route.goal,goals[g.route.goal]));setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
 stageLabel();
 const menu=menus({g,controls,feedback,read,save,bestScore,close:closeStages,
@@ -119,13 +122,13 @@ const workshop=garage(read,save,preview,closeShop,id=>{
   sound.demo(id);
 });
 applyFinish(workshop.config);
-const shopKey=button('tools','garage','我的车库',icon('paint'),'ghost',()=>{
+const shopKey=button('tools','garage',say('我的车库','Garage'),icon('paint'),'ghost',()=>{
   if(!prepared||g.ended)return;
   visibility(true);if(g.ended){visibility(background);return}
   returnMode=scene.cam.mode;box.classList.add('shopping');workshop.open(!atHome||g.seconds>0);
 });
 shop.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)closeShop()});
-const horn=button('hornSlot','horn','鸣笛',icon('horn'),'secondary');
+const horn=button('hornSlot','horn',say('鸣笛','Horn'),icon('horn'),'secondary');
 const honking=new Set();
 function pressHorn(key){
   if(!controls.available()||honking.has(key))return;
@@ -143,21 +146,21 @@ horn.addEventListener('pointerdown',e=>{
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])horn.addEventListener(type,e=>releaseHorn(e.pointerId));
 horn.addEventListener('click',e=>{if(!e.detail&&!e.pointerType){pressHorn('tap');releaseHorn('tap')}});
-const soundKey=button('tools','volume','静音',icon(sound.muted?'mute':'sound'),'ghost',()=>{
+const soundKey=button('tools','volume',say('静音','Mute'),icon(sound.muted?'mute':'sound'),'ghost',()=>{
   sound.setMute(!sound.muted);save('mute',Number(sound.muted));if(!sound.muted)playSound();paintSound()
 });
 function paintSound(){
   soundKey.innerHTML=icon(sound.muted?'mute':'sound');
-  soundKey.setAttribute('aria-label',sound.muted?'打开声音':'静音');
+  soundKey.setAttribute('aria-label',sound.muted?say('打开声音','Unmute'):say('静音','Mute'));
 }
 paintSound();
-const viewKey=button('views','camera','驾驶位',icon('seat')+'驾驶位','secondary',()=>{
+const viewKey=button('views','camera',say('驾驶位','Driver'),icon('seat')+say('驾驶位','Driver'),'secondary',()=>{
   if(!prepared||!scene||scene.isLite)return;
   playSound();
   setView((scene.cam.mode+1)%3);
 });
 const beacon=el('beacon');
-const findKey=button('views','locate','找车位',icon('locate')+'找车位','secondary',()=>{
+const findKey=button('views','locate',say('找车位','Find spot'),icon('locate')+say('找车位','Find spot'),'secondary',()=>{
   if(!controls.available())return;
   advance();g.locate();scene.force=true;
 });
@@ -175,12 +178,12 @@ if(touchDevice()){
 }
 const pad=pads(read,save);
 function setView(mode){
-  const cam=scene.cam;cam.mode=mode;cam.aim=cam.look=0;cam.feed='auto';feed.textContent='自动';controls.inside=cam.inside;
+  const cam=scene.cam;cam.mode=mode;cam.aim=cam.look=0;cam.feed='auto';feed.textContent=say('自动','Auto');controls.inside=cam.inside;
   cam.initial=true;scene.force=true;
   el(cam.inside&&!touchDevice()?'steer':'controls').append(el('hornSlot'));
   box.classList.toggle('inside',cam.inside);cabin.canvas.hidden=!cam.inside;
-  viewKey.innerHTML=icon(['seat','above','camera'][cam.mode])+['驾驶位','俯视','跟车'][cam.mode];
-  viewKey.setAttribute('aria-label',['驾驶位','俯视','跟车'][cam.mode]);
+  viewKey.innerHTML=icon(['seat','above','camera'][cam.mode])+[say('驾驶位','Driver'),say('俯视','Top'),say('跟车','Chase')][cam.mode];
+  viewKey.setAttribute('aria-label',[say('驾驶位','Driver'),say('俯视','Top'),say('跟车','Chase')][cam.mode]);
 }
 let drag=null;
 function look(value){
@@ -188,11 +191,11 @@ function look(value){
   scene.cam.aim=clip(value,-1,1);
 }
 for(const s of [-1,1]){
-  button('look',s<0?'lookL':'lookR',s<0?'左侧后视镜':'右侧后视镜',icon(s<0?'left':'right'),'ghost',()=>look(scene.cam.look*s>.5?0:s*.85));
+  button('look',s<0?'lookL':'lookR',s<0?say('左侧后视镜','Left mirror'):say('右侧后视镜','Right mirror'),icon(s<0?'left':'right'),'ghost',()=>look(scene.cam.look*s>.5?0:s*.85));
 }
-const feed=button('look','feed','切换前后影像','自动','secondary',()=>{
+const feed=button('look','feed',say('切换前后影像','Switch parking camera'),say('自动','Auto'),'secondary',()=>{
   const cam=scene.cam;if(scene.views?.legacy)return;cam.feed=cam.feed==='auto'?'back':cam.feed==='back'?'front':'auto';
-  feed.textContent=({auto:'自动',back:'后视',front:'前视'})[cam.feed];
+  feed.textContent=({auto:say('自动','Auto'),back:say('后视','Rear'),front:say('前视','Front')})[cam.feed];
 });
 const home=homeMenu({
   launch:()=>requestStart(),levels:openStages,garage:()=>shopKey.click(),
@@ -202,6 +205,19 @@ const home=homeMenu({
     scene.cam.turn=((scene.cam.turn||0)+delta)%(Math.PI*2);scene.force=true;wake();
   }
 });
+if(host){
+  // A portal mute overrides both saved preferences and the garage audition.
+  // Restore the player's preference when the host releases the audio.
+  host.onMute=muted=>{
+    if(muted)sound.endDemo();
+    sound.setMute(muted||read('mute','0')==='1');
+    for(const key of ['volume','music','pauseSound','listen'])el(key).disabled=muted;
+    paintSound();menu.paintSound();
+    if(prepared&&atHome)refreshHome();
+    if(!muted&&prepared&&!atHome&&!paused&&!shown)playSound();
+  };
+  host.onMute(host.muted);
+}
 function refreshHome(){
   const count=STAGES.filter((r,i)=>!!r.race===!!g.contest&&bestScore(i)>=PASS_SCORE).length;
   el('homeModel').textContent=g.spec.name;
@@ -241,14 +257,14 @@ street.addEventListener('lostpointercapture',e=>{
   if(e.pointerId===drag?.id&&e.pointerType==='touch')look(0);
   drag=null;
 });
-const restartKey=button('tools','restart','重来',icon('reset'),'ghost',()=>restart());
-const repeat=button('actions','repeat','重来',icon('reset')+'重来','primary',()=>restart());
-const choose=button('actions','choose','选关','选关','secondary',()=>menu.open(false,true));
+const restartKey=button('tools','restart',say('重来','Retry'),icon('reset'),'ghost',()=>restart());
+const repeat=button('actions','repeat',say('重来','Retry'),icon('reset')+say('重来','Retry'),'primary',()=>restart());
+const choose=button('actions','choose',say('选关','Levels'),say('选关','Levels'),'secondary',()=>menu.open(false,true));
 function resultHome(){
   restart();enterHome();home.focus();
 }
-backButton('resultHead','backResult',resultHome,'返回主页');
-const next=button('actions','next','下一关','下一关'+icon('next'),'secondary',()=>{const i=menu.next();if(i>=0)restart(i)});
+backButton('resultHead','backResult',resultHome,say('返回主页','Home'));
+const next=button('actions','next',say('下一关','Next'),say('下一关','Next')+icon('next'),'secondary',()=>{const i=menu.next();if(i>=0)restart(i)});
 dialog.addEventListener('cancel',ev=>{
   ev.preventDefault();
   if(!ev.isComposing)resultHome();
@@ -266,7 +282,7 @@ function restart(index=g.index){
     if(dialog.close)dialog.close();else dialog.removeAttribute('open');
     if(beforeResult?.isConnected)beforeResult.focus({preventScroll:true});
   }
-  feedback.stop();feedback.reset();crowd.reset();bubble.hidden=true;g.reset(index,workshop.config.model);scene.cam.aim=scene.cam.look=0;scene.cam.feed='auto';feed.textContent='自动';save('dailyStage',index);if(index<60)save('stage',index);sound.reset();
+  feedback.stop();feedback.reset();crowd.reset();bubble.hidden=true;g.reset(index,workshop.config.model);scene.cam.aim=scene.cam.look=0;scene.cam.feed='auto';feed.textContent=say('自动','Auto');save('dailyStage',index);if(index<60)save('stage',index);sound.reset();
   shown=false;scene.cam.initial=true;scene.force=true;last=performance.now();
   arrive();stageLabel();renderDash();wake();
 }
@@ -291,7 +307,7 @@ function showRemark(){
   // Keep text out of the dash, hotkeys, steering wheel and mirror area.
   const inView=d>0&&x>10&&x<w-10&&y>24&&y<h*(cam.inside?.6:.86);
   if(!inView){bubble.hidden=true;return}
-  const edge=Math.min(w*.5,Math.max(74,text.length*7+18));
+  const edge=Math.min(w*.5,Math.max(74,text.length*(english?4:7)+18));
   const bx=clip(x,edge,w-edge);
   const by=clip(y-12,cam.inside?Math.max(132,h*.25):120,h-42);
   if((by<h*.22&&Math.abs(bx-w*.5)<w*.32+edge)||(bx<132&&by<212)||(by>h-168&&(bx<186||bx>w-200))||
@@ -336,7 +352,7 @@ function targetArrow(){
 }
 function renderDash(){
   if(g.contest){
-    setText(el('goal'),'抢车位 · 余 '+g.contest.left);
+    setText(el('goal'),say('抢车位 · 余 ','Spots left · ')+g.contest.left);
     setText(el('target'),g.route.mark);
   }
   targetArrow();
@@ -361,59 +377,59 @@ function renderDash(){
     (o.response==='push'||o.yielding));
   horn.classList.toggle('needed',!!waiting||blocking);
   if(g.flash){
-    const kind=g.hit.type==='coupe'?'跑车':({wall:'护墙',post:'立柱',car:'邻车',stop:'挡轮器',pole:'路桩',cart:'购物车',cone:'锥桶',curb:'花台',island:'安全岛',pipe:'管线',hydrant:'消防栓',rail:'护栏'})[g.hit.kind];
-    info=kind+(g.heavy?'重碰':'轻擦')+' −'+g.loss;tone='bad';
-  }else if(g.touchStop>0)info='已抵住低挡轮器';
-  else if(g.index===1&&waiting&&!g.hint){info=touchDevice()?'按右侧喇叭':'按 H 提醒行人';tone='warn'}
+    const kind=g.hit.type==='coupe'?say('跑车','sports car'):({wall:say('护墙','wall'),post:say('立柱','pillar'),car:say('邻车','car'),stop:say('挡轮器','wheel stop'),pole:say('路桩','bollard'),cart:say('购物车','cart'),cone:say('锥桶','cone'),curb:say('花台','planter'),island:say('安全岛','island'),pipe:say('管线','pipe'),hydrant:say('消防栓','hydrant'),rail:say('护栏','rail')})[g.hit.kind];
+    info=(english?(g.heavy?'Hit ':'Scraped ')+kind:kind+(g.heavy?'重碰':'轻擦'))+' −'+g.loss;tone='bad';
+  }else if(g.touchStop>0)info=say('已抵住挡轮器','At wheel stop');
+  else if(g.index===1&&waiting&&!g.hint){info=touchDevice()?say('点右侧喇叭提醒行人','Tap the horn'):say('按 H 提醒行人','Press H to honk');tone='warn'}
   else if(g.index<2&&!g.entered&&!g.hint&&g.seconds-g.honkTime>.85&&g.seconds<14){
     const mobile=touchDevice(),reverse=g.index===1;
-    if(reverse&&g.traffic[0].x<1.36)info='等行人走开';
-    else if(g.fit.dz<1.55)info='松手减速';
-    else if(!g.speed)info=reverse?(mobile?'按住 R 倒车':'按住 S 倒车'):(mobile?'按住 D 前进':'按住 W 前进');
-    else info=reverse?'倒入标记车位':'对准箭头开进去';
+    if(reverse&&g.traffic[0].x<1.36)info=say('等行人走开','Wait for them to pass');
+    else if(g.fit.dz<1.55)info=say('松开踏板，等车停稳','Release to stop');
+    else if(!g.speed)info=reverse?(mobile?say('按住 R 倒车','Hold R to reverse'):say('按住 S 倒车','Hold S to reverse')):(mobile?say('按住 D 前进','Hold D to drive'):say('按住 W 前进','Hold W to drive'));
+    else info=reverse?say('倒入标记车位','Back into the spot'):say('沿箭头开进车位','Follow the arrow');
   }
-  else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
-  else if(blocking){info='邻车挡路 · 鸣笛';tone='warn'}
-  else if(g.route.lane&&g.car.z< -17&&d>.86&&g.seconds<2.2)info='沿箭头找车位';
-  else if(g.contest&&g.seconds-g.contest.switched<1.15)info='对手改抢 '+g.contest.changed;
-  else if(g.seconds-g.honkTime<.83)info='已鸣笛';
-  else if(g.contest&&g.seconds<1.7)info='抢任意空位，停稳获胜';
-  else if(!aligning&&g.seconds-g.beepTime<1.22){info=g.complaint?.end>g.seconds?g.complaint.text:'邻车催促';tone='warn'}
-  else if(g.traffic.some(o=>o.walking&&!o.type&&gap(g.car,o.b)<1.9)){info='注意行人';tone='warn'}
+  else if(waiting){info=say('行人挡路 · 鸣笛','Honk to warn them');tone='warn'}
+  else if(blocking){info=say('邻车挡路 · 鸣笛','Honk for space');tone='warn'}
+  else if(g.route.lane&&g.car.z< -17&&d>.86&&g.seconds<2.2)info=say('沿箭头找车位','Follow the arrows');
+  else if(g.contest&&g.seconds-g.contest.switched<1.15)info=say('对手改抢 ','Rival heading to ')+g.contest.changed;
+  else if(g.seconds-g.honkTime<.83)info=say('已鸣笛','Beep!');
+  else if(g.contest&&g.seconds<1.7)info=say('抢任意空位，停稳获胜','Park in any open spot');
+  else if(!aligning&&g.seconds-g.beepTime<1.22){info=g.complaint?.end>g.seconds?g.complaint.text:say('邻车催促','Traffic behind you');tone='warn'}
+  else if(g.traffic.some(o=>o.walking&&!o.type&&gap(g.car,o.b)<1.9)){info=say('注意行人','Watch for pedestrians');tone='warn'}
   else if(g.traffic.some(o=>o.type&&o.walking&&gap(g.car,o.b)<1.28)){
-    info=g.contest?'注意抢位车辆':g.route.street?'注意来车':g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?'邻车倒车':'邻车出库';tone='warn';
+    info=g.contest?say('注意抢位车辆','Watch your rivals'):g.route.street?say('注意来车','Oncoming traffic'):g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?say('邻车倒车','Car backing up'):say('邻车出库','Car pulling out');tone='warn';
   }
-  else if(g.hold>0&&!fit.inside){info=(g.route.paint?'压线':'越界')+centimetres(fit.over)+' cm · 可调整';tone='warn'}
-  else if(g.hold>0)info='停稳中';
-  else if(g.route.uturn&&fit.inside&&fit.wrong){info='调头后倒入';tone='warn'}
-  else if(fit.inside&&fit.wrong){info='车头反向 −40';tone='warn'}
-  else if(fit.inside&&g.entered)info='刹车';
-  else if(fit.inside)info=g.route.dir>0?'车头驶入':'倒车入位';
+  else if(g.hold>0&&!fit.inside){info=say((g.route.paint?'压线':'越界')+centimetres(fit.over)+' cm · 可调整',centimetres(fit.over)+' cm over · Adjust now');tone='warn'}
+  else if(g.hold>0)info=say('停稳中','Hold still');
+  else if(g.route.uturn&&fit.inside&&fit.wrong){info=say('调头后倒入','Turn around and back in');tone='warn'}
+  else if(fit.inside&&fit.wrong){info=say('车头反向 −40','Wrong way −40');tone='warn'}
+  else if(fit.inside&&g.entered)info=say('刹车','Brake');
+  else if(fit.inside)info=g.route.dir>0?say('车头驶入','Pull in'):say('倒车入位','Back in');
   else if(aligning){
-    if(fit.angle>8*RAD)info='偏转 '+Math.round(fit.angle/RAD)+'°';
+    if(fit.angle>8*RAD)info=say('偏转 ','Off by ')+Math.round(fit.angle/RAD)+'°';
     else{
-      const side=fit.edgeX<fit.edgeZ?(fit.left<fit.right?'左侧':'右侧'):(fit.front<fit.rear?'车头':'车尾');
+      const side=fit.edgeX<fit.edgeZ?(fit.left<fit.right?say('左侧','Left'):say('右侧','Right')):(fit.front<fit.rear?say('车头','Front'):say('车尾','Rear'));
       const cm=centimetres(-min(fit.edgeX,fit.edgeZ));
-      info=side+(g.route.paint?'压线':'越界')+' '+cm+' cm';
+      info=side+say((g.route.paint?'压线':'越界')+' '+cm+' cm',' over by '+cm+' cm');
     }
     tone='warn';
-  }else if(g.route.uturn&&fit.wrong&&fit.dz<4.2)info='调头后倒入';
-  else if(d<.78){info='间距 '+centimetres(d)+' cm';tone=d<.34?'bad':'warn'}
-  else if(g.near.obj.type==='coupe'&&d<2.46){info='跑车 ×2';tone='warn'}
-  else if(g.gear===-1&&fit.dx<.83&&fit.angle<8*RAD&&abs(g.steer)>.16)info='回正';
+  }else if(g.route.uturn&&fit.wrong&&fit.dz<4.2)info=say('调头后倒入','Turn around and back in');
+  else if(d<.78){info=say('间距 ','Gap ')+centimetres(d)+' cm';tone=d<.34?'bad':'warn'}
+  else if(g.near.obj.type==='coupe'&&d<2.46){info=say('跑车 ×2','Sports car · 2× penalty');tone='warn'}
+  else if(g.gear===-1&&fit.dx<.83&&fit.angle<8*RAD&&abs(g.steer)>.16)info=say('回正','Straighten wheels');
   else if(g.route.lane&&g.car.z< -17)info='';
   else if(g.contest){
     const marked=g.contest.rivals.filter(o=>o.target?.bay===g.route.bay&&!o.parked).length;
-    info=g.route.mark+(marked?' · '+marked+' 车争抢':' · 暂无对手');
+    info=g.route.mark+(marked?' · '+marked+say(' 车争抢',' competing'):say(' · 暂无对手',' · Clear'));
     if(marked)tone='warn';
   }
-  else if(g.damage){info='损伤 '+g.damage+'/60';tone='warn'}
+  else if(g.damage){info=say('损伤 ','Damage ')+g.damage+'/60';tone='warn'}
   note.hidden=!info;
   if(info){setText(note,info);if(note.dataset.tone!==tone)note.dataset.tone=tone}
 }
 function complete(){
   beforeResult=document.activeElement;
-  shown=true;releaseHorn();controls.clear();box.classList.add('done');
+  shown=true;host?.playing(false);releaseHorn();controls.clear();box.classList.add('done');
   // Let the victory chime or impact finish before putting the mixer to sleep.
   if(sound.ctx)resultSleep=setTimeout(()=>{if(shown)sound.suspend(true)},1500);
   const pass=g.state==='won';
@@ -424,10 +440,10 @@ function complete(){
   }
   const scored=pass||g.state==='short';
   dialog.dataset.result=pass?'won':'fail';
-  const title=pass?(score===100?'满分入库':score>best&&best?'刷新纪录':'顺利过关'):
-    g.state==='short'?'还差 '+(PASS_SCORE-score)+' 分通关':
-    g.state==='expired'?'超时了':g.state==='pedestrian'?'没让行人':g.state==='lost'?'车位被抢':'车损超限';
-  setText(el('roundTitle'),'第 '+g.route.number+' 关 · '+g.route.name);
+  const title=pass?(score===100?say('满分入库','Perfect park!'):score>best&&best?say('刷新纪录','New best!'):say('顺利过关','Nicely parked!')):
+    g.state==='short'?say('还差 '+(PASS_SCORE-score)+' 分通关',(PASS_SCORE-score)+(PASS_SCORE-score===1?' point short':' points short')):
+    g.state==='expired'?say('超时了','Time’s up'):g.state==='pedestrian'?say('碰到行人','Hit a pedestrian'):g.state==='lost'?say('车位被抢','Spot taken'):say('车损超限','Too much damage');
+  setText(el('roundTitle'),level(g.route.number)+' · '+g.route.name);
   setText(el('headline'),title);
   el('score').hidden=!scored;
   setText(el('points'),scored?String(score):'');
@@ -478,9 +494,8 @@ function submit(now,dt){
   }
 }
 function visibility(hidden){
-  if(!background)wake();
-  if(hidden===paused)return;
-  if(hidden){releaseHorn();controls.cancel();feedback.stop()}paused=hidden;sound.suspend(hidden||atHome||shown);last=lastDraw=performance.now();
+  if(hidden===paused){wake();return}
+  if(hidden){releaseHorn();controls.cancel();feedback.stop()}paused=hidden;wake();sound.suspend(hidden||atHome||shown);last=lastDraw=performance.now();
 }
 function tabChanged(hidden){
   if(hidden)sound.endDemo();
@@ -530,7 +545,7 @@ function recover(){
   fresh.style.removeProperty('transform');
   canvas.replaceWith(fresh);scene=new Plan(fresh);scene.tune(workshop.config);controls.inside=false;
   el('controls').append(el('hornSlot'));box.classList.remove('inside');cabin.canvas.hidden=true;
-  viewKey.innerHTML=icon('above')+'俯视';viewKey.disabled=true;viewKey.setAttribute('aria-label','俯视模式');resize();
+  viewKey.innerHTML=icon('above')+say('俯视','Top');viewKey.disabled=true;viewKey.setAttribute('aria-label',say('俯视模式','Top view'));resize();
 }
 function firstPaint(dt){
   // The first WebGL submission is not the first composited browser frame.
@@ -560,6 +575,9 @@ function firstPaint(dt){
 // Sleep on a composited frame until input, resize or a mode change. Do
 // not throttle active driving, traffic, live cameras or the opening move.
 function wake(){
+  // Closing a dialog can return to the lobby in the same task. Only
+  // announce a start after a playable frame has actually been rendered.
+  if(host&&(background||paused||atHome||shown||g.ended))host.playing(false);
   if(!scheduled&&!background&&scene){scheduled=true;requestAnimationFrame(frame)}
 }
 function frame(){
@@ -590,7 +608,10 @@ function frame(){
       if(scene.isLite)throw error;
       console.warn('切换至俯视',error);recover();submit(now,0);
     }
-    if(!atHome)renderDash();
+    if(!atHome){
+      renderDash();
+      if(prepared&&!g.ended)host?.playing(true);
+    }
     if(!loaded)firstPaint(dt);
     if(g.ended&&!shown)complete();
     if(!shown)wake();
@@ -606,8 +627,8 @@ async function init(){
   enterHome()
 }
 init().catch(error=>{
-  console.warn('加载失败',error);
-  const loading=el('loading');loading.textContent='加载失败';
-  button('loading','reload','重新加载','重试','primary',()=>location.reload());
+  console.warn(say('加载失败','Couldn’t load game'),error);
+  const loading=el('loading');loading.textContent=say('加载失败','Couldn’t load game');
+  button('loading','reload',say('重新加载','Reload game'),say('重试','Retry'),'primary',()=>location.reload());
 });
 

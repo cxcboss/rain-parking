@@ -5,7 +5,7 @@ import {chromium,webkit} from 'playwright';
 const apple=process.argv[2]==='webkit';
 const browser=await (apple?webkit:chromium).launch(apple?{}:{channel:'chrome'});
 try{
-  const p=await browser.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(9000);

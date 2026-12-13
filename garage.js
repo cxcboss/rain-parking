@@ -1,33 +1,34 @@
+import {say} from './language.js';
 import {point} from './display.js';
 import {clip} from './lot.js';
 import {cars,vehicle,METRES} from './vehicles.js';
 import {backButton,button,el,icon,input} from './controls.js';
 
 const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a','#13969a','#466ba2','#6b373d','#5a5047','#cfb28b'];
-const names=['落日橙','珍珠白','曜石黑','朱砂红','海湾蓝','松石绿','樱花粉','雾紫','柠檬黄','钛灰','海湾青','雾霾蓝','酒红','可可棕','香槟金'];
+const names=[say('落日橙','Sunset'),say('珍珠白','Pearl'),say('曜石黑','Onyx'),say('朱砂红','Scarlet'),say('海湾蓝','Ocean'),say('松石绿','Jade'),say('樱花粉','Blush'),say('雾紫','Lilac'),say('柠檬黄','Lemon'),say('钛灰','Titanium'),say('海湾青','Teal'),say('雾霾蓝','Mist'),say('酒红','Merlot'),say('可可棕','Cocoa'),say('香槟金','Gold')];
 const panels=[
-  ['paint','车漆',colors],['rim','轮毂',['切削十辐','熏黑五辐','古铜密辐','白色六辐']],
-  ['sticker','贴纸',['无','赛道 07','城市俱乐部','临时停车']],['kit','套件',['原厂','前铲 · 尾翼']],
-  ['finish','漆面',['金属漆','珍珠漆','缎面漆']],['plate','车牌',[]],
-  ['trim','内饰',colors],['wheel','方向盘',colors],['charm','挂件',['无','福字结','招财猫','小橘灯','平安牌']],
-  ['light','氛围灯',['关闭','冰蓝','暮紫','暖橙','薄荷绿','玫红']],['caliper','卡钳',colors]
+  ['paint',say('车漆','Paint'),colors],['rim',say('轮毂','Rims'),[say('切削十辐','Cut 10'),say('熏黑五辐','Black 5'),say('古铜密辐','Bronze'),say('白色六辐','White 6')]],
+  ['sticker',say('贴纸','Decals'),[say('无','None'),say('赛道 07','Race 07'),say('城市俱乐部','City Club'),say('临时停车','Back in 5')]],['kit',say('套件','Kit'),[say('原厂','Stock'),say('前铲 · 尾翼','Aero')]],
+  ['finish',say('漆面','Finish'),[say('金属漆','Metallic'),say('珍珠漆','Pearl'),say('缎面漆','Satin')]],['plate',say('车牌','Plate'),[]],
+  ['trim',say('内饰','Cabin'),colors],['wheel',say('方向盘','Wheel'),colors],['charm',say('挂件','Charm'),[say('无','None'),say('福字结','Lucky Knot'),say('招财猫','Lucky Cat'),say('小橘灯','Lantern'),say('平安牌','Safe Travels')]],
+  ['light',say('氛围灯','Lighting'),[say('关闭','Off'),say('冰蓝','Ice Blue'),say('暮紫','Dusk'),say('暖橙','Amber'),say('薄荷绿','Mint'),say('玫红','Rose')]],['caliper',say('卡钳','Brakes'),colors]
 ];
 const styles=[
-  ['原厂',null],
-  ['海盐汽水',[0x58b7bc,0,1,0,0,'#d5caba','#223035',2,1,'#f3891a']],
-  ['夜跑',[0x25293c,1,2,2,1,'#654371','#171d25',0,2,'#9486b8']],
-  ['赛道日',[0xda3434,3,0,1,1,'#69272f','#171d25',0,5,'#e9ca3e']],
-  ['复古拉力',[0x295749,2,0,1,1,'#ac724a','#5a3726',4,3,'#d09037']],
-  ['奶油橘',[0xf4d798,3,1,0,0,'#d98859','#84624e',3,3,'#f3891a']],
-  ['春日限定',[0xdf91ae,0,1,0,0,'#dfbabd','#e5d8cc',2,4,'#d090ab']],
-  ['买菜专用',[0x8d9b7f,1,2,3,0,'#948071','#171d25',1,0,'#171d25']]
+  [say('原厂','Stock'),null],
+  [say('海盐汽水','Sea Spray'),[0x58b7bc,0,1,0,0,'#d5caba','#223035',2,1,'#f3891a']],
+  [say('夜跑','Night Run'),[0x25293c,1,2,2,1,'#654371','#171d25',0,2,'#9486b8']],
+  [say('赛道日','Track Day'),[0xda3434,3,0,1,1,'#69272f','#171d25',0,5,'#e9ca3e']],
+  [say('复古拉力','Retro Rally'),[0x295749,2,0,1,1,'#ac724a','#5a3726',4,3,'#d09037']],
+  [say('奶油橘','Creamsicle'),[0xf4d798,3,1,0,0,'#d98859','#84624e',3,3,'#f3891a']],
+  [say('春日限定','Spring'),[0xdf91ae,0,1,0,0,'#dfbabd','#e5d8cc',2,4,'#d090ab']],
+  [say('买菜专用','Grocery Run'),[0x8d9b7f,1,2,3,0,'#948071','#171d25',1,0,'#171d25']]
 ];
 const parts=['paint','rim','finish','sticker','kit','trim','wheel','charm','light','caliper'];
 const plateValue=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9\u3400-\u9fff]/g,'').slice(0,8);
-const defaults={finish:0,plate:'沪AD52186',paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1,light:0,caliper:'#ef4419'};
+const defaults={finish:0,plate:say('沪AD52186','PKD52186'),paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1,light:0,caliper:'#ef4419'};
 const keyFor=id=>id==='gt'?'car':'car.'+id;
 function load(read,spec){
-  const config={...defaults,model:spec.id,paint:spec.paint,rim:spec.rim,plate:spec.drive==='ev'?defaults.plate:'沪A'+(18392+cars.indexOf(spec)*710)};
+  const config={...defaults,model:spec.id,paint:spec.paint,rim:spec.rim,plate:spec.drive==='ev'?defaults.plate:say('沪A','PK')+(18392+cars.indexOf(spec)*710)};
   try{
     const stored=JSON.parse(read(keyFor(spec.id),'{}'));
     for(const [key,,items] of panels){
@@ -44,29 +45,29 @@ export function garage(read,save,onPreview,close,audition){
   const drafts=new Map();
   const shop=el('shop'),view={orbit:2.37,zoom:1,elevation:.203};
   const spin=inspection(el('orbit'),view,()=>onPreview(config,false,view,true));
-  const groups=[['tabmodel','选车',-1],['looks','搭配',-2],['exterior','外观',0],['interior','内饰',6]].map(([id,title,i])=>
+  const groups=[['tabmodel',say('选车','Cars'),-1],['looks',say('搭配','Styles'),-2],['exterior',say('外观','Body'),0],['interior',say('内饰','Cabin'),6]].map(([id,title,i])=>
     button('tabs',id,title,title,'secondary',()=>select(i)));
   backButton('shop','cancelShop',()=>close(false));
-  button('shopActions','finish','保存','保存','primary',()=>close(true));
+  button('shopActions','finish',say('保存','Save'),say('保存','Save'),'primary',()=>close(true));
   const tabs=panels.map(([key,title],i)=>button('subtabs','tab'+key,title,title,'secondary',()=>select(i)));
-  button('angles','before','向左旋转',icon('left'),'ghost',()=>spin.step(-1));
-  button('angles','after','向右旋转',icon('right'),'ghost',()=>spin.step(1));
-  const undo=button('angles','undo','撤销本车改动',icon('undo'),'ghost',()=>{
+  button('angles','before',say('向左旋转','Rotate left'),icon('left'),'ghost',()=>spin.step(-1));
+  button('angles','after',say('向右旋转','Rotate right'),icon('right'),'ghost',()=>spin.step(1));
+  const undo=button('angles','undo',say('撤销本车改动','Undo changes to this car'),icon('undo'),'ghost',()=>{
     drafts.delete(config.model);
     Object.assign(config,load(read,vehicle(config.model)));
     select(tab);
   });
   let demoTimers=[];
-  const listen=button('angles','listen','试听行车声、雷达和喇叭',icon('sound')+'试听','secondary',()=>{
+  const listen=button('angles','listen',say('试听行车声、雷达和喇叭','Preview engine, sensors and horn'),icon('sound')+say('试听','Listen'),'secondary',()=>{
     stopLabel();audition(config.model);
-    listen.innerHTML=icon('sound')+'行车声';
-    for(const [delay,label] of [[1310,'雷达'],[1970,'喇叭'],[2550,'试听']])
+    listen.innerHTML=icon('sound')+say('行车声','Engine');
+    for(const [delay,label] of [[1310,say('雷达','Sensors')],[1970,say('喇叭','Horn')],[2550,say('试听','Listen')]])
       demoTimers.push(setTimeout(()=>{listen.innerHTML=icon('sound')+label},delay));
   });
   function stopLabel(){
     if(!demoTimers.length)return;
     demoTimers.forEach(t=>clearTimeout(t));demoTimers=[];
-    listen.innerHTML=icon('sound')+'试听';
+    listen.innerHTML=icon('sound')+say('试听','Listen');
   }
   const interior=i=>i>=0&&['trim','wheel','charm','light'].includes(panels[i][0]);
   const inside=()=>interior(tab);
@@ -76,13 +77,13 @@ export function garage(read,save,onPreview,close,audition){
     el('modelName').textContent=spec.name;
     el('bodyType').textContent=spec.style;
     el('carCount').textContent=String(cars.indexOf(spec)+1).padStart(2,'0')+' / '+cars.length;
-    el('figures').textContent=spec.mm.slice(0,3).join('×')+'　轴距 '+spec.mm[3]+' mm';
-    el('outputSpec').textContent='前轮转向　转弯半径 '+spec.radius.toFixed(2)+' m';
+    el('figures').textContent=spec.mm.slice(0,3).join('×')+say('　轴距 ',' mm · WB ')+spec.mm[3]+' mm';
+    el('outputSpec').textContent=say('前轮转向　转弯半径 ','Turning radius ')+spec.radius.toFixed(2)+' m';
     const speed=document.createElement('span');
-    speed.textContent='　限速 '+(spec.forward*3.6*METRES).toFixed(1)+' km/h';
+    speed.textContent=say('　限速 ',' · Max ')+(spec.forward*3.6*METRES).toFixed(1)+' km/h';
     el('outputSpec').append(speed);
     el('swapNotice').hidden=!active||initial===config.model;
-    const action=initial===config.model?'保存':active?'换车并重开':'使用这辆车';
+    const action=initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car');
     el('finish').textContent=action;el('finish').setAttribute('aria-label',action);
     undo.disabled=!drafts.has(config.model);
     listen.hidden=interior;
@@ -150,9 +151,9 @@ export function garage(read,save,onPreview,close,audition){
       return b;
     });
     if(key==='plate'){
-      const plate=input(row,'customPlate','自定义车牌','text',config.plate);
+      const plate=input(row,'customPlate',say('自定义车牌','Custom plate'),'text',config.plate);
       const tip=document.createElement('small');
-      tip.id='plateTip';tip.textContent='最多 8 位汉字、字母或数字';
+      tip.id='plateTip';tip.textContent=say('最多 8 位汉字、字母或数字','Up to 8 letters, digits or Chinese characters');
       row.append(tip);plate.setAttribute('aria-describedby',tip.id);
       plate.maxLength=12;plate.autocomplete='off';plate.spellcheck=false;
       function edit(){
@@ -167,7 +168,7 @@ export function garage(read,save,onPreview,close,audition){
     }
     if(items===colors){
       const value=key==='paint'?'#'+config.paint.toString(16).padStart(6,'0'):config[key];
-      const custom=input(row,'customColor','自定义'+title,'color',value);
+      const custom=input(row,'customColor',say('自定义','Custom ')+title,'color',value);
       custom.addEventListener('input',()=>change(key==='paint'?parseInt(custom.value.slice(1),16):custom.value));
     }
     if(key==='rim'||key==='caliper')spin.reset(1.35);
