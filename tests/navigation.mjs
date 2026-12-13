@@ -14,7 +14,7 @@ try{
   const view=async name=>assert.equal(await id('stages').getAttribute('data-view'),name);
   const back=async k=>{
     const b=id(k);
-    assert.equal(await b.textContent(),'返回');
+    assert.equal(await b.textContent(),k==='backResult'?'返回主页':'返回');
     const r=await b.boundingBox(),parent=await b.locator('xpath=ancestor::dialog').boundingBox();
     assert.ok(r.x-parent.x<36&&r.y-parent.y<36&&r.width>=44&&r.height>=44,k+' '+JSON.stringify(r));
     await b.tap();
@@ -23,16 +23,26 @@ try{
   await p.addInitScript(()=>{
     for(const key of ['fullscreenEnabled','webkitFullscreenEnabled'])Object.defineProperty(document,key,{value:false});
     localStorage.setItem('citypark.v2.stage','66');
+    localStorage.setItem('citypark.v2.real','1');
+    localStorage.setItem('citypark.v2.real.best.0','97');
+    localStorage.setItem('citypark.v2.classic.best.0','85');
+    localStorage.setItem('citypark.v2.real.daily.best.79','82');
+    localStorage.setItem('citypark.v2.classic.daily.best.79','93');
     localStorage.setItem('citypark.v2.classic.best.66','98');
   });
   await p.goto(process.env.BASE||'http://127.0.0.1:8719/');
   await id('play').waitFor();
   assert.equal(await id('homeNumber').textContent(),'第 01 关');
-  await tap('play');await view('layout');await back('backMenu');await focus('play');
+  assert.equal(await id('wins').textContent(),'2');
+  assert.equal(await p.locator('#mode,#modes,#realControls,#pauseGarage').count(),0);
+  await tap('play');await id('left').waitFor();await id('forward').waitFor();
+  assert.ok(!await id('stages').isVisible());
+  await tap('levels');await tap('homeLink');await focus('play');
   await tap('pick');await view('browse');
-  assert.equal(await id('completed').textContent(),'0 / 80');
-  await tap('jump61');await tap('stage61');await view('layout');await back('backMenu');
-  await view('browse');await focus('stage61');
+  assert.equal(await id('completed').textContent(),'2 / 80');
+  assert.match(await id('stage01').getAttribute('aria-label'),/最佳 97 分/);
+  assert.match(await id('stage80').getAttribute('aria-label'),/最佳 93 分/);
+  await tap('jump61');
   const checkGrid=async()=>{
     assert.equal(await id('jump61').getAttribute('aria-pressed'),'true');
     const panel=await id('stages').boundingBox();
@@ -42,7 +52,7 @@ try{
   };
   await checkGrid();
   await back('backMenu');await focus('pick');
-  await tap('pick');await tap('jump61');await tap('stage80');await tap('buttonsLayout');await tap('resume');
+  await tap('pick');await tap('jump61');await tap('stage80');await id('right').waitFor();
   await id('levels').waitFor();
   await p.keyboard.down('Space');await p.waitForTimeout(180);await p.keyboard.up('Space');
   await tap('levels');await view('pause');
@@ -55,20 +65,21 @@ try{
   }
   await p.setViewportSize({width:320,height:568});await p.waitForTimeout(180);
   await tap('site-old');await back('backMenu');await view('pause');await focus('browse');
-  await tap('setup');await tap('real');await back('backMenu');await view('pause');await focus('setup');
-  await tap('pauseGarage');await back('cancelShop');await view('pause');await focus('pauseGarage');
+  await tap('setup');await view('layout');await focus('buttonsLayout');await tap('wheelLayout');await back('backMenu');await view('pause');await focus('setup');
+  assert.ok(await id('left').isVisible());
   await tap('editPad');await back('padCancel');await view('pause');await focus('editPad');
   await tap('browse');await checkGrid();await p.keyboard.press('Escape');await view('pause');
   assert.equal(await id('seconds').textContent(),remaining);
   await back('backMenu');await focus('levels');
   await p.clock.fastForward(100000);await id('results').waitFor();
-  const score=await id('score').textContent();
+  const result=await id('headline').textContent();
+  assert.equal(result,'超时了');assert.ok(!await id('score').isVisible()&&!await id('losses').isVisible());
   await tap('choose');await back('backMenu');await focus('choose');
-  assert.ok(await id('results').isVisible());assert.equal(await id('score').textContent(),score);
+  assert.ok(await id('results').isVisible());assert.equal(await id('headline').textContent(),result);
   await tap('choose');await p.keyboard.press('Escape');await focus('choose');
   await back('backResult');await focus('play');
   await p.reload();await id('play').waitFor();
   assert.equal(await id('homeNumber').textContent(),'第 80 关');
   assert.deepEqual(errors,[]);
-  console.log('PASS',apple?'webkit':'chrome','onboarding, ranges, nested dialogs, focus, clock and save migration');
+  console.log('PASS',apple?'webkit':'chrome','default buttons, ranges, nested dialogs, focus, clock and save migration');
 }finally{await browser.close()}

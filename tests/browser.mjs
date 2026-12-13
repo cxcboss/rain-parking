@@ -52,7 +52,7 @@ async function run(name){
       await page.locator('#game[aria-busy="false"]').waitFor();
       assert.equal(await page.locator('#camera').isEnabled(),true,'WebGL required');
       await page.locator('#play').click();
-      if(mobile)await page.locator('#resume').tap();
+      if(mobile)await page.locator('#left').waitFor();
       return page;
     }
     const p=await open(1120,700);
@@ -74,7 +74,7 @@ async function run(name){
     await p.keyboard.press('c');await p.waitForTimeout(2230);await p.keyboard.up('w');
     await p.locator('#results[open]').waitFor();
     assert.match(await read('headline'),/^(满分入库|刷新纪录|顺利过关)$/);
-    report.realtime=await read('details');
+    report.realtime=await read('score');
     await click('repeat');await p.waitForTimeout(350);
     report.audio=await p.evaluate(()=>window.readAudio());
     assert.equal(report.audio.state,'running');assert.ok(report.audio.peak>0);
@@ -111,7 +111,7 @@ async function run(name){
         }
         assert.ok(await p.locator('#results[open]').isVisible(),mode+' '+(i+1));
         assert.match(await read('headline'),/^(满分入库|刷新纪录|顺利过关)$/);
-        report.routes.push({mode,level:i+1,score:await read('score'),details:await read('details')});
+        report.routes.push({mode,level:i+1,score:await read('score'),losses:await read('losses')});
       }
     }
     await choose(4);await press('ArrowDown',2190);await tick(700);await press('ArrowDown',700);
@@ -153,8 +153,11 @@ async function run(name){
     await phone.mouse.down();await phone.waitForTimeout(3930);await phone.mouse.up();
     await phone.locator('#results[open]').waitFor();
     assert.match(await phone.locator('#headline').textContent(),/^(满分入库|刷新纪录|顺利过关)$/);
-    await phone.locator('#choose').tap();
+    assert.equal(await phone.locator('#backResult').textContent(),'返回主页');
+    await phone.locator('#backResult').tap();
+    await phone.locator('#pick').tap();
     await phone.locator('#stage10').tap();
+    for(const k of ['levels','setup','wheelLayout','resume','resume'])await phone.locator('#'+k).tap();
     const wheel=phone.locator('#game.inside #wheel');
     for(const [width,height] of [[568,320],[500,280],[844,390]]){
       await phone.setViewportSize({width,height});await phone.waitForTimeout(250);

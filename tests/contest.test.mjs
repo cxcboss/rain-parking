@@ -4,7 +4,7 @@ import {Drive,rnd,gap,polygonGap} from '../lot.js';
 import {RACES,ROUTES} from '../levels.js';
 import {vehicle} from '../vehicles.js';
 import {fixedCar} from '../mesh.js';
-import {races,raceInputs} from './race-routes.mjs';
+import {races} from './race-routes.mjs';
 
 const base=ROUTES.length;
 test('low rubber stops hold the wheels without a damage event; high stops hit the bumper',()=>{
@@ -58,16 +58,13 @@ test('race starts at the gate and all stages can be taken by rivals without play
     assert.equal(g.route.bay,r.bay);
   }
 });
-test('contest driver can win in either mode with actual inputs and no collision',()=>{
-  for(const [j,steps] of races.entries())for(const real of [false,true])for(const seed of [17,9333]){
+test('contest driver can win with actual inputs and no collision',()=>{
+  for(const [j,steps] of races.entries())for(const seed of [17,9333]){
     const g=new Drive(base+j,rnd(seed));
-    if(real)assert.ok(g.shift(1,1));
-    for(const [drive,steer,ms] of real?raceInputs(j,true):steps){
-      if(real&&drive&&g.gear!==drive)assert.ok(g.shift(drive,.5));
-      g.update(ms/1000,{drive,steer,real,brake:real&&!drive?1:0});
+    for(const [drive,steer,ms] of steps){
+      g.update(ms/1000,{drive,steer});
     }
-    if(real){assert.equal(g.state,'driving');assert.ok(g.shift(0,.5));g.update(.7,{real})}
-    assert.equal(g.state,'won',g.route.name+' '+real);
+    assert.equal(g.state,'won',g.route.name);
     assert.equal(g.damage,0);assert.ok(g.fit.inside&&!g.fit.wrong);
     for(const other of g.contest.rivals)assert.ok(gap(g.car,other.b)>0);
   }

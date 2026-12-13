@@ -65,19 +65,21 @@ try{
   await tap('pick');await tap('site-lift');
   const names=await p.locator('.stage:visible').allTextContents();
   assert.deepEqual(names,STAGES.filter(r=>!r.race&&r.site==='lift').map(r=>r.number));
-  await tap('stage'+names[0]);await tap('buttonsLayout');await tap('resume');
+  await tap('stage'+names[0]);await id('left').waitFor();
   await tap('levels');await still();
   await tap('stageHeadRotate');await pause(400);
   assert.ok(await p.evaluate(()=>document.documentElement.classList.contains('cw')));
-  await tap('pauseGarage');await pause(400);await drag(1);
-  await tap('cancelShop');await tap('resume');await pause(100);
+  assert.equal(await id('pauseGarage').count(),0);
+  await tap('homeLink');await tap('customize');await pause(400);await drag(1);
+  await tap('cancelShop');await tap('play');await pause(100);
   assert.equal(await p.evaluate(()=>localStorage.getItem('citypark.v2.dailySite')),'lift');
   await tap('levels');await tap('stageHeadRotate');await pause(220);
   await p.setViewportSize({width:844,height:390});await pause(350);
   await tap('stageHeadRotate');await pause(420);
   assert.ok(await p.evaluate(()=>document.documentElement.classList.contains('ccw')));
-  await tap('pauseGarage');await pause(420);await drag(-1);
-  await tap('cancelShop');await tap('resume');
+  assert.equal(await id('pauseGarage').count(),0);
+  await tap('homeLink');await tap('customize');await pause(420);await drag(-1);
+  await tap('cancelShop');await tap('play');
   assert.deepEqual(errors,[]);
   console.log('PASS',apple?'webkit':'chrome','portrait + rotated garage, zoom, presets, filter, idle, resume');
 }finally{await browser.close()}

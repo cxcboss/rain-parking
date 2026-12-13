@@ -3,11 +3,10 @@ import {button,icon,el} from './controls.js';
 
 // The title screen shares the running car, save slots and settings. Only
 // explicit navigation changes the active level. Visiting the garage is safe.
-export function homeMenu({launch,levels,garage,volume,mode,rotate}){
+export function homeMenu({launch,levels,garage,volume,rotate}){
   const play=button('mainMenu','play','开始游戏',icon('play')+'<span id="playLabel"></span>','primary',launch);
   const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',levels);
   const car=button('mainMenu','customize','我的车库',icon('shop')+'我的车库','secondary',garage);
-  const toggle=button('homeTools','mode','切换驾驶模式',icon('seat')+'<span id="modeLabel"></span>'+icon('switch'),'secondary',mode);
   const audio=button('homeTools','music','静音',icon('sound'),'ghost',volume);
   const screen=button('homeTools','expand','全屏',icon('expand'),'ghost',async()=>{
     try{
@@ -34,15 +33,13 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
   const menu=[play,pick,car];
   return {
-    show(route,count,real,plate,muted,started,total){
+    show(route,count,plate,muted,started,total){
       const label=started?'继续游戏':count?'继续挑战':'开始游戏';
       el('playLabel').textContent=label;play.setAttribute('aria-label',label);
       el('wins').textContent=count;el('total').textContent='/ '+total;
       el('homeNumber').textContent=(route.race?'抢车位 ':'第 ')+route.number+' 关';
       el('homePlace').textContent=route.place.label;
       el('homePlate').textContent=plate.length>2?plate.slice(0,2)+'·'+plate.slice(2):plate;
-      el('modeLabel').textContent=real?'真实模式':'简易模式';
-      toggle.setAttribute('aria-label',el('modeLabel').textContent+'，切换驾驶模式');
       audio.innerHTML=icon(muted?'mute':'sound');
       audio.setAttribute('aria-label',muted?'打开声音':'静音');
     },
@@ -57,7 +54,7 @@ export function homeMenu({launch,levels,garage,volume,mode,rotate}){
         if(document.activeElement?.matches?.('#home button'))return;
         play.click();
       }else{
-        const key={KeyL:pick,KeyG:car,KeyM:audio,KeyT:toggle,KeyF:screen}[e.code];
+        const key={KeyL:pick,KeyG:car,KeyM:audio,KeyF:screen}[e.code];
         if(!key||key.hidden)return;
         key.click();
       }

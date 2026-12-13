@@ -28,12 +28,16 @@ const g=new Drive(Number.isInteger(saved)&&ROUTES[saved]?saved:0,Math.random,rea
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
 let atHome=true,drivingView=0,opening=0,scheduled=false,arrival=0;
-let background=false,shiftAlert='',alertUntil=0,resultSleep;
-const bestKey=i=>(controls.real?'real':'classic')+(i<60?'.best.':'.daily.best.')+i;
+let background=false,resultSleep;
+const bestKey=(i,mode='classic')=>mode+(i<60?'.best.':'.daily.best.')+i;
 const scores=new Map();
 function bestScore(i){
   const key=bestKey(i);
-  if(!scores.has(key))scores.set(key,clip(Number(read(key,'0'))||0,0,100));
+  // Count each stage once, keeping the higher score from either legacy save.
+  if(!scores.has(key)){
+    const best=max(Number(read(key,'0'))||0,Number(read(bestKey(i,'real'),'0'))||0);
+    scores.set(key,clip(best,0,100));
+  }
   return scores.get(key);
 }
 window.addEventListener('storage',e=>{
@@ -46,12 +50,6 @@ const feedback=new Feedback(read('vibrate','1')==='1');
 const controls=new Inputs({
   touch:id=>feedback.press(id),
   wake:playSound,step:advance,interrupt:()=>{if(!g.ended)g.interrupt()},
-  shift:(gear,pressure)=>{
-    const ok=g.shift(gear,pressure);if(!ok)feedback.pulse('reject',2);
-    shiftAlert=ok?'':!pressure?'踩住刹车换挡':'停稳后换挡';
-    alertUntil=performance.now()+1300;
-    return ok;
-  },
   available:()=>prepared&&!atHome&&!g.ended&&!paused
 });
 const orientation=where=>button(where,where+'Rotate','切换到横屏',icon('rotate')+'<span>横屏</span>','secondary',display.flip,'rotate');
@@ -61,23 +59,17 @@ function stageLabel(){
   setText(el('number'),g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),g.route.goal);setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
 stageLabel();
-function setMode(real){
-  controls.real=real;controls.clear(true);box.classList.toggle('real',real);save('real',Number(real));
-}
-setMode(read('real','0')==='1');
-const menu=menus({g,controls,feedback,read,save,bestScore,setMode,close:closeStages,start:beginDriving,
+const menu=menus({g,controls,feedback,read,save,bestScore,close:closeStages,
   edit:done=>pad.edit(done),camera:()=>scene.isLite?-1:scene.cam.mode,view:setView,find:()=>findKey.click(),
   volume:()=>soundKey.click(),muted:()=>sound.muted,
-  garage:()=>{stages.close();shopKey.click();returnPause=true},
   play:(index,selected)=>{
     if(atHome)requestStart(index);
     else {if(selected)menu.commitFilter(index);restart(index)}
   },home:()=>{enterHome();home.focus()}});
-function beginDriving(index){menu.commitFilter(index);launch();if(index!==undefined)restart(index)}
 function requestStart(index){
   display.enter();
-  if(menu.needsSetup()){visibility(true);menu.welcome(index)}
-  else beginDriving(index);
+  menu.commitFilter(index);launch();
+  if(index!==undefined)restart(index);
 }
 function openStages(){
   if(!prepared||dialog.open||stages.open||shop.open||g.ended)return;
@@ -85,14 +77,14 @@ function openStages(){
   if(g.ended){visibility(background);return}
   menu.open(atHome,atHome);
 }
-function closeStages(focusId='pick'){
+function closeStages(){
   stages.close();pad.sync();visibility(background);
   if(dialog.open)choose.focus({preventScroll:true});
-  else if(atHome)home.focus(focusId);
+  else if(atHome)home.focus('pick');
   else stageKey.focus({preventScroll:true});
 }
 const shop=el('shop');
-let returnMode=0,returnPause=false;
+let returnMode=0;
 function preview(config,inside,view,dragging=false){
   if(!scene)return;
   scene.cam.home=false;
@@ -120,11 +112,7 @@ function closeShop(commit=false){
   shop.close();box.classList.remove('shopping');scene.cam.workshop=false;scene.cam.preview=false;
   if(!scene.isLite)setView(returnMode);
   resize();
-  if(returnPause&&!swapped){
-    returnPause=false;openStages();el('pauseGarage').focus({preventScroll:true});return;
-  }
-  const origin=returnPause?stageKey:shopKey;returnPause=false;
-  if(atHome){enterHome();home.focus('customize')}else origin.focus({preventScroll:true});
+  if(atHome){enterHome();home.focus('customize')}else shopKey.focus({preventScroll:true});
   visibility(background);
 }
 const workshop=garage(read,save,preview,closeShop,id=>{
@@ -134,7 +122,7 @@ applyFinish(workshop.config);
 const shopKey=button('tools','garage','我的车库',icon('paint'),'ghost',()=>{
   if(!prepared||g.ended)return;
   visibility(true);if(g.ended){visibility(background);return}
-  returnMode=scene.cam.mode;box.classList.add('shopping');workshop.open(!atHome||g.seconds>0,controls.real);
+  returnMode=scene.cam.mode;box.classList.add('shopping');workshop.open(!atHome||g.seconds>0);
 });
 shop.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)closeShop()});
 const horn=button('hornSlot','horn','鸣笛',icon('horn'),'secondary');
@@ -209,9 +197,6 @@ const feed=button('look','feed','切换前后影像','自动','secondary',()=>{
 const home=homeMenu({
   launch:()=>requestStart(),levels:openStages,garage:()=>shopKey.click(),
   volume:()=>{soundKey.click();refreshHome()},
-  mode:()=>{
-    setMode(!controls.real);restart();refreshHome();
-  },
   rotate:delta=>{
     if(!atHome||!prepared||shop.open||stages.open)return;
     scene.cam.turn=((scene.cam.turn||0)+delta)%(Math.PI*2);scene.force=true;wake();
@@ -220,11 +205,11 @@ const home=homeMenu({
 function refreshHome(){
   const count=STAGES.filter((r,i)=>!!r.race===!!g.contest&&bestScore(i)>=PASS_SCORE).length;
   el('homeModel').textContent=g.spec.name;
-  home.show(g.route,count,controls.real,workshop.config.plate,sound.muted,g.seconds>0,(g.contest?RACES:ROUTES).length);
+  home.show(g.route,count,workshop.config.plate,sound.muted,g.seconds>0,(g.contest?RACES:ROUTES).length);
 }
 function enterHome(){
   if(!atHome)drivingView=scene.cam.mode;
-  atHome=true;controls.clear(true);releaseHorn();sound.stopEngines();sound.suspend(true);
+  atHome=true;controls.clear();releaseHorn();sound.stopEngines();sound.suspend(true);
   box.classList.add('atHome');
   if(!scene.isLite){
     setView(0);scene.cam.home=true;scene.cam.preview=true;
@@ -240,7 +225,7 @@ function launch(){
   atHome=false;opening=scene.cam.dolly=0;box.classList.remove('atHome');
   scene.cam.home=scene.cam.preview=false;
   if(!scene.isLite)setView(drivingView);
-  controls.clear(true);last=lastDraw=performance.now();arrive();
+  controls.clear();last=lastDraw=performance.now();arrive();
   sound.suspend(false);playSound();stageLabel();renderDash();wake();
 }
 const street=el('street');
@@ -262,7 +247,7 @@ const choose=button('actions','choose','选关','选关','secondary',()=>menu.op
 function resultHome(){
   restart();enterHome();home.focus();
 }
-backButton('resultHead','backResult',resultHome);
+backButton('resultHead','backResult',resultHome,'返回主页');
 const next=button('actions','next','下一关','下一关'+icon('next'),'secondary',()=>{const i=menu.next();if(i>=0)restart(i)});
 dialog.addEventListener('cancel',ev=>{
   ev.preventDefault();
@@ -274,7 +259,7 @@ function restart(index=g.index){
     clearTimeout(resultSleep);
     if(!paused&&!atHome)sound.suspend(false);
   }
-  playSound();releaseHorn();controls.clear(true);shiftAlert='';
+  playSound();releaseHorn();controls.clear();
   box.removeAttribute('inert');
   box.classList.remove('done');
   if(dialog.hasAttribute('open')){
@@ -294,7 +279,7 @@ function advance(){
   if(dt>.55&&(g.speed||controls.current.drive)){controls.clear();g.interrupt()}
   g.update(min(dt,g.limit),controls.current);
   if(honking.size&&g.seconds-g.honkTime>.48)g.honk();
-  controls.tick();feedback.sync(g,controls.real);crowd.see(g);sound.sync(g);
+  controls.tick();feedback.sync(g);crowd.see(g);sound.sync(g);
 }
 function setText(node,v){if(node.textContent!==v)node.textContent=v}
 function showRemark(){
@@ -378,17 +363,13 @@ function renderDash(){
   if(g.flash){
     const kind=g.hit.type==='coupe'?'跑车':({wall:'护墙',post:'立柱',car:'邻车',stop:'挡轮器',pole:'路桩',cart:'购物车',cone:'锥桶',curb:'花台',island:'安全岛',pipe:'管线',hydrant:'消防栓',rail:'护栏'})[g.hit.kind];
     info=kind+(g.heavy?'重碰':'轻擦')+' −'+g.loss;tone='bad';
-  }else if(controls.real&&shiftAlert&&performance.now()<alertUntil){info=shiftAlert;tone='warn'}
-  else if(controls.real&&g.gear&&fit.parked&&g.entered&&!g.speed)info='踩刹车挂 P 挡';
-  else if(controls.real&&!g.gear&&controls.current.drive===0&&!g.entered&&controls.down.has('KeyW'))info='踩住刹车换挡';
-  else if(g.touchStop>0)info='已抵住低挡轮器';
+  }else if(g.touchStop>0)info='已抵住低挡轮器';
   else if(g.index===1&&waiting&&!g.hint){info=touchDevice()?'按右侧喇叭':'按 H 提醒行人';tone='warn'}
   else if(g.index<2&&!g.entered&&!g.hint&&g.seconds-g.honkTime>.85&&g.seconds<14){
     const mobile=touchDevice(),reverse=g.index===1;
     if(reverse&&g.traffic[0].x<1.36)info='等行人走开';
-    else if(controls.real&&!g.gear)info='踩刹车挂 '+(reverse?'R':'D')+' 挡';
-    else if(g.fit.dz<1.55)info=controls.real?'轻踩刹车':'松手减速';
-    else if(!g.speed)info=controls.real?'松刹车缓行':reverse?(mobile?'按住 R 倒车':'按住 S 倒车'):(mobile?'按住 D 前进':'按住 W 前进');
+    else if(g.fit.dz<1.55)info='松手减速';
+    else if(!g.speed)info=reverse?(mobile?'按住 R 倒车':'按住 S 倒车'):(mobile?'按住 D 前进':'按住 W 前进');
     else info=reverse?'倒入标记车位':'对准箭头开进去';
   }
   else if(waiting){info='行人挡路 · 鸣笛';tone='warn'}
@@ -441,21 +422,26 @@ function complete(){
     const key=bestKey(g.index);
     save(key,score);scores.set(key,score);
   }
+  const scored=pass||g.state==='short';
   dialog.dataset.result=pass?'won':'fail';
-  setText(el('headline'),pass?(g.points===100?'满分入库':g.points>best&&best?'刷新纪录':'顺利过关'):g.state==='short'?'差 '+(PASS_SCORE-score)+' 分':g.state==='expired'?'超时了':g.state==='pedestrian'?'没让行人':'车损超限');
-  setText(el('score'),score+' 分');
-  setText(el('roundTitle'),(g.contest?'抢位':'日常')+' '+g.route.number+'  /  '+g.route.name+'  ·  '+g.spec.name);
-  setText(el('review'),g.review);
-  const losses=el('losses');losses.replaceChildren();
-  for(const [item,value] of [...g.deductions].sort((a,b)=>b[1]-a[1])){
+  const title=pass?(score===100?'满分入库':score>best&&best?'刷新纪录':'顺利过关'):
+    g.state==='short'?'还差 '+(PASS_SCORE-score)+' 分通关':
+    g.state==='expired'?'超时了':g.state==='pedestrian'?'没让行人':g.state==='lost'?'车位被抢':'车损超限';
+  setText(el('roundTitle'),'第 '+g.route.number+' 关 · '+g.route.name);
+  setText(el('headline'),title);
+  el('score').hidden=!scored;
+  setText(el('points'),scored?String(score):'');
+  const losses=el('losses');
+  losses.replaceChildren();
+  // Only a completed parking manoeuvre has a score to explain.
+  const items=scored?g.deductions.sort((a,b)=>b[1]-a[1]):[];
+  for(const [item,value] of items){
     const row=document.createElement('div'),cost=document.createElement('b');
+    row.setAttribute('role','listitem');
     row.textContent=item;cost.textContent='−'+value;row.append(cost);losses.append(row);
   }
-  if(!g.deductions.length)setText(losses,'一分没扣');
-  const cm=Math.round(100*METRES*g.fit.dx);
-  setText(el('details'),pass?
-    g.seconds.toFixed(1)+' 秒 · 偏 '+cm+' cm / '+(g.fit.angle/RAD).toFixed(1)+'°'+' · 最佳 '+max(score,best):
-    g.state==='short'?PASS_SCORE+' 分过关 · 再挪一把试试':g.route.name+' · 车损 '+g.damage+'/60');
+  losses.hidden=!items.length;
+  losses.scrollTop=0;
   const end=menu.next()<0;
   choose.dataset.variant=pass&&end?'primary':'secondary';
   next.hidden=!pass||end;
@@ -528,10 +514,6 @@ window.addEventListener('keydown',e=>{
   if(atHome){if(prepared)home.key(e);return}
   if(e.code==='KeyH')pressHorn('key');
   if(e.code==='KeyF')findKey.click();
-  if(controls.real){
-    const ratio={Digit1:0,Digit2:-1,Digit3:1,Numpad1:0,Numpad2:-1,Numpad3:1,KeyP:0}[e.code];
-    if(ratio!==undefined){e.preventDefault();controls.selectGear(ratio);return}
-  }
   if(e.code==='KeyQ')look(-.9);
   if(e.code==='KeyE')look(.9);
   if(e.code==='KeyV'&&scene?.cam.inside)feed.click();

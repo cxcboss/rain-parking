@@ -1,6 +1,6 @@
 // A single tactile channel. A proximity pulse must never cancel an impact.
 const patterns={
-  tap:26,steer:32,forward:43,reverse:[28,40,34],brake:49,test:[85,85,95],center:12,lock:22,shift:[13,35,13],reject:[24,38,24],
+  tap:26,steer:32,forward:43,reverse:[28,40,34],brake:49,test:[85,85,95],center:12,lock:22,shift:[13,35,13],
   scrape:[18,24,18,24,18],hit:[88,42,46],near:12,close:25,park:[18,70,36]
 };
 export class Feedback{
@@ -10,7 +10,7 @@ export class Feedback{
     this.reset();
   }
   reset(){
-    this.turn=this.gear=this.strikes=this.next=this.busy=this.priority=0;
+    this.turn=this.strikes=this.next=this.busy=this.priority=0;
     this.last='';this.lock=false;this.armed=false;
   }
   pulse(name,priority=1){
@@ -33,7 +33,7 @@ export class Feedback{
     this.enabled=saved;return ok;
   }
   press(id){
-    const name=({forward:'forward',gas:'forward',reverse:'reverse',pressure:'brake',brake:'brake',
+    const name=({forward:'forward',reverse:'reverse',brake:'brake',
       left:'steer',right:'steer',wheel:'steer'})[id]||'tap';
     // A second finger must still register while a radar or steering pulse is active.
     if(this.priority===3)this.busy=0;
@@ -43,13 +43,12 @@ export class Feedback{
     if(this.enabled&&performance.now()<this.busy)try{this.device.vibrate(0)}catch{}
     this.busy=0;this.armed=this.lock=false;
   }
-  sync(g,real=false){
+  sync(g){
     if(!this.enabled)return;
     const turn=g.steer/g.spec.maxSteer,a=Math.abs(turn);
     if(g.strikes>this.strikes)this.pulse(g.heavy||g.hit?.kind==='person'?'hit':'scrape',5);
     else if(g.state==='won'&&this.last!==g.state)this.pulse('park',4);
     else if(!g.ended){
-      if(g.gear!==this.gear&&real)this.pulse('shift',3);
       if(a>.99&&!this.lock){this.lock=true;this.pulse('lock',2)}
       if(a<.87)this.lock=false;
       if(this.armed&&(a<.025||turn*this.turn<0)){this.pulse('center',2);this.armed=false}
@@ -60,6 +59,6 @@ export class Feedback{
         this.next=g.seconds+Math.max(.22,d*1.14);
       }
     }
-    this.gear=g.gear;this.turn=turn;this.strikes=g.strikes;this.last=g.state;
+    this.turn=turn;this.strikes=g.strikes;this.last=g.state;
   }
 }

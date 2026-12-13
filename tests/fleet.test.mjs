@@ -66,10 +66,8 @@ test('watching an upcoming reversing arc gives the passing car room on the fourt
     const g=new Drive(5,rnd(9218753*seed));g.honk();
     for(const [drive,steer,ms,horn] of sequence(5)){
       if(horn)g.honk();
-      if(drive&&drive!==g.gear)assert.ok(g.shift(drive,.5));
-      g.update(ms/1000,{real:true,drive:drive<0?-.57:drive>0?.51:0,brake:drive?0:.5,steer});
+      g.update(ms/1000,{drive,steer});
     }
-    assert.ok(g.shift(0,.5));g.update(.7,{real:true});
     assert.equal(g.state,'won');assert.equal(g.damage,0);
   }
 });

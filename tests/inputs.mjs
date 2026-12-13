@@ -45,15 +45,16 @@ try{
   await id('customPlate').pressSequentially('whcrg');
   assert.ok(await id('shop').isVisible());
   await p.keyboard.press('Enter');assert.equal(await id('customPlate').inputValue(),'京ADWHCRG');
-  await p.keyboard.press('Escape');await click('levels');await click('setup');await click('real');await click('resume');await click('levels');await click('browse');await click('stage01');
-  await p.keyboard.press('2');assert.equal(await id('gear').textContent(),'P');
-  await p.keyboard.down('Space');await p.keyboard.press('2');await p.waitForTimeout(90);
+  await p.keyboard.press('Escape');await click('levels');await click('browse');await click('stage01');
+  // Start steering to leave the focused pause button before using Space as a brake.
+  await p.keyboard.press('a');
+  await p.keyboard.down('Space');await p.keyboard.press('2');await p.keyboard.press('3');
+  await p.keyboard.up('Space');await p.waitForTimeout(150);
+  assert.equal(await id('gear').textContent(),'P');
+  await p.keyboard.down('s');await p.waitForTimeout(200);await p.keyboard.up('s');
   assert.equal(await id('gear').textContent(),'R');
-  await p.keyboard.press('3');await p.keyboard.up('Space');await p.waitForTimeout(650);
-  assert.equal(await id('gear').textContent(),'D');await p.keyboard.press('1');
-  assert.equal(await id('gear').textContent(),'D');
-  await p.keyboard.down('Space');await p.waitForTimeout(400);await p.keyboard.press('p');await p.waitForTimeout(90);
-  assert.equal(await id('gear').textContent(),'P');await p.keyboard.up('Space');
+  await p.keyboard.press('p');await id('resume').waitFor();
+  await p.keyboard.press('p');assert.ok(!await id('stages').isVisible());
   assert.deepEqual(errors,[]);
-  console.log('PASS badges, horn press/hold/release, last-stage locator, plate editing, shift locks');
+  console.log('PASS badges, horn press/hold/release, last-stage locator, plate editing, automatic reverse and pause');
 }finally{await browser.close()}

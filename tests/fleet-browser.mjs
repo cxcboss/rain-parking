@@ -43,9 +43,9 @@ try{
   assert.equal(JSON.parse(await store('car.mini')).paint,0xe73435);
   assert.equal(JSON.parse(await store('car.mini')).charm,2);
   assert.equal(await read('homePlate'),'苏A·D56789');
-  await tap('pick');await tap('stage02');await id('layouts').waitFor();
-  await tap('buttonsLayout');await shot('setup');await tap('resume');
-  assert.equal(await store('layout'),'buttons');
+  await tap('pick');await tap('stage02');await id('left').waitFor();
+  assert.equal(await store('layout'),null);
+  assert.ok(!await id('stages').isVisible());
   await tap('horn');await id('remark').waitFor();await shot('comment');
   await tap('left');await p.waitForTimeout(350);
   assert.ok((await p.evaluate(()=>window.pulses.length))>0);
@@ -82,19 +82,21 @@ try{
   await p.setViewportSize({width:390,height:844});
   await tap('levels');const before=await read('seconds');
   await shot('pause');
-  await tap('setup');await tap('wheelLayout');await tap('backMenu');
-  assert.equal(await store('layout'),'buttons');
+  await tap('setup');await shot('setup');
+  assert.equal(await id('buttonsLayout').getAttribute('aria-pressed'),'true');
+  await tap('wheelLayout');await tap('backMenu');
+  assert.equal(await store('layout'),null);
   await tap('setup');await tap('wheelLayout');await tap('vibration');await tap('resume');
   assert.equal(await read('seconds'),before);
   assert.equal(await store('layout'),'wheel');assert.equal(await store('vibrate'),'0');
-  await tap('resume');await id('wheel').waitFor();await tap('levels');await tap('pauseGarage');
+  await tap('resume');await id('wheel').waitFor();await tap('levels');await tap('homeLink');await tap('customize');
   await tap('model-pickup');assert.equal(await read('finish'),'换车并重开');
-  await tap('cancelShop');await tap('resume');assert.equal(await store('vehicle'),'mini');
+  await tap('cancelShop');await tap('play');assert.equal(await store('vehicle'),'mini');
   assert.equal(await read('number'),'02');
-  await tap('levels');await tap('pauseGarage');await tap('model-pickup');await tap('finish');
+  await tap('levels');await tap('homeLink');await tap('customize');await tap('model-pickup');await tap('finish');await tap('play');
   assert.equal(await store('vehicle'),'pickup');assert.equal(await read('seconds'),'70');
-  await tap('levels');await tap('setup');await tap('buttonsLayout');await tap('real');await tap('resume');
-  await tap('levels');await tap('view1');await id('cabin').waitFor();
+  await tap('levels');await tap('setup');await tap('buttonsLayout');await tap('resume');
+  await tap('view1');await id('cabin').waitFor();
   for(const [width,height] of [[320,568],[390,844],[500,280],[568,320],[844,390],[768,1024]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(120);await check();await shot('seat-'+width);
   }

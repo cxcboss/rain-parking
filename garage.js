@@ -40,7 +40,7 @@ function load(read,spec){
 }
 export function garage(read,save,onPreview,close,audition){
   const config=load(read,vehicle(read('vehicle','gt')));
-  let tab=-1,initial=config.model,active=false,real=false;
+  let tab=-1,initial=config.model,active=false;
   const drafts=new Map();
   const shop=el('shop'),view={orbit:2.37,zoom:1,elevation:.203};
   const spin=inspection(el('orbit'),view,()=>onPreview(config,false,view,true));
@@ -79,7 +79,7 @@ export function garage(read,save,onPreview,close,audition){
     el('figures').textContent=spec.mm.slice(0,3).join('×')+'　轴距 '+spec.mm[3]+' mm';
     el('outputSpec').textContent='前轮转向　转弯半径 '+spec.radius.toFixed(2)+' m';
     const speed=document.createElement('span');
-    speed.textContent='　限速 '+((real?spec.realForward:spec.forward)*3.6*METRES).toFixed(1)+' km/h';
+    speed.textContent='　限速 '+(spec.forward*3.6*METRES).toFixed(1)+' km/h';
     el('outputSpec').append(speed);
     el('swapNotice').hidden=!active||initial===config.model;
     const action=initial===config.model?'保存':active?'换车并重开':'使用这辆车';
@@ -179,8 +179,8 @@ export function garage(read,save,onPreview,close,audition){
   }
   let original;
   return {config,spin,
-    open(inRound,realMode){
-      real=realMode;active=inRound;initial=config.model;original={...config};drafts.clear();spin.reset();
+    open(inRound){
+      active=inRound;initial=config.model;original={...config};drafts.clear();spin.reset();
       shop.showModal();select(-1);groups[0].focus({preventScroll:true});
     },
     resolve(commit){

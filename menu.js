@@ -13,11 +13,11 @@ const active=(buttons,index)=>buttons.forEach((b,i)=>b.setAttribute('aria-presse
 
 // One modal with a separate draft for settings, and a filter per playlist.
 // Only starting a stage commits the playlist. Browsing never changes Next.
-export function menus({g,controls,feedback,read,save,bestScore,close,play,start,home,setMode,garage,camera,view,find,volume,muted,edit}){
+export function menus({g,controls,feedback,read,save,bestScore,close,play,home,camera,view,find,volume,muted,edit}){
   const dialog=el('stages'),grid=el('stageGrid');
-  let screen='',racing=false,real=false,layout=read('layout',''),draft,vibrate,first=false,queued;
+  let screen='',racing=false,layout=read('layout',''),draft,vibrate;
   let fromHome=false,filter='all',returnFocus=null;
-  if(!['wheel','buttons'].includes(layout))layout='';
+  if(!['wheel','buttons'].includes(layout))layout=touchDevice()?'buttons':'wheel';
   const playlist=series=>series?'raceSite':'dailySite';
   function savedFilter(series){
     const k=read(playlist(series),'all');
@@ -47,12 +47,8 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
   else action('locateNow','找车位','locate',()=>{close();find()});
   action('retry','重开本关','reset',()=>{close();play(g.index)});
   action('browse','选择关卡','levels',()=>{racing=!!g.contest;filter=current();show('browse')});
-  action('pauseGarage','我的车库','shop',garage);
-  action('setup','操作设置','settings',()=>setup(false));
+  action('setup','操作设置','settings',setup);
   action('homeLink','返回主页','home',()=>{close();home()});
-  const modes=['简易模式','真实模式'].map((label,i)=>button('modes',i?'real':'classic',label,label,'secondary',()=>{
-    real=!!i;describe();
-  }));
   const filters=kinds.map(([key,label])=>button('sites','site-'+key,label,label,'secondary',()=>{
     if(key===filter)return;
     filter=key;list();
@@ -82,11 +78,7 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
     if(screen!=='layout'){backOut();return}
     apply(draft,vibrate);save('layout',layout);
     if(feedback.available)save('vibrate',Number(vibrate));
-    const changed=real!==controls.real;
-    if(changed)setMode(real);
-    if(first){close();start(queued)}
-    else if(changed){close();play(g.index)}
-    else show('pause');
+    show('pause');
   });
   const options=['方向盘','左右按钮'].map((label,i)=>button('layouts',i?'buttonsLayout':'wheelLayout',label,
     (i?'<span>'+icon('left')+icon('right')+'</span>':icon('seat'))+'<strong>'+label+'</strong>','secondary',()=>{
@@ -109,8 +101,8 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
     feedback.enabled=feedback.available&&enabled;
   }
   apply(layout,feedback.enabled);
-  function setup(onboarding){
-    first=onboarding;draft=layout||'wheel';vibrate=feedback.enabled;real=controls.real;show('layout');
+  function setup(){
+    draft=layout;vibrate=feedback.enabled;show('layout');
   }
   const state=[];
   function list(){
@@ -142,10 +134,7 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
     el('completed').textContent=count+' / '+total;
   }
   function describe(){
-    const changed=!first&&real!==controls.real;
-    active(modes,+real);active(options,+(draft==='buttons'));
-    el('modes').hidden=el('modeTip').hidden=first;
-    el('modeTip').textContent=changed?'切换驾驶模式会重开本关':real?'踩刹车换挡，停稳挂 P 挡':'按住行驶，松开减速';
+    active(options,+(draft==='buttons'));
     el('layoutTip').textContent=draft==='buttons'?'轻点微调，长按转向，松开回正':'左右拖动，车内沿轮圈转动';
     buzz.disabled=!feedback.available;
     trial.hidden=!feedback.available;
@@ -155,8 +144,6 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
     const status=document.createElement('b');
     status.textContent=feedback.available?(vibrate?'开':'关'):'浏览器不支持';
     buzz.append(status);
-    const action=screen!=='layout'?'继续游戏':first?'开始驾驶':changed?'切换模式并重开':'保存设置';
-    resume.textContent=action;resume.setAttribute('aria-label',action);
   }
   function show(name){
     // Touch in WebKit does not necessarily focus the button that was tapped.
@@ -165,16 +152,18 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
     const browse=name==='browse',pause=name==='pause';
     el('pauseBody').hidden=audio.hidden=!pause;el('layoutBody').hidden=name!=='layout';
     for(const id of ['stageGrid','sites','progressCount'])el(id).hidden=!browse;
-    el('menuTitle').textContent=pause?'游戏暂停':browse?'选择关卡':first?'选择转向方式':'操作设置';
+    el('menuTitle').textContent=pause?'游戏暂停':browse?'选择关卡':'操作设置';
     el('roundName').textContent=(g.contest?'抢位 ':'第 ')+g.route.number+' 关  ·  '+g.route.place.label;
-    el('roundState').textContent=g.spec.name+'  ·  '+(controls.real?'真实':'简易')+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+' 秒';
+    el('roundState').textContent=g.spec.name+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+' 秒';
     if(browse)list();
     if(pause){active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
     resume.hidden=browse;
-    if(!browse)describe();
+    if(name==='layout')describe();
+    const label=pause?'继续游戏':'保存设置';
+    resume.textContent=label;resume.setAttribute('aria-label',label);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
-    const choice=entries[first?queued:g.index]||entries[g.index];
+    const choice=entries[g.index];
     const focus=browse?(choice.hidden?entries.find(b=>!b.hidden):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
     if(browse&&filter==='all')jump(Math.floor(entries.indexOf(focus)/span));
     if(pause)returnFocus=null;
@@ -182,8 +171,7 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
     if(browse)focus?.scrollIntoView?.({block:'nearest',inline:'nearest'});
   }
   function backOut(){
-    if(screen==='layout'&&first&&queued!==undefined){show('browse');first=false;return}
-    if(screen==='pause'||fromHome||el('results').open)close(first?'play':'pick');
+    if(screen==='pause'||fromHome||el('results').open)close();
     else show('pause');
   }
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)backOut()});
@@ -193,10 +181,8 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,start,
   });
   return {
     backOut,commitFilter,next:()=>following(g.index,current()),
-    needsSetup:()=>!layout&&(window.matchMedia?.('(pointer: coarse)').matches||window.navigator?.maxTouchPoints>0),
-    welcome(index){queued=index;fromHome=true;setup(true)},
     open(home,browse){
-      racing=false;fromHome=home;filter=savedFilter(false);first=false;returnFocus=null;screen='';
+      racing=false;fromHome=home;filter=savedFilter(false);returnFocus=null;screen='';
       show(browse?'browse':'pause');
     }
   };

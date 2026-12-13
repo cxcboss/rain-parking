@@ -31,25 +31,16 @@ test('the taxi advances and honks, then backs off. Parking neighbour stops for a
   g.update(8,{brake:true});
   assert.ok(neighbour.path>0&&neighbour.path<neighbour.distance&&gap(g.car,neighbour.b)>.15);
 });
-test('real throttle, creep, gradual braking, stop and resume, reverse interlock',()=>{
-  const g=new Drive(),coast={real:true,gear:1,drive:0};
-  g.update(1,coast);assert.equal(g.speed,0);assert.equal(g.gear,0);
-  assert.equal(g.shift(1,0),false);assert.equal(g.shift(1,.2),true);
-  g.update(1.25,coast);assert.equal(g.speed,.52);
-  g.update(.25,{...coast,drive:.6});assert.ok(g.speed>.52);
-  const from=g.speed;
-  g.update(.1,{...coast,brake:.2});assert.ok(g.speed>0&&g.speed<from);
-  const mid=g.speed;g.update(.1,{...coast,brake:.8});assert.ok(mid-g.speed>from-mid);
-  g.update(.5,{...coast,brake:1});assert.equal(g.speed,0);
-  g.update(.6,coast);assert.ok(g.speed>0);
-  g.update(.02,{real:true,gear:-1});assert.ok(g.speed>0&&g.gear===1);
-  assert.equal(g.shift(-1,1),false);assert.equal(g.shift(0,1),false);
-  g.update(.4,{real:true,brake:1});assert.ok(!g.shift(-1,0)&&g.shift(-1,1));
-  g.update(.4,{real:true});assert.ok(g.speed<0&&g.gear===-1);
-  g.reset();g.shift(1,1);g.update(11.99,coast);assert.equal(g.state,'driving');
-  g.update(1,{...coast,brake:.79});assert.equal(g.state,'driving');
-  assert.ok(g.fit.inside);assert.ok(!g.shift(0,0)&&g.shift(0,.35));
-  g.update(.75,{real:true});assert.equal(g.state,'won');
+test('release stops the car, reversing brakes first and idle never creeps',()=>{
+  const g=new Drive();
+  g.update(1);assert.equal(g.speed,0);assert.equal(g.gear,0);
+  g.update(1,{drive:1});assert.ok(g.speed>0&&g.gear===1);
+  g.update(.1,{drive:-1});assert.ok(g.speed>0&&g.gear===1);
+  g.update(.5,{drive:-1});assert.ok(g.speed<0&&g.gear===-1);
+  assert.equal(g.shifts,1);
+  g.update(1);assert.equal(g.speed,0);
+  const stopped=g.car;
+  g.update(1);assert.deepEqual(g.car,stopped);
 });
 test('each live camera has independent origin and projects to the correct side',()=>{
   const g=new Drive(1),cam=new Camera(),eyes=new Set();
@@ -75,7 +66,7 @@ test('all vehicle accessories stay in bounds and district meshes fit WebGL1 inde
   for(let i=-1;i<12;i++)assert.ok(walker(i,2).data.every(Number.isFinite));
 });
 
-test('all 80 routes with analogue pedals and no automatic braking',()=>{
+test('all 80 routes settle on release without a separate parking gear',()=>{
   assert.equal(ROUTES.length,80);
   for(const [i,r] of ROUTES.entries()){
     const g=new Drive(i);
@@ -83,11 +74,9 @@ test('all 80 routes with analogue pedals and no automatic braking',()=>{
 
     for(const [drive,steer,ms,horn] of sequence(i)){
       if(horn)g.honk();
-      if(drive&&drive!==g.gear)assert.ok(g.shift(drive,.5));
-      g.update(ms/1000,{real:true,drive:drive<0?-.57:drive>0?.51:0,brake:drive?0:.5,steer});
+      g.update(ms/1000,{drive,steer});
     }
-    assert.ok(g.shift(0,.5),r.name);
-    g.update(.7,{real:true});
+    assert.notEqual(g.gear,0,r.name);
     assert.equal(g.state,'won',r.name);assert.ok(!g.fit.wrong);
     assert.equal(g.damage,0,r.name);
   }

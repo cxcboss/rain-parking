@@ -114,7 +114,7 @@ export class Sound{
     // Normalise by simulation time so launch sounds the same at 30 and 120 Hz.
     const elapsed=g.seconds-(this.sampleTime??0),speed=abs(g.speed)/spec.forward;
     if(elapsed>0){
-      this.load=clip((abs(g.speed)-this.speed)/(elapsed*spec.realAccel));
+      this.load=clip((abs(g.speed)-this.speed)/(elapsed*spec.audioAccel));
       this.speed=abs(g.speed);this.sampleTime=g.seconds;
     }
     const load=g.brake?0:this.load||0,level=motorLevel(spec,speed,load);

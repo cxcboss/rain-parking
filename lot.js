@@ -424,7 +424,7 @@ export class Drive {
     this.traffic=route.actors.map(o=>actor(o,this.random));
     this.contest=this.route.race?newContest(this):null;
     this.outside=this.complaint=null;this.doorTime=0;
-    this.touchStop=0;this.hint=0;this.lastMotion=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
+    this.touchStop=0;this.hint=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
     this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
     this.index=index; this.pose=startPose(index,this.spec);this.contact=null;
@@ -441,14 +441,6 @@ export class Drive {
     if(this.ended)return;
     if(this.contest&&this.hint>0){selectBay(this,true);this.refresh()}
     this.hint=3.2;
-  }
-  shift(gear,pressure){
-    if(this.ended||![0,1,-1].includes(gear)||!(pressure>0)||this.speed!==0)return false;
-    if(this.lastMotion&&gear&&this.lastMotion!==gear)this.shifts++;
-    if(gear)this.lastMotion=gear;
-    this.gear=gear;this.brake=true;this.cancelled=false;
-    if(gear)this.state='driving';
-    return true;
   }
   honk(){
     if(this.ended||this.seconds-this.honkTime<.4)return false;
@@ -487,44 +479,17 @@ export class Drive {
     if(this.state!=='won'&&this.state!=='short')return 0;
     return this.deductions.reduce((score,[,loss])=>score-loss,100);
   }
-  get review(){
-    const pick=(...lines)=>lines[(this.index+this.shifts+Math.floor(this.seconds*10))%lines.length];
-    const {over,wrong,angle,dx,left,right,front,rear}=this.fit;
-    if(this.state==='pedestrian')return pick('人家走的是人行道，别让人跳远。','先让人过去，这点时间咱省不得。');
-    if(this.state==='expired')return pick('保安换班了，特意交代下一班接着看。','刚找到手感，商场打烊了。','奶茶好了，冰也化了。');
-    if(this.state==='impact')return this.hit?.type==='coupe'?'跑车车主刚把按揭合同翻出来了。':pick('别揉了，再揉就得换门了。','楼上问谁家又装修，楼下说你在停车。');
-    if(wrong&&over)return '压着线还反着停，箭头都给你气弯了。';
-    if(wrong)return pick('箭头指东，你偏要跟它面对面。','停得挺有主见，地上的箭头白忙了。');
-    if(over){
-      const cm=centimetres(over);
-      if(!this.route.paint)return '没画线也让你多占了 '+cm+' 厘米。';
-      if(Math.min(left,right)<Math.min(front,rear))return (left<right?'左':'右')+'边这 '+cm+' 厘米，跟隔壁商量过吗？';
-      return (front<rear?'车头':'车尾')+'还在外头，探出 '+cm+' 厘米看热闹呢。';
-    }
-    if(this.damage)return this.hit?.type==='coupe'?'那台跑车的补漆钱，够你坐一年地铁了。':
-      this.strikes>1?'刚还说看不出来，你又补了一下。':'别拿袖子擦了，露底漆了。';
-    if(this.state==='short')return '车是进去了，分还差 '+(PASS_SCORE-this.points)+' 分。';
-    if(this.beepCount>=3)return pick('后面都按出一首歌了，还好你没跟着打拍子。','催得最凶那位，现在轮到他停了。');
-    if(this.route.uturn&&this.shifts<=4)return '进去的时候我都想劝你原路倒出来了。';
-    if(this.shifts>=5)return '前进、倒车，乘客的头点了 '+this.shifts+' 次。';
-    if(angle>3*RAD)return '坐车里看着挺直吧？下来再瞅一眼。';
-    if(dx>.16)return '隔壁大哥看了眼门缝，把肚子收回去了。';
-    if(this.route.street&&this.points>=90)return pick('刚好卡进空当，后车连喇叭都没摸着。','坐副驾那位终于松开门把手了。');
-    if(this.points>=98)return pick('等等，倒出来再停一次，我刚没录上。','保安指挥的手刚抬起来，你就熄火了。','左右一样宽，强迫症邻居看完才肯走。','教练把这段发家族群了。');
-    if(this.seconds>25)return pick('后车那首歌，已经放到第二遍副歌了。','你先锁车，我去找找刚才掉的耐心。');
-    return pick('行，下回逛商场你开车。','刚想帮你看着点，车门都打开了。','副驾那句“小心”说到一半，咽回去了。');
-  }
   interrupt(){
     if(this.state==='driving'&&this.speed)this.cancelled=true;
     this.speed=0;this.steer=0;this.brake=true;this.hold=0;this.refresh();
   }
   update(duration,input=stopInput){
     if(this.ended) return;
-    const real=!!input.real,spec=this.spec;
+    const spec=this.spec;
     this.hint=max(0,this.hint-duration);
     if(input.drive||input.brake)this.cancelled=false;
     if(this.contest&&this.state==='ready')this.state='driving';
-    if(this.state==='ready'&&(real?this.gear:input.brake||input.drive))this.state='driving';
+    if(this.state==='ready'&&(input.brake||input.drive))this.state='driving';
     // Never leap over an obstacle after a delayed compositor frame.
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
       const dt=min(left,1/120);
@@ -546,24 +511,19 @@ export class Drive {
         selectBay(this);
         if(before!==this.route.bay)this.refresh();
       }
-      const dir=real?(this.cancelled?0:this.gear):Math.sign(input.drive||0),opposite=dir*this.speed<0;
-      if(dir&&!opposite&&!real&&!input.brake&&dir!==this.gear){
+      const dir=Math.sign(input.drive||0),opposite=dir*this.speed<0;
+      if(dir&&!opposite&&!input.brake&&dir!==this.gear){
         if(this.gear)this.shifts++;
         this.gear=dir;
       }
       this.brake=!!input.brake||opposite||!dir;
-      // In drive or reverse an unloaded drivetrain tends toward walking pace.
-      const pressure=clip(Number(input.brake)||0),throttle=clip(abs(input.drive||0));
       // The long approaches have a rolling acceleration range. The last few
       // metres blend back to the same precise parking control as a daily stage.
       const approach=this.contest&&dir>0?clip((-this.car.z-1.7)/13):0;
       const top=dir<0?spec.reverse:spec.forward*(1+2.92*approach);
-      const full=dir<0?spec.realReverse:spec.realForward*(1+1.8*approach);
-      const goal=this.brake?0:real?dir*(spec.creep+throttle*(full-spec.creep)):input.drive*top;
-      const accel=real?(opposite?3.5*spec.braking:pressure?(.24+pressure*5.7)*spec.braking:
-          abs(goal)<abs(this.speed)?.54:(.74+1.52*throttle)*(spec.accel/1.55))
-        :input.brake?6.7*spec.braking:opposite?4.15*spec.braking:!dir?3.1*spec.braking:abs(goal)<abs(this.speed)?2.2:spec.accel;
-      const slow=this.contest&&!real&&this.speed>goal&&this.speed>spec.forward?Math.max(accel,4.1*spec.braking):accel;
+      const goal=this.brake?0:input.drive*top;
+      const accel=input.brake?6.7*spec.braking:opposite?4.15*spec.braking:!dir?3.1*spec.braking:abs(goal)<abs(this.speed)?2.2:spec.accel;
+      const slow=this.contest&&this.speed>goal&&this.speed>spec.forward?Math.max(accel,4.1*spec.braking):accel;
       const newV=stepTo(this.speed,goal,slow*dt), ds=(this.speed+newV)*dt*.5;
       this.speed=newV;
       if(ds!==0){
@@ -608,10 +568,9 @@ export class Drive {
         if(this.fit.wrong)this.entered=false;
         else if(ds<0)this.entered=true;
       }else if(ds!==0)this.entered=true;
-      this.hold=!this.cancelled&&(this.contest?this.fit.inside:this.fit.parked)&&this.entered&&this.speed===0&&(real?this.gear===0:!dir||input.brake)?this.hold+dt:0;
+      this.hold=!this.cancelled&&(this.contest?this.fit.inside:this.fit.parked)&&this.entered&&this.speed===0&&(!dir||input.brake)?this.hold+dt:0;
       // When a tyre or bumper rests on a stripe, allow one more correction.
-      // In an automatic the explicit shift to P already signals intent.
-      if(this.hold>=(real||this.fit.inside?SETTLE:EDGE_HOLD)){
+      if(this.hold>=(this.fit.inside?SETTLE:EDGE_HOLD)){
         this.state='won';
         if(this.points<PASS_SCORE)this.state='short';
       }

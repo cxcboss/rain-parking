@@ -1,4 +1,4 @@
-// Browser-level workshop, head movement, real pedals and first live bay.
+// Browser-level workshop, head movement, automatic braking and first live bay.
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
@@ -16,7 +16,7 @@ try{
   p.setDefaultTimeout(12500);
   const id=k=>p.locator('#'+k),click=k=>id(k).click(),read=k=>id(k).textContent();
   const snap=k=>p.screenshot({path:dir+'/'+name+'-'+k+'.jpg',quality:91});
-  const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled());await click('play');if(await id('layouts').isVisible())await click('resume')};
+  const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled());await click('play')};
   await p.clock.install();await p.goto(origin);await ready();
   assert.equal(await p.locator('.stage').count(),80);
   assert.ok(await id('forward').isVisible());assert.ok(!await id('gas').isVisible());
@@ -35,9 +35,9 @@ try{
     if(tab==='rim'||tab==='charm')await snap(tab);
   }
   await click('finish');
-  await click('levels');await click('setup');await click('real');await click('resume');
+  await p.evaluate(()=>localStorage.setItem('citypark.v2.real','1'));
   await p.reload();await ready();
-  assert.ok(await id('gas').isVisible());assert.ok(!await id('forward').isVisible());
+  assert.ok(await id('forward').isVisible());assert.equal(await id('gas').count(),0);
   await click('garage');await click('exterior');await click('tabplate');
   assert.equal(await id('customPlate').inputValue(),'粤B67890');
   await click('tabfinish');assert.equal(await id('choice1').getAttribute('aria-pressed'),'true');
@@ -55,31 +55,23 @@ try{
   await p.waitForTimeout(420);
   assert.notEqual(await p.locator('.rim').evaluate(node=>node.style.transform),'rotate(0deg)');
   await snap('steer');await p.mouse.up();await p.waitForTimeout(460);
-  const pedal=async(k,power)=>{
+  const pedal=async k=>{
     const {x,y,width,height}=await id(k).boundingBox();
-    await p.mouse.move(x+width/2,y+height*(1-power));await p.mouse.down();
-    const actual=parseInt(await id(k).locator('b').textContent());
-    assert.ok(Math.abs(actual-Math.round(power*100))<2,actual+'%');
+    await p.mouse.move(x+width/2,y+height/2);
   };
-  await click('gearD');assert.equal(await read('gear'),'P');
-  await p.keyboard.down('Space');await click('gearD');await p.keyboard.up('Space');
-  await p.waitForTimeout(950);assert.equal(await read('speed'),'2');
-  await pedal('gas',.49);await p.waitForTimeout(350);assert.ok(Number(await read('speed'))>=3);
-  await p.mouse.up();await pedal('pressure',.88);await p.waitForTimeout(420);
+  await pedal('forward');await p.mouse.down();await p.waitForTimeout(780);
+  assert.equal(await read('gear'),'D');assert.ok(Number(await read('speed'))>0);
+  await pedal('brake');await p.waitForTimeout(450);
   assert.equal(await read('speed'),'0');await snap('brake');await p.mouse.up();
   await click('restart');
   await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+850)));
   const tick=async ms=>{for(let t=ms;t>0;t-=200)await p.clock.fastForward(Math.min(200,t))};
-  // A single mouse can hold brake and slide onto Drive.
-  await pedal('pressure',.7);const drive=await id('gearD').boundingBox();
-  await p.mouse.move(drive.x+drive.width/2,drive.y+drive.height/2,{steps:4});await p.mouse.up();
-  await tick(11990);
-  await pedal('pressure',.88);await tick(1200);
-  assert.equal(await read('gear'),'D');assert.equal(await id('results').isVisible(),false);
-  await p.keyboard.press('1');await tick(150);assert.equal(await read('gear'),'P');
-  await p.mouse.up();await tick(800);
-  assert.match(await read('headline'),/^(满分入库|刷新纪录|顺利过关)$/);await p.clock.resume();await p.waitForTimeout(400);await snap('result');
-  assert.ok(await read('review'));assert.ok(await read('losses'));
+  await pedal('forward');await p.mouse.down();await tick(3580);await p.mouse.up();await tick(1500);
+  assert.equal(await read('headline'),'满分入库');
+  assert.equal(await read('score'),'100 分');assert.ok(!await id('losses').isVisible());
+  await p.clock.resume();await p.waitForTimeout(400);await snap('result');
+  assert.equal(await read('backResult'),'返回主页');await click('backResult');
+  assert.equal(await read('wins'),'1');await id('play').waitFor();
   assert.deepEqual(errors,[]);
-  console.log(origin,name,'PASS',await read('score'),await read('review'));
+  console.log(origin,name,'PASS automatic braking, perfect parking, result home');
 }finally{await browser.close()}

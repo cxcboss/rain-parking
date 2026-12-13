@@ -75,7 +75,7 @@ for(let i=0;i<80;i++){
   }
   assert.match(id('headline').textContent,/^(满分入库|刷新纪录|顺利过关)$/,i+1+' '+id('note').textContent);
   assert.ok(id('results').open);
-  console.log('DOM',i+1,id('details').textContent,id('score').textContent);
+  console.log('DOM',i+1,id('losses').textContent,id('score').textContent);
 }
 assert.ok(id('next').hidden);
 const lastScore=id('score').textContent;

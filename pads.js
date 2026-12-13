@@ -75,7 +75,8 @@ export function pads(read,save){
   function sync(force=false){
     if(root.matches('.shopping,.atHome')){key='';return}
     const w=root.clientWidth,h=root.clientHeight;
-    const id='pad.'+[w>h?'wide':'tall',...['buttons','real','inside'].map(s=>+root.classList.contains(s))].join('.');
+    // Keep the former mode slot at 0 to reuse saved control positions.
+    const id='pad.'+[w>h?'wide':'tall',+root.classList.contains('buttons'),0,+root.classList.contains('inside')].join('.');
     if(!force&&id===key&&w===W&&h===H)return;
     if(dialog.open&&key&&id!==key){finish(false);return}
     if(id!==key||!dialog.open){
@@ -86,7 +87,7 @@ export function pads(read,save){
     drag=null;items.clear();handles.replaceChildren();
     for(const node of buttons){node.style.translate='';node.style.scale=''}
     const base=rect(el('controls'));
-    const right=rect(el(root.classList.contains('real')?'realControls':'pedals'));
+    const right=rect(el('pedals'));
     const left=rect(el(root.classList.contains('buttons')?'arrows':'wheel'));
     const wide=W>H&&root.classList.contains('inside');
     const small=wide&&H<370;
