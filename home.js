@@ -5,7 +5,7 @@ import {button,icon,el} from './controls.js';
 // explicit navigation changes the active level. Visiting the garage is safe.
 export function homeMenu({launch,levels,garage,volume,mode,rotate}){
   const play=button('mainMenu','play','开始游戏',icon('play')+'<span id="playLabel"></span>','primary',launch);
-  const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',()=>levels(false));
+  const pick=button('mainMenu','pick','选择关卡',icon('levels')+'选择关卡','secondary',levels);
   const car=button('mainMenu','customize','我的车库',icon('shop')+'我的车库','secondary',garage);
   const toggle=button('homeTools','mode','切换驾驶模式',icon('seat')+'<span id="modeLabel"></span>'+icon('switch'),'secondary',mode);
   const audio=button('homeTools','music','静音',icon('sound'),'ghost',volume);

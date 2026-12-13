@@ -1,3 +1,4 @@
+import {panorama} from './regions.js';
 import {serviceWall,windows,sprinklers} from './architecture.js';
 import {trolley,island,facade,sidewalk,waterfront} from './landmarks.js';
 import {sign} from './signs.js';
@@ -152,6 +153,11 @@ function outdoors(m,r){
       for(let k=-2;k<=2;k++)m.block(0,.123,z+s*(.647+.069*k),74,.01,.048,0xc39b55);
       for(let j=-11;j<=11;j++)m.block(j,.121,z+1.71*s,.013,.002,3.093,0x756c63);
     }
+    if(r.venue){
+      m.join(panorama(r,s),0,0,z+s*3.17,s>0?PI:0);
+      if(!curb&&!r.through)m.block(11.68*s,.17,-3.5,.36,.34,19.5,trim);
+      continue;
+    }
     if(r.place.prop==='quay'&&s===1){
       waterfront(m,z);
       continue;
@@ -181,7 +187,7 @@ function outdoors(m,r){
     m.block(11.68*s,.13,-3.5,.36,.26,19.5,0xa6a098,M.CONCRETE);
     m.block(11.97*s,.65,-3.5,.43,.79,19.5,0x457139);
   }
-  if(['stall','bus','quay'].includes(r.place.prop))return;
+  if(r.venue||['stall','bus','quay'].includes(r.place.prop))return;
   m.block(0,1.15,6.19,.095,2.3,.095,trim);
   sign(m,curb?30:41,0,2.18,6.11,2.58,.68,PI);
   if(curb)sign(m,35,0,1.6,6.1,1.75,.42,PI);

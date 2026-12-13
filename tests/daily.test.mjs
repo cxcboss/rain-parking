@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {arc,at,CAR,Drive,LINE_WIDTH,inspect,rnd,wheelAngle} from '../lot.js';
 import {cars,vehicle,METRES} from '../vehicles.js';
 import {fleet,ROUTES} from '../levels.js';
+import {sequence} from './routes.mjs';
+
+test('the highlighted pedal matches the first manoeuvre in every daily stage',()=>{
+  ROUTES.forEach((r,i)=>assert.equal(r.firstGear,sequence(i).find(([drive])=>drive)[0],r.name));
+});
 
 test('physical wheelbases, parking envelopes and constant-lock circles share one scale',()=>{
   assert.deepEqual(vehicle('pseven').mm,[5017,1970,1427,3008]);
@@ -54,7 +59,7 @@ test('flush edges, 1–24 cm overhangs, two-edge deductions and the passing scor
 
 test('garage traffic keeps crossing after the player clears the driving lane',()=>{
   const busy=ROUTES.filter(r=>r.through);
-  assert.equal(busy.length,16);
+  assert.equal(busy.length,31);
   for(const r of busy){
     const g=new Drive(ROUTES.indexOf(r),rnd(333)),b=r.bay;
     g.pose={x:b.x,z:b.z+CAR.arm,a:0};g.refresh();

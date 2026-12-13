@@ -1,5 +1,5 @@
 import {point,rect,touchDevice} from './display.js';
-import {button,input,el,icon} from './controls.js';
+import {backButton,button,input,el,icon} from './controls.js';
 import {clip} from './lot.js';
 
 // Edit a live, paused layout. The top-layer dialog receives all gestures,
@@ -12,7 +12,7 @@ export function pads(read,save){
   const slider=input(bar,'padScale','按键大小','range','100');
   slider.step='5';slider.max='220';slider.min='75';
   button('padBar','padReset','恢复默认',icon('reset'),'secondary',()=>{draft={};render()});
-  button('padBar','padCancel','取消',icon('close'),'ghost',()=>finish(false));
+  backButton('padBar','padCancel',()=>finish(false));
   const apply=button('padBar','padSave','保存按键','保存','primary',()=>finish(true));
   const percent=n=>Math.round(n*100);
   function set(item,x,y,k){

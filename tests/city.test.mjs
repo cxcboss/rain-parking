@@ -75,8 +75,8 @@ test('all vehicle accessories stay in bounds and district meshes fit WebGL1 inde
   for(let i=-1;i<12;i++)assert.ok(walker(i,2).data.every(Number.isFinite));
 });
 
-test('all 60 routes with analogue pedals and no automatic braking',()=>{
-  assert.equal(ROUTES.length,60);
+test('all 80 routes with analogue pedals and no automatic braking',()=>{
+  assert.equal(ROUTES.length,80);
   for(const [i,r] of ROUTES.entries()){
     const g=new Drive(i);
     if(needsHorn(i))g.honk();
@@ -95,7 +95,7 @@ test('all 60 routes with analogue pedals and no automatic braking',()=>{
 
 test('all kerbside starts have moving platoons, conflicting turns and a safe gap',()=>{
   const streets=ROUTES.filter(r=>r.street);
-  assert.equal(streets.length,11);
+  assert.equal(streets.length,14);
   for(const route of streets){
     // A short headway puts the lead car alongside before the driver turns.
     // With a longer headway the same turn can now be avoided.
@@ -127,10 +127,14 @@ test('vehicle exits, backs up and blocks the path before the player gets a turn'
 });
 test('the dead ends are packed. Parking nose-first here does not skip the turn',()=>{
   const turns=ROUTES.filter(r=>r.uturn);
-  assert.equal(turns.length,8);
+  assert.equal(turns.length,11);
   for(const r of turns){
     const g=new Drive(ROUTES.indexOf(r));
-    assert.ok(r.parked.length>=13&&r.bay.z>2&&r.start.z< -8&&Math.cos(r.start.a)<-.99);
+    assert.ok(r.parked.length>=13&&r.bay.z>2);
+    if(r.venue){
+      assert.ok(r.start.z< -8&&Math.cos(r.start.a)<-.96&&r.firstGear===-1);
+      assert.ok(Math.abs(Math.sin(r.start.a))>.10);
+    }else assert.ok(r.start.z< -8&&Math.cos(r.start.a)<-.99);
     g.pose={x:r.bay.x,z:r.bay.z-CAR.arm-.06,a:Math.PI};g.refresh();
     g.update(.18,{drive:1});g.update(1);
     assert.ok(g.fit.inside&&g.fit.wrong&&!g.entered&&!g.ended);

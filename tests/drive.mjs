@@ -18,7 +18,7 @@ try{
   const snap=k=>p.screenshot({path:dir+'/'+name+'-'+k+'.jpg',quality:91});
   const ready=async()=>{await p.waitForSelector('[aria-busy=false]');assert.ok(await id('camera').isEnabled());await click('play');if(await id('layouts').isVisible())await click('resume')};
   await p.clock.install();await p.goto(origin);await ready();
-  assert.equal(await p.locator('.stage').count(),60);
+  assert.equal(await p.locator('.stage').count(),80);
   assert.ok(await id('forward').isVisible());assert.ok(!await id('gas').isVisible());
   await p.keyboard.press('f');await p.waitForSelector('#beacon:not([hidden])');
   assert.equal(await read('beacon'),'B101');

@@ -10,12 +10,12 @@ import {Camera} from './camera.js';
 import {pavement} from './pavement.js';
 import {vehicle} from './vehicles.js';
 import {LINE_WIDTH,abs,min,max,sin,cos,arc,centre,at,clip,wheelAngle} from './lot.js';
-const I=[1,0,0,0,1,0,0,0,1];
-const ZERO=[0,0,0];
-const model=(yaw,spin=0)=>{
+// Submit translation and rotation together for each actor in each lens.
+const model=(x,y,z,yaw=0,spin=0)=>{
   const c=cos(yaw),s=sin(yaw),p=cos(spin),q=sin(spin);
-  return [c,0,s,-s*q,p,c*q,-s*p,-q,c*p];
+  return [c,0,s,0,-s*q,p,c*q,0,-s*p,-q,c*p,0,x,y,z,1];
 };
+const I=model(0,0,0);
 const resource=(name)=>new Promise((ok,fail)=>{
   const t=new Image();t.onload=()=>ok(t);t.onerror=()=>fail(new Error(name));t.src=new URL(name+'.webp',import.meta.url).href;
 });
@@ -289,7 +289,25 @@ export class Scene{
     gl.uniform3fv(p.seatTint,rgb(parseInt((custom.trim||'#948071').slice(1),16)));
     gl.uniform3fv(p.wheelTint,rgb(parseInt((custom.wheel||'#171d25').slice(1),16)));
     gl.uniform3fv(p.decalTint,rgb([0,0xf5f2e5,0x192636,0xffc64a][custom.sticker]||0));
-    if(!this.hero||this.custom.model!==custom.model||this.custom.kit!==custom.kit||this.custom.sticker!==custom.sticker){
+    // Retain just the last car for A/B comparisons and cancelling a swap.
+    // Only meshes change ownership. Paint uniforms and the shared plate
+    // atlas always follow the current draft.
+    let built=this.custom;
+    if(this.hero&&built.model!==custom.model){
+      const {hero,hood,glass,tyres,calipers,spec}=this;
+      const spare=this.spare;
+      this.spare={built,meshes:{hero,hood,glass,tyres,calipers,spec}};
+      if(spare?.built.model===custom.model){
+        Object.assign(this,spare.meshes);built=spare.built;
+      }else{
+        if(spare){
+          const m=spare.meshes;
+          for(const part of [m.hero,m.hood,m.glass,...m.tyres,...m.calipers])this.dispose(part);
+        }
+        this.hero=this.hood=this.glass=this.tyres=this.calipers=null;
+      }
+    }
+    if(!this.hero||built.model!==custom.model||built.kit!==custom.kit||built.sticker!==custom.sticker){
       this.spec=vehicle(custom.model);
       const gt=this.spec.id==='gt'?this.gt&&assembleGT(this.gt,custom):touring(this.spec,custom);
       this.dispose(this.glass);
@@ -298,11 +316,11 @@ export class Scene{
       this.dispose(this.hero);this.hero=mountedCar(gl,gt?gt.body:player(custom),this.spec);
       this.dispose(this.hood);this.hood=upload(gl,gt?gt.hood:fitBody(bonnet(custom.paint,custom.sticker),this.spec));
     }
-    if(!this.calipers||this.custom?.model!==custom.model||this.custom?.caliper!==custom.caliper){
+    if(!this.calipers||built?.model!==custom.model||built?.caliper!==custom.caliper){
       this.calipers?.forEach(m=>this.dispose(m));
       this.calipers=[-1,1].map(s=>upload(gl,fitWheel(caliper(s,parseInt((custom.caliper||'#ef4419').slice(1),16)),this.spec)));
     }
-    if(!this.tyres||this.custom?.model!==custom.model||this.custom?.rim!==custom.rim){
+    if(!this.tyres||built?.model!==custom.model||built?.rim!==custom.rim){
       this.tyres?.forEach(m=>this.dispose(m));this.tyres=[-1,1].map(s=>upload(gl,fitWheel(tyre(s,true,custom.rim),this.spec)));
     }
     if(this.textures[3]&&custom.plate&&this.custom?.plate!==custom.plate){
@@ -407,10 +425,9 @@ export class Scene{
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Mirror unavailable');
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
-  bindMesh(item,pos,rotation){
+  bindMesh(item,transform){
     const gl=this.gl,p=this.solid;
-    if(p.last.origin!==pos){gl.uniform3fv(p.origin,pos);p.last.origin=pos}
-    if(p.last.model!==rotation){gl.uniformMatrix3fv(p.model,false,rotation);p.last.model=rotation}
+    if(p.last.model!==transform){gl.uniformMatrix4fv(p.model,false,transform);p.last.model=transform}
     if(this.vao){
       if(item.vao){this.vao.bindVertexArrayOES(item.vao);return}
       item.vao=this.vao.createVertexArrayOES();this.vao.bindVertexArrayOES(item.vao);
@@ -418,10 +435,10 @@ export class Scene{
     gl.bindBuffer(gl.ARRAY_BUFFER,item.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,item.i);
     attrib(gl,p.aPos,3,12,0);attrib(gl,p.aN,3,12,3);attrib(gl,p.aColor,3,12,6);attrib(gl,p.aKind,3,12,9);
   }
-  mesh(item,pos=ZERO,rotation=I,side){
+  mesh(item,transform=I,side){
     const range=side&&item.sides?.[side];
     if(range?.n===0)return;
-    this.bindMesh(item,pos,rotation);
+    this.bindMesh(item,transform);
     const gl=this.gl;
     gl.drawElements(gl.TRIANGLES,range?range.n:item.n,gl.UNSIGNED_SHORT,range?range.offset:0);
   }
@@ -440,7 +457,7 @@ export class Scene{
       this.counts[n-1]+=r.end-r.start;end=r.end;
     }
     if(!n)return;
-    this.bindMesh(batch,ZERO,I);
+    this.bindMesh(batch,I);
     if(n>1&&this.multi)this.multi.multiDrawElementsWEBGL(gl.TRIANGLES,this.counts,0,gl.UNSIGNED_SHORT,this.offsets,0,n);
     else for(let i=0;i<n;i++)gl.drawElements(gl.TRIANGLES,this.counts[i],gl.UNSIGNED_SHORT,this.offsets[i]);
   }
@@ -530,22 +547,22 @@ export class Scene{
     this.common(p,g,cam);
     scalar(gl,p,'useProbe',Number(!cam.preview));
     scalar(gl,p,'showroom',Number(!!cam.preview));scalar(gl,p,'pass',reflected?-1:1);scalar(gl,p,'cut',0);scalar(gl,p,'finish',this.custom.finish||0);
-    if(cam.inside&&!reflected)this.mesh(this.hood,[q.x,0,q.z],model(q.a));
+    if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
     if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
-      this.mesh(this.hero,[q.x,0,q.z],model(q.a),cam.kind);
+      this.mesh(this.hero,model(q.x,0,q.z,q.a),cam.kind);
       const {front,arm,track,rearTrack,wheelScale}=this.spec;
       for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-front,arm]){
         const [x,z]=at(q,s*(zz<0?track:rearTrack),zz);
         if(cam.inset&&!cam.sees(x,z,.4,.4,.347,.36))continue;
         const a=q.a+(zz<0?wheelAngle(g.steer,s,this.spec):0);
-        this.mesh(this.tyres[i],[x,.347*wheelScale,z],model(a,-g.travel/(.346*wheelScale)));
-        this.mesh(this.calipers[i],[x,.347*wheelScale,z],model(a));
+        this.mesh(this.tyres[i],model(x,.347*wheelScale,z,a,-g.travel/(.346*wheelScale)));
+        this.mesh(this.calipers[i],model(x,.347*wheelScale,z,a));
       }
     }
     if(cam.home)this.mesh(this.showroom);
     if(this.glass&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-      this.mesh(this.glass,[q.x,0,q.z],model(q.a),cam.kind);
+      this.mesh(this.glass,model(q.x,0,q.z,q.a),cam.kind);
       gl.disable(gl.BLEND);
     }
     if(cam.preview){this.endMesh();return}
@@ -562,7 +579,7 @@ export class Scene{
         gl.uniform3f(p.axles,-v.front,v.arm,v.rearTrack);
         scalar(gl,p,'reverse',Number(o.reversing&&o.walking||false));
         scalar(gl,p,'brake',Number(!o.walking||!!o.slowing));
-        this.mesh(this.pool.get(o.plate),[o.x,0,o.z],model(o.a));
+        this.mesh(this.pool.get(o.plate),model(o.x,0,o.z,o.a));
         return;
       }
       if(!cam.sees(o.x,o.z,.55,.55,y))return;
@@ -571,7 +588,7 @@ export class Scene{
         // Uploading an element buffer changes the active VAO's binding.
         this.endMesh();this.people.set(key,upload(gl,walker(frame,v)));
       }
-      this.mesh(this.people.get(key),[o.x,o.footway?.122:0,o.z],model(o.a));
+      this.mesh(this.people.get(key),model(o.x,o.footway?.122:0,o.z,o.a));
     });
     scalar(gl,p,'cut',cam.eye[1]>3?1:0);
     scalar(gl,p,'reverse',0);scalar(gl,p,'brake',0);
@@ -582,7 +599,7 @@ export class Scene{
       this.visible(this.roof,cam,reflected);
       if(g.route.site==='lift')for(const [j,o] of g.route.parked.slice(0,3).entries()){
         const x=[-1,1,2][j]*2.68;
-        if(cam.sees(x,2.4,1.16,2.63,3.44,1.1))this.mesh(this.pool.get(o.plate),[x,2.36,2.4],I);
+        if(cam.sees(x,2.4,1.16,2.63,3.44,1.1))this.mesh(this.pool.get(o.plate),model(x,2.36,2.4));
       }
     }
     this.endMesh();

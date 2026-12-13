@@ -4,9 +4,8 @@ export const solidVert=`
 precision highp float;
 attribute vec3 aPos, aN, aColor;
 attribute vec3 aKind;
-uniform mat4 vp;
-uniform mat3 model;
-uniform vec3 origin,eye,bodyPaint,seatTint,wheelTint,decalTint;
+uniform mat4 vp,model;
+uniform vec3 eye,bodyPaint,seatTint,wheelTint,decalTint;
 uniform float pass;
 uniform vec4 hubs; // half track, tyre radius, roll, steering
 uniform vec3 axles; // front z, rear z, rear half track
@@ -33,8 +32,8 @@ void main(){
     pos=hub+local;
     K.y=0.;
   }
-  vec3 p=model*pos+origin;
-  P=p; N=model*normal;
+  vec3 p=(model*vec4(pos,1.)).xyz;
+  P=p; N=(model*vec4(normal,0.)).xyz;
   // Only custom body panels use the live colour. Keep trim and mirrors intact.
   if(aKind.x==15.){C=bodyPaint;K.x=1.;}
   if(aKind.x==16.){K.x=2.;K.z=2.;}

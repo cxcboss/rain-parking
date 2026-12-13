@@ -41,9 +41,44 @@ export const paths=[
   sweep,p,shift(1990,2060),mirror(hook),diagonal,mirror(round[2]),mirror(sweep),mirror(q),bend(1530,3260,1800),cut(1560,4340,1900),
   mirror(shift(2150,2330)),mirror(slant),r,pull,slot,round[3],mirror(zig(1630,2980,960,1630,2130)),mirror(p),hook,mirror(bend(1850,3050,1700)),
   mirror(diagonal),q,bend(2020,3680,2070),mirror(cut(2010,3960,2130)),zag,mirror(round[4]),mirror(r),mirror(slot),sweep,slant,
-  snake,r,mirror(pull),mirror(hook),round[5],mirror(zag),mirror(q),mirror(cut(1560,4340,1900)),mirror(snake),mirror(round[5])
+  snake,r,mirror(pull),mirror(hook),round[5],mirror(zag),mirror(q),mirror(cut(1560,4340,1900)),mirror(snake),mirror(round[5]),
+  hook,mirror(r),mirror(bend(2020,3680,2070)),slant,shift(2150,2330),mirror(round[3]),
+  mirror(pull),q,mirror(sweep),diagonal,zig(1630,2980,960,1630,2130),round[4],
+  cut(1560,4340,1900),mirror(p),snake,mirror(hook),slot,mirror(slant),zag,round[5]
 ];
 // Additional moves needed to reach the turning point from the offset starts.
+const turnIns={
+  7:[-1,-1,2160],
+  10:[1,1,1960],
+  18:[1,-1,2160],
+  24:[1,1,2160],
+  25:[-1,1,1960],
+  30:[-1,1,2160],
+  31:[-1,-1,1960],
+  32:[-1,1,1780],
+  41:[-1,-1,2160],
+  50:[-1,-1,2160],
+  51:[-1,1,1960],
+  56:[-1,-1,1960],
+  58:[-1,-1,1960],
+  61:[-1,1,2160],
+  63:[-1,-1,2160],
+  64:[1,1,1260],
+  65:[1,-1,2160],
+  66:[-1,-1,820],
+  67:[-1,-1,2160],
+  69:[1,1,1960],
+  70:[1,1,2160],
+  71:[-1,1,2160],
+  72:[-1,1,690],
+  73:[-1,1,1960],
+  75:[-1,1,2160],
+  76:[-1,-1,2160],
+  77:[1,-1,2160],
+  78:[1,1,1780],
+  79:[-1,1,2160],
+  80:[-1,1,1000]
+};
 const borrow={
   10:[-1,-1,1540],
   18:[-1,1,1750],
@@ -94,13 +129,18 @@ export function sequence(index){
   if(delay)moves.push([0,0,delay]);
   if(index===3)moves.push([0,0,4100]);
   if(index===1)moves.push([0,0,1800]);
+  if(turnIns[index+1]){
+    const [d,s,ms]=turnIns[index+1];
+    moves.push([0,s,540],[d,s,ms],[0,0,820,[17,29,57,72].includes(index)]);
+  }
   if(borrow[index+1]){
     const [d,s,ms]=borrow[index+1];
     moves.push([0,s,540],[d,s,ms],[0,0,820,index===17||index===19]);
   }
+  const firstMove=moves.length;
   for(const [drive,steer,ms] of list){
     if(steer&&(!moves.length||!moves.at(-1)[0]))moves.push([0,steer,540]);
-    if(index===59&&moves.length===1)moves.push([0,0,820,true]);
+    if([59,65,79].includes(index)&&moves.length===firstMove+1)moves.push([0,0,820,true]);
     if(index===43&&drive<0&&steer)moves.push([0,0,20,true]);
     if(index===11&&steer===-1)moves.push([0,steer,25,true]);
     if(index===29&&drive>0)moves.push([drive,steer,ms,true]);

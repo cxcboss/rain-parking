@@ -58,6 +58,13 @@ export function button(parent,id,name,content,variant='ghost',onClick=null,css='
   }
   el(parent).append(b);return b;
 }
+// One exit affordance and focus order across all top-layer panels.
+export function backButton(parent,id,action){
+  const back=button(parent,id,'返回',icon('left')+'返回','secondary',action,'back');
+  back.setAttribute('aria-keyshortcuts','Escape');
+  el(parent).prepend(back);
+  return back;
+}
 export function input(parent,id,name,type,value){
   const field=document.createElement('input');
   field.type=type;field.id=id;field.value=value;field.setAttribute('aria-label',name);

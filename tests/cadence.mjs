@@ -1,6 +1,7 @@
 // Measure the actual game page in regular, foreground Chrome. No fake clock,
 // browser flags that unlock frame rate, injected game state or readPixels loop.
 import {chromium} from 'playwright';
+import {sequence} from './routes.mjs';
 const base=process.env.BASE||'http://127.0.0.1:8719/';
 const width=Number(process.env.WIDTH)||1280,height=Math.round(width*9/16);
 const browser=await chromium.launch({channel:'chrome',headless:false});
@@ -34,18 +35,18 @@ try{
   for(const [stage,mode] of views){
     await p.locator('#levels').click();await p.locator('#browse').click();
 
-    if(stage>entries)await p.locator('#raceTab').click();
-    const button=stage>entries?'#race'+(stage-entries):'#stage'+String(stage).padStart(2,'0');
-    await p.locator(button).click();
+    await p.locator('#stage'+String(stage).padStart(2,'0')).click();
     while(view!==mode){await p.keyboard.press('c');view=(view+1)%3}
     await p.waitForTimeout(700);
     if(stage===22)await p.keyboard.press('f');
-    const key=stage===3?'s':'w';
-    if(stage===3)await p.keyboard.down('d');
-    if(stage!==22)await p.keyboard.down(key);
+    // Use the opening manoeuvre. Driving straight ahead on a reverse
+    // start can trigger a pedestrian result and measure an idle dialog.
+    const [drive,steer]=sequence(stage-1).find(([d])=>d);
+    const keys=stage===22?[]:[steer<0?'a':steer>0?'d':null,drive<0?'s':'w'].filter(Boolean);
+    for(const key of keys)await p.keyboard.down(key);
     const results=await observe(2450);
-    if(stage!==22)await p.keyboard.up(key);
-    if(stage===3)await p.keyboard.up('d');
+    for(const key of keys)await p.keyboard.up(key);
+    if(await p.locator('#results').isVisible())throw Error('stage '+stage+' ended during measurement');
     rows.push({stage,mode,...results});
   }
   // Submit mouse movement at display cadence while a real pointer is held.

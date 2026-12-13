@@ -65,7 +65,7 @@ test('out of time, interrupted inputs and reset',()=>{
 test('coupe actually straddles the line, repeated pressure, light and heavy damage',()=>{
   const g=new Drive(4),gas={drive:-1,steer:0};
   const coupe=g.obstacles.find(b=>b.type==='coupe');
-  assert.ok(Math.min(...coupe.outline.map(([x])=>x))<g.route.bay.half-.1);
+  assert.ok(Math.min(...coupe.outline.map(([x])=>x))<g.route.bay.half-LINE_WIDTH/2);
   g.update(2.19,gas);g.update(.7);g.update(.72,gas);
   assert.equal(g.hit,coupe);assert.equal(g.damage,12);assert.ok(!g.heavy);
   const pose=g.car;g.update(1.4,gas);assert.deepEqual(g.car,pose);assert.equal(g.strikes,1);
@@ -76,7 +76,7 @@ test('coupe actually straddles the line, repeated pressure, light and heavy dama
   assert.equal(g.state,'impact');g.reset();assert.equal(g.strikes,0);
 });
 test('slow and fast contacts against solid objects stay at the visible boundary',()=>{
-  for(const [i,kind] of [[0,'stop'],[2,'car'],[4,'car'],[7,'pipe'],[8,'cone']]){
+  for(const [i,kind] of [[0,'stop'],[2,'cone'],[4,'car'],[7,'pipe'],[8,'cone']]){
     for(const power of [.27,1]){
       const g=new Drive(i);
       for(let n=0;!g.hit&&n<1000;n++)g.update(.035,{drive:g.route.dir*power,steer:0});
@@ -150,7 +150,7 @@ test('sound dispatch for repeated contact, reverse ping, master mute and pause',
   sound.tone=hz=>tones.push(hz);
   const impacts=[];sound.crush=heavy=>impacts.push(heavy);
   const g=new Drive(4);g.update(.15,{drive:-1,steer:0});sound.sync(g);
-  sound.ctx.currentTime+=1;sound.sync(g);assert.ok(tones.includes(794));
+  sound.ctx.currentTime+=1;sound.sync(g);assert.ok(tones.includes(794*1.354));
   g.update(3,{drive:-1,steer:0});sound.sync(g);sound.sync(g);assert.deepEqual(impacts,[true]);
   sound.reset();g.reset();g.update(2.19,{drive:-1,steer:0});g.update(.7);
   g.update(.72,{drive:-1,steer:0});sound.sync(g);assert.deepEqual(impacts,[true,false]);
@@ -160,9 +160,9 @@ test('sound dispatch for repeated contact, reverse ping, master mute and pause',
 });
 
 test('paint clearance uses the driver’s left, right, front and rear for both headings',()=>{
-  assert.deepEqual(ROUTES.slice(0,3).map(r=>+(r.bay.half*2*METRES).toFixed(2)),[2.5,2.45,2.4]);
+  assert.deepEqual(ROUTES.slice(0,3).map(r=>+(r.bay.half*2*METRES).toFixed(2)),[2.36,2.33,2.29]);
   for(const [i,{bay:b}] of ROUTES.entries()){
-    if(i>=2)assert.ok(b.half*METRES>=1.14-1e-9&&b.half*METRES<=1.2+1e-9);
+    if(i>=2)assert.ok(b.half*METRES>=1.095-1e-9&&b.half*METRES<=1.145+1e-9);
     const slack=b.half-CAR.half-LINE_WIDTH/2;
     const depth=b.halfL-CAR.halfL-LINE_WIDTH/2;
     for(const s of [1,-1]){
@@ -178,7 +178,7 @@ test('paint clearance uses the driver’s left, right, front and rear for both h
 });
 
 test('rounded bumper clears the paint, turned tyre can still cross it',()=>{
-  const b=ROUTES[2].bay;
+  const b={...ROUTES[2].bay,half:1.2/METRES};
   const fit=inspect({...b,x:.035,a:3*RAD},0,b);
   assert.ok(fit.inside&&fit.right>.02);
   const q={...b,x:.10};

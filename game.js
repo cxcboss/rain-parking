@@ -9,7 +9,7 @@ import {garage} from './garage.js';
 import {ROUTES,RACES,STAGES} from './levels.js';
 import {Cabin} from './cabin.js';
 import {Drive,PASS_SCORE,RAD,gap,abs,min,max,clip} from './lot.js';
-import {el,Inputs,button,icon} from './controls.js';
+import {backButton,el,Inputs,button,icon} from './controls.js';
 import {Scene,maps} from './draw.js';
 import {Sound} from './sound.js';
 import {Plan} from './lite.js';
@@ -21,14 +21,26 @@ const storeKey='citypark.v2.';
 const read=(k,fallback)=>{try{return localStorage.getItem(storeKey+k)??fallback}catch{return fallback}};
 const save=(k,v)=>{try{localStorage.setItem(storeKey+k,String(v))}catch{}};
 const stages=el('stages'),cabin=new Cabin(el('cabin'));
-const saved=Number(read('stage','0'));
+// Older saves used indices 60–74 for the suspended competitive playlist.
+const legacy=Number(read('stage','0'));
+const saved=Number(read('dailyStage',legacy<60?legacy:0));
 const g=new Drive(Number.isInteger(saved)&&ROUTES[saved]?saved:0,Math.random,read('vehicle','gt')),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
 let atHome=true,drivingView=0,opening=0,scheduled=false,arrival=0;
 let background=false,shiftAlert='',alertUntil=0,resultSleep;
-const bestKey=i=>(controls.real?'real':'classic')+'.best.'+i;
-const bestScore=i=>clip(Number(read(bestKey(i),'0'))||0,0,100);
+const bestKey=i=>(controls.real?'real':'classic')+(i<60?'.best.':'.daily.best.')+i;
+const scores=new Map();
+function bestScore(i){
+  const key=bestKey(i);
+  if(!scores.has(key))scores.set(key,clip(Number(read(key,'0'))||0,0,100));
+  return scores.get(key);
+}
+window.addEventListener('storage',e=>{
+  if(e.key&&!e.key.startsWith(storeKey))return;
+  scores.clear();
+  if(atHome&&prepared)refreshHome();
+});
 const playSound=()=>sound.activate();
 const feedback=new Feedback(read('vibrate','1')==='1');
 const controls=new Inputs({
@@ -53,8 +65,7 @@ function setMode(real){
   controls.real=real;controls.clear(true);box.classList.toggle('real',real);save('real',Number(real));
 }
 setMode(read('real','0')==='1');
-let fromRace=false;
-const menu=menus({g,controls,feedback,read,save,setMode,close:closeStages,start:beginDriving,
+const menu=menus({g,controls,feedback,read,save,bestScore,setMode,close:closeStages,start:beginDriving,
   edit:done=>pad.edit(done),camera:()=>scene.isLite?-1:scene.cam.mode,view:setView,find:()=>findKey.click(),
   volume:()=>soundKey.click(),muted:()=>sound.muted,
   garage:()=>{stages.close();shopKey.click();returnPause=true},
@@ -68,24 +79,30 @@ function requestStart(index){
   if(menu.needsSetup()){visibility(true);menu.welcome(index)}
   else beginDriving(index);
 }
-function openStages(race=!!g.contest,browse=atHome){
+function openStages(){
   if(!prepared||dialog.open||stages.open||shop.open||g.ended)return;
   visibility(true);
   if(g.ended){visibility(background);return}
-  fromRace=race;menu.open(race,atHome,browse);
+  menu.open(atHome,atHome);
 }
-function closeStages(){
+function closeStages(focusId='pick'){
   stages.close();pad.sync();visibility(background);
-  if(atHome){refreshHome();home.focus(fromRace?'rush':'pick')}else stageKey.focus({preventScroll:true});
+  if(dialog.open)choose.focus({preventScroll:true});
+  else if(atHome)home.focus(focusId);
+  else stageKey.focus({preventScroll:true});
 }
 const shop=el('shop');
 let returnMode=0,returnPause=false;
 function preview(config,inside,view,dragging=false){
   if(!scene)return;
   scene.cam.home=false;
+  const sameView=scene.cam.workshop&&scene.cam.inside===inside&&
+    Object.keys(view).every(k=>scene.cam[k]===view[k]);
   Object.assign(scene.cam,view);
   if(dragging){scene.force=true;wake();return}
-  sound.endDemo();scene.tune(config);applyFinish(config);
+  sound.endDemo();
+  if(sameView&&scene.custom&&Object.keys(config).every(k=>scene.custom[k]===config[k]))return;
+  scene.tune(config);applyFinish(config);
   if(!scene.isLite){
     setView(inside?1:0);scene.cam.workshop=true;scene.cam.preview=!inside;
   }
@@ -241,11 +258,15 @@ street.addEventListener('lostpointercapture',e=>{
 });
 const restartKey=button('tools','restart','重来',icon('reset'),'ghost',()=>restart());
 const repeat=button('actions','repeat','重来',icon('reset')+'重来','primary',()=>restart());
-const choose=button('actions','choose','选关','选关','secondary',()=>{restart();openStages(!!g.contest,true)});
+const choose=button('actions','choose','选关','选关','secondary',()=>menu.open(false,true));
+function resultHome(){
+  restart();enterHome();home.focus();
+}
+backButton('resultHead','backResult',resultHome);
 const next=button('actions','next','下一关','下一关'+icon('next'),'secondary',()=>{const i=menu.next();if(i>=0)restart(i)});
 dialog.addEventListener('cancel',ev=>{
   ev.preventDefault();
-  if(!ev.isComposing)restart();
+  if(!ev.isComposing)resultHome();
 });
 function restart(index=g.index){
   if(!prepared)return;
@@ -260,7 +281,7 @@ function restart(index=g.index){
     if(dialog.close)dialog.close();else dialog.removeAttribute('open');
     if(beforeResult?.isConnected)beforeResult.focus({preventScroll:true});
   }
-  feedback.stop();feedback.reset();crowd.reset();bubble.hidden=true;g.reset(index,workshop.config.model);scene.cam.aim=scene.cam.look=0;scene.cam.feed='auto';feed.textContent='自动';save('stage',index);sound.reset();
+  feedback.stop();feedback.reset();crowd.reset();bubble.hidden=true;g.reset(index,workshop.config.model);scene.cam.aim=scene.cam.look=0;scene.cam.feed='auto';feed.textContent='自动';save('dailyStage',index);if(index<60)save('stage',index);sound.reset();
   shown=false;scene.cam.initial=true;scene.force=true;last=performance.now();
   arrive();stageLabel();renderDash();wake();
 }
@@ -334,9 +355,9 @@ function renderDash(){
     setText(el('target'),g.route.mark);
   }
   targetArrow();
-  const setup=!g.gear&&(g.route.approach?g.route.approach>0:!!g.route.setup);
+  const setup=!g.gear&&g.route.firstGear===1;
   controls.render(g.steer/g.spec.maxSteer,!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
-  const forward=g.gear===1||setup||(!g.gear&&(g.route.approach||g.route.dir)===1);
+  const forward=g.gear===1||setup;
   if(controls.nodes.forward.dataset.variant!==(forward?'primary':'secondary')){
     controls.nodes.forward.dataset.variant=forward?'primary':'secondary';
     controls.nodes.reverse.dataset.variant=forward?'secondary':'primary';
@@ -416,7 +437,10 @@ function complete(){
   if(sound.ctx)resultSleep=setTimeout(()=>{if(shown)sound.suspend(true)},1500);
   const pass=g.state==='won';
   const best=bestScore(g.index),score=g.points;
-  if(pass&&(!best||score>best))save(bestKey(g.index),score);
+  if(pass&&score>best){
+    const key=bestKey(g.index);
+    save(key,score);scores.set(key,score);
+  }
   dialog.dataset.result=pass?'won':'fail';
   setText(el('headline'),pass?(g.points===100?'满分入库':g.points>best&&best?'刷新纪录':'顺利过关'):g.state==='short'?'差 '+(PASS_SCORE-score)+' 分':g.state==='expired'?'超时了':g.state==='pedestrian'?'没让行人':'车损超限');
   setText(el('score'),score+' 分');
@@ -485,8 +509,7 @@ window.addEventListener('pageshow',()=>tabChanged(document.hidden));
 window.addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
   if(e.repeat||e.isComposing||e.metaKey||e.altKey||e.ctrlKey)return;
-  if(pad.open)return;
-  const modal=shop.open?shop:stages.open?stages:dialog.open?dialog:null;
+  const modal=pad.open?el('padEditor'):shop.open?shop:stages.open?stages:dialog.open?dialog:null;
   if(modal){
     if(e.code==='Tab'){
       const list=[...modal.querySelectorAll('button:not([hidden]):not(:disabled),input')].filter(b=>b.getClientRects().length);
@@ -549,7 +572,7 @@ function firstPaint(dt){
   if(!scene.isLite)window.requestIdleCallback?.(()=>{
     if(atHome&&!shop.open&&!stages.open&&!background&&!scene.isLite)scene.layout(g.route,g.traffic);
   });
-  if(window.location?.hash==='#race')openStages(false);
+  if(window.location?.hash==='#race')openStages();
   if(window.location?.hash==='#garage')shopKey.click();
 }
 // Sleep on a composited frame until input, resize or a mode change. Do
@@ -563,6 +586,7 @@ function frame(){
   if(shop.open||atHome&&loaded){
     const now=performance.now();
     if(shop.open)workshop.spin.coast(now);
+    if(opening&&(shop.open||stages.open)){opening=scene.cam.dolly=0;scene.force=true}
     if(opening&&!shop.open){
       const t=clip((now-opening)/920);
       scene.cam.dolly=.52*(1-t)**3;

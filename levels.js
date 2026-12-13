@@ -53,14 +53,18 @@ function deadEnd(name,site,n,side=1,light='day',paint=1){
 // The second stream travels in the opposite direction. Distances use scene units.
 // Distance before the usual lining-up point. The bay can start ahead
 // on either side, level with the driver, or already behind the car.
-const runUp={9:7.44,22:11.16,28:4.65,33:8.37,38:10.23,42:6.51,47:11.16,52:3.72,57:9.3};
+const runUp={9:7.44,22:11.16,28:4.65,33:8.37,38:10.23,42:6.51,47:11.16,52:3.72,57:9.3,6:3.72,17:2.79,62:12.09,68:8.37,74:12.555};
 // One-way through aisles. The sign selects the entrance, the magnitude
 // sets the lane centre between parked noses and the opposite pillars.
-const crossings={7:4.95,10:-4.9,14:2.68,21:4.9,27:-4.9,29:-3.95,34:4.8,37:3.12,
+const crossings={
+  1:-4.8,2:4.6,5:-4.7,13:-3.3,24:3.2,25:4.16,
+  39:-4.78,50:-4.32,
+  63:3.24,64:-4.82,67:4.81,70:4.4,75:-3.25,78:-4.45,79:-3.15,
+  7:4.95,10:-4.9,14:2.68,21:4.9,27:-4.9,29:-3.95,34:4.8,37:3.12,
   40:3.18,43:-4.55,45:-3.12,49:4.92,51:-3.12,53:-4.8,56:3.17,59:4.45};
 function throughLane(lane,i){
   const d=Math.sign(lane),z=-Math.abs(lane);
-  return [15.9,23.5,34,42].map((dist,j)=>({
+  return [15.9,23.5,34,42,51.5,60.5].map((dist,j)=>({
     ...motor(['sedan','suv','mini','taxi'][(i+j)%4],silver,-d*dist,z,d*90,d*27,z,2.75+(i%4)*.17),
     cycle:72,aisle:true
   }));
@@ -73,7 +77,7 @@ function streetFlow(i,s){
   };
   return [
     ...[-4,-14.97,-21.42,-27.88].map((x,j)=>lane(s,-.566,speed,period,x,j+i%3)),
-    ...[8,0,-8.67,-18].map((x,j)=>lane(-s,-3.92,4.35+(i%3)*.38,40+i%4,x,j+3))
+    ...[8,0,-8.67,-18,-26.8].map((x,j)=>lane(-s,-3.92,4.35+(i%3)*.38,48+i%4,x,j+3))
   ];
 }
 function rush(name,light,s,variant,paint,offset=0){
@@ -172,6 +176,39 @@ const flanks={11:[-1,1.23],15:[1,1.18],16:[1,1.23],18:[1,1.21],
   29:[-1,1.22],34:[-1,1.14],35:[-1,1.14],36:[-1,1.18],
   39:[-1,1.12],40:[1,1.18],44:[1,1.14],45:[-1,1.23],46:[1,1.16],48:[1,1.13],
   49:[-1,1.14],53:[1,1.13],54:[1,1.13],55:[1,1.22],58:[1,1.13],60:[1,1.22]};
+// Body centre and first gear for the additional approach around the end of a row.
+const turnIns={
+  7:[0.2381,-4.2968,-6.9928,-1],
+  10:[-0.9743,-3.4202,-131.8869,1],
+  18:[1.1406,-3.8366,144.6536,1],
+  24:[-1.5447,-4.3149,-178.6815,1],
+  25:[1.9932,-2.5065,89.7654,-1],
+  30:[6.2632,-3.148,107.4147,-1],
+  31:[1.8323,-6.6072,-2.8245,-1],
+  32:[-4.7751,-2.2055,-75.6261,-1],
+  41:[-2.0123,-1.8631,-98.8788,-1],
+  50:[3.121,-4.636,10.0102,-1],
+  51:[-3.591,-2.0064,-105.0116,-1],
+  56:[3.8962,-1.5176,98.9496,-1],
+  58:[-4.9935,-2.4007,-114.0914,-1],
+  61:[7.3922,-2.7669,115.5149,-1],
+  63:[3.5804,-3.7583,70.6671,-1],
+  64:[3.0967,-2.0537,55.6409,1],
+  65:[-2.0315,-2.9881,41.85,1],
+  66:[2.1738,-9.0707,-189.1622,-1],
+  67:[-4.9483,-2.5517,-126.4999,-1],
+  69:[-2.3546,-3.1594,-127.4692,1],
+  70:[-1.32,-1.2377,-9.178,1],
+  71:[-5.1007,-2.4958,-84.4731,-1],
+  72:[-2.2142,-9.0137,186.4375,-1],
+  73:[4.9935,-2.4007,114.0914,-1],
+  75:[-3.9039,-2.0284,-100.9431,-1],
+  76:[-7.3922,-2.7669,-115.5149,-1],
+  77:[-2.3795,-3.5211,41.85,1],
+  78:[-2.1843,-1.6051,-108.4818,1],
+  79:[-4.205,-1.5725,-94.8811,-1],
+  80:[-1.5735,-8.6853,192.8589,-1]
+};
 const entries={
   7:[0.4256,-1.381,29.5571,1],
   13:[-1.1401,-2.7825,28.2289,1],
@@ -210,7 +247,45 @@ const hazards=[
   ['rail',1.36,-0.1,90],['pole',2.62,5.3],['cone',-1.57,-0.68],['cone',-1.39,0.93],['rail',-4.54,-4.45],
   ['rail',6.3,0.04],['pole',-2.66,5.08],['cart',-2.22,-0.88],['rail',5.49,-0.19],['rail',-4.74,-3.21],
 ];
+// Extra guards at the mouth and, in later districts, on the outside
+// of the approach bend. Long rails here run along local Z.
+const guards=[
+  [['pole',1.29,-0.17]],[['pole',-1.17,-0.17]],[['cone',-1.238,0.33]],[['rail',1.788,-0.707,150]],
+  [['rail',-1.51,-0.27]],[['pole',2.964,4.828]],[['rail',1.003,0.267,22]],[['rail',-0.022,-0.57,180]],
+  [['cone',3.172,4.573]],[['rail',1.17,-0.17]],[['pole',0.6,0.17]],[['rail',1.646,-0.25,180]],
+  [['rail',-1.646,0.29]],[['rail',-1.238,-0.58]],[['cone',1.238,-0.09]],[['pole',1.7,0.17]],
+  [['rail',-3.276,4.664]],[['rail',-1.17,0.85]],[['pole',0.66,0.17]],[['rail',1.578,-0.12]],
+  [['cone',1.51,-0.05]],[['rail',-2.912,4.876,180]],[['rail',-1.374,-0.45]],[['cone',1.238,-0.15]],
+  [['rail',0.315,0.048,-23]],[['pole',-0.66,0.17]],[['pole',1.17,0.45]],[['pole',-2.74,4.634]],
+  [['pole',1.17,0.05]],[['cone',1.238,0.25]],[['pole',1.17,0.45]],[['rail',-2.025,0.629,-24]],
+  [['pole',2.81,4.876]],[['rail',1.17,-0.15]],[['pole',-1.17,0.05]],[['cone',-2.058,0.17]],
+  [['rail',1.17,0.05]],[['rail',2.822,3.624]],[['cone',-1.49,0.08]],[['pole',-1.17,0.15]],
+  [['rail',1.956,0.686,23]],[['pole',2.836,4.775]],[['pole',1.17,-0.35]],[['rail',-1.17,0.05]],
+  [['cone',-1.374,-0.25]],[['pole',-0.02,0.17]],[['rail',2.9,3.422]],[['rail',-1.17,-0.15]],
+  [['pole',-1.17,0.45]],[['rail',2.025,0.629,24]],[['cone',-1.238,-0.45]],[['pole',2.95,4.876]],
+  [['rail',-1.17,-0.15]],[['cone',1.238,-0.15]],[['pole',0.55,0.17]],[['rail',1.306,-0.05]],
+  [['pole',-2.92,4.634]],[['rail',-1.17,0.35]],[['rail',1.17,-0.35]],[['cone',-0.618,0.17]],
+  [['pole',-1.17,-0.25],['cone',3.99,-6.25]],[['rail',3.09,3.422]],[['rail',1.35,-0.15],['cone',2.91,-6.04]],[['rail',2.025,0.629,24]],
+  [['rail',-1.17,-0.25],['rail',-3.72,-3.94,90]],[['cone',2.058,0.17],['rail',3.46,-6.46,90]],[['rail',-1.17,-0.15],['pole',-5.61,-6.25]],[['rail',2.702,4.876,180]],
+  [['cone',1.238,0.45]],[['rail',0.315,0.048,-23],['pole',2.37,-6.04]],[['rail',1.17,0.35],['rail',-2.91,-4.78,90]],[['cone',0.088,0.17],['cone',-3.25,-6.46]],
+  [['rail',1.306,-0.05],['rail',2.37,-5.62,90]],[['rail',2.742,3.624]],[['cone',-1.238,-0.45],['pole',-2.37,-6.04]],[['pole',1.17,-0.25],['cone',-3.99,-6.25]],
+  [['rail',1.17,-0.15],['rail',-3.99,-4.15,90]],[['rail',-2.025,0.629,-24]],[['rail',-1.306,-0.05],['rail',-2.91,-5.2,90]],[['pole',0.55,0.17],['rail',-2.72,-6.25,90]],
+];
 const sizes={pole:[.28,.28],rail:[1.02,.17],cart:[.62,.84]};
+// Later districts mix kerbside, garage and dead-end plans. Assign the venue
+// here, so inserting a new route never silently shifts the surrounding scenery.
+function district(venue,...stops){
+  return stops.map(r=>({...r,venue}));
+}
+// Leave room for the 2.119 m pickup. The two tight angled gates need
+// a little more clearance as the rear corner sweeps past the post.
+function bayWidth(number,original){
+  if(number<=2)return number===1?2.36:2.33;
+  if(number===45||number===63)return 2.26;
+  if(number>60)return 2.22-.01*Math.floor((number-61)/5);
+  const reduction=number<=20?.11:number<=40?.14:.16;
+  return Math.max(2.19,original-reduction);
+}
 export const ROUTES=[
   {name:'周末逛街',site:'mall',actors:[walk(1.85,-1.06,7.8,-1.06),walk(-7,-2.4,-3,-2.4)],scene:'周六午后',goal:'驶入',limit:75,dir:1,start:[0,-3.82,180],bay:[0,2.28,180,2.50,5.94],
     cars:sides(2.50,'trail','mpv'),cones:[],fixtures:[['post',-4.82,.22,.6,.68,0],['hydrant',-4.82,-.24,.55,.24,0],['post',4.92,.22,.6,.68,0]]},
@@ -306,10 +381,38 @@ export const ROUTES=[
   rush('夜宵一条街','night',-1,1,0,-.06),
   challenge('柱下夹击','mall','cut',-1,'night','顶车',.56,3),
   challenge('暗处回摆','old','snake',-1,'night','突出',.16,3),
-  deadEnd('终点在身后','old',5,-1,'night',0)
+  deadEnd('终点在身后','old',5,-1,'night',0),
+  ...district('runway',
+    challenge('到达层换客','mall','hook',1,'day','接力',.9,2),
+    rush('航站楼接驳','dusk',-1,2,.82,.23),
+    challenge('行李车旁','lot','fold',-1,'dusk','短距',.76,2)),
+  ...district('alpine',
+    challenge('雪道交叉口','lot','slant',1,'day','横穿',.77,2),
+    challenge('雪具架背面','old','weave',1,'day','消防',.5,3),
+    deadEnd('缆车末班','lot',3,-1,'dusk',.52)),
+  ...district('wind',
+    challenge('叶片装运区','lot','pull',-1,'day','对倒',.45,2),
+    rush('防波堤会车','day',1,1,.29,-.21),
+    challenge('检修车出库','old','sweep',-1,'night','出库',.39,3)),
+  ...district('tea',
+    challenge('茶棚盲弯','lot','diagonal',1,'day','散场',.34,3),
+    challenge('卸茶让行','lot','zig',1,'day','短距',.3,3),
+    deadEnd('尽头的茶坊','lot',4,1,'dusk',.25)),
+  ...district('circuit',
+    challenge('进站窄门','lift','cut',1,'day','顶车',.88,3),
+    rush('看台散场','dusk',-1,0,.41,-.17),
+    challenge('轮胎墙回旋','lot','snake',1,'dusk','突出',.62,3),
+    challenge('夜赛交班','mall','hook',-1,'night','倒出',.43,3)),
+  ...district('summit',
+    challenge('观星台错车','lot','slot',1,'dusk','并排',.38,3),
+    challenge('望远镜下','lot','slant',-1,'night','看手机',.31,3),
+    challenge('升降台暗弯','lift','zag',1,'night','短距',.28,3),
+    deadEnd('星空下的终点','lot',5,1,'night',0))
 ].map((r,i)=>{
-  const rad=Math.PI/180,[x,z,angle,w,l]=r.bay,[sx,sz,heading]=pockets[i+1]||entries[i+1]||r.start;
-  const bay={x,z,a:angle*rad,half:w/(2*METRES),halfL:l/2};
+  const rad=Math.PI/180,[x,z,angle,w,l]=r.bay;
+  const [sx,sz,heading,entryGear]=turnIns[i+1]||pockets[i+1]||entries[i+1]||r.start;
+  const width=bayWidth(i+1,w);
+  const bay={x,z,a:angle*rad,half:width/(2*METRES),halfL:(i<2?l:Math.max(4.87,l-.09))/2};
   const street=r.site==='curb';
   if(street){
     r.actors=[...(r.actors||[]),...streetFlow(i,Math.sign(angle))];
@@ -341,14 +444,16 @@ export const ROUTES=[
   if(!r.uturn&&!street)posts.push([-8.01,-7.27],[8.01,-7.27]);
   if(!open)posts.push([0,-7.27]);
   const people=[...(r.actors||[])];
-  if(i===24){
+  if(i===24||i===63){
     // Cross ahead of the angled approach and keep the entry pocket open.
     people[0]=walk(-3.61,-5.51,5.22,-5.51,false,1.49);
   }
-  if(i===59){
+  if(i===77)people[0]=walk(0,.1,3.43,-.92,true,1.47);
+  if(i===60)people[1]=walk(4.1,-1.36,-4.8,-1.36,false,1.53,5.12);
+  if(i===59||i===79||i===65){
     // The last neighbour noses out into the turning space. The driver will
     // reverse back into the original stall when warned from within earshot.
-    const [o]=parked.splice(4,1);
+    const [o]=parked.splice(i===65?11:4,1);
     people.push({...motor(o.type,o.color,o.x,o.z,0,o.x,-1.18,1.27,.45,true),plate:o.plate});
   }
   // Secondary activity, timed to cross the aisle outside the training rounds.
@@ -357,29 +462,57 @@ export const ROUTES=[
     people.push(motor('suv',wine,-3.15,-9.88,0,-3.15,-6.27,1.11,.65));
     parked.splice(r.cars.length+1,1);
   }
-  if(i===25||i===59)people.push(walk(-3.78,-7.7,-3.78,-10.87,false,1.05,.3));
+  if(i===25||i===59||i===79)people.push(walk(-3.78,-7.7,-3.78,-10.87,false,1.05,.3));
   if(!street&&!r.uturn){
-    const s=(i%2?1:-1)*([33,49,52].includes(i)?-1:1);
+    const s=(i%2?1:-1)*([68,66,33,49,52].includes(i)?-1:1);
     people.push({...walk(s*9.29,-6.34,s*9.29,-2.72,false,1.02+(i%4)*.11),roam:true});
   }
+  // A second wave of passengers follows the first across the reversing line.
+  // Leave an empty interval after the group; no one spawns under the car.
+  if([11,16,19,26,36,46,55,60,66,72,80].includes(i+1)){
+    const first=people[0],s=Math.sign(first.x);
+    people.push(walk(first.x+s*.89,first.z,-s*3.8,first.z,false,1.54,.42));
+  }
+  if(!street&&!r.uturn){
+    const side=-Math.sign(people.find(o=>o.roam).x);
+    const z=i===60||i===75?-6.14:-1.19;
+    people.push({...walk(side*9.75,z,side*7.48,z,false,1.31),roam:true,verge:true});
+    if(i>=20)people.push({...walk(-side*7.7,-1.17,-side*9.84,-1.17,false,1.26),roam:true,verge:true});
+  }
+  // Stagger the group leaving the building until the backing driver can
+  // see them across the first row of parked cars.
+  if(r.venue&&r.uturn){
+    const delay={66:1.64,72:1.51,80:1.82}[i+1];
+    for(const o of people)o.delay+=delay;
+  }
   const lane=crossings[i+1],approachMetres=runUp[i+1]||0;
-  if(lane)people.push(...throughLane(lane,i));
+  if(lane)people.push(...throughLane(lane,i).map(o=>({...o,delay:['出库','倒出','接力'].includes(r.scene)?3.5:0})));
   const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
   const place=arrange(i,r,parked,fixtures,site);
   if(street){
     // Keep strolling shoppers on the two raised pavements, clear of the
     // roadside furniture. Both ends of the walk are beyond the playable road.
-    for(const z of [6.56,place.front-.73])actors.push({...walk(0,z,26,z),a:Math.PI/2,roam:true,footway:true});
+    for(const z of [6.56,place.front-.73]){
+      for(const x of [0,-7,7])actors.push({...walk(x,z,26*Math.sign(z),z),a:Math.sign(z)*Math.PI/2,roam:true,footway:true});
+    }
   }
-  const [kind,hx,hz,ha=0]=hazards[i];
+  const [kind,hx,hz,ha=0]=hazards[i]||[];
   const cones=[...(r.cones||[]),...(open?[]:[[-.86,-7.36],[.86,-7.36]])];
   if(kind==='cone')cones.push([hx,hz]);
-  else{
+  else if(kind){
     const [width,length]=sizes[kind];
     fixtures.push({kind,x:hx,z:hz,width,length,a:ha*rad});
   }
+  for(const [kind,x,z,degrees=0] of guards[i]){
+    if(kind==='cone')cones.push([x,z]);
+    else{
+      const [length,width]=sizes[kind];
+      fixtures.push({kind,x,z,width,length,a:degrees*rad});
+    }
+  }
   const mark=({mall:'B',old:'A',lot:'C',curb:'L',lift:'M'})[r.site]+String(i+101);
-  return {...r,pocket:!!pockets[i+1],approach:entries[i+1]?.[3]||0,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
+  const firstGear=entryGear||(approachMetres||r.setup?1:r.dir);
+  return {...r,firstGear,pocket:!!pockets[i+1],extraTurn:!!turnIns[i+1]&&!!entries[i+1],approach:turnIns[i+1]?.[3]||entries[i+1]?.[3]||0,street,posts,actors,mark,place,light:r.light||'day',number:String(i+1).padStart(2,'0'),paint:r.paint??1,parked,fixtures,bay,
     start:{x:sx-Math.sign(angle)*approachMetres,z:sz,a:heading*rad},cones,approachMetres,through:lane&&-Math.abs(lane)};
 });
 

@@ -416,6 +416,6 @@ export function pavement(route){
   for(const obj of [...route.parked,...route.fixtures])shadow(obj,obj.width,obj.length);
   for(const [x,z] of route.posts)shadow({x,z},.63,.79);
   for(const [x,z] of route.cones)shadow({x,z},.42,.42);
-  if(!route.street&&!route.uturn&&!route.race)for(const [x,z] of planters)shadow({x,z},1.3,3.97);
+  if(!route.street&&!route.uturn&&!route.race&&!route.through)for(const [x,z] of planters)shadow({x,z},1.3,3.97);
   return canvas;
 }

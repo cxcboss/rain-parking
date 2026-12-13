@@ -1,4 +1,4 @@
-import {el,button,icon} from './controls.js';
+import {backButton,el,button,icon} from './controls.js';
 import {touchDevice} from './display.js';
 import {PASS_SCORE} from './lot.js';
 import {STAGES,ROUTES} from './levels.js';
@@ -13,7 +13,7 @@ const active=(buttons,index)=>buttons.forEach((b,i)=>b.setAttribute('aria-presse
 
 // One modal with a separate draft for settings, and a filter per playlist.
 // Only starting a stage commits the playlist. Browsing never changes Next.
-export function menus({g,controls,feedback,read,save,close,play,start,home,setMode,garage,camera,view,find,volume,muted,edit}){
+export function menus({g,controls,feedback,read,save,bestScore,close,play,start,home,setMode,garage,camera,view,find,volume,muted,edit}){
   const dialog=el('stages'),grid=el('stageGrid');
   let screen='',racing=false,real=false,layout=read('layout',''),draft,vibrate,first=false,queued;
   let fromHome=false,filter='all',returnFocus=null;
@@ -38,7 +38,7 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     audio.innerHTML=icon(muted()?'mute':'sound');
     audio.setAttribute('aria-label',muted()?'打开声音':'静音');
   }
-  const back=button('stageHead','backMenu','关闭',icon('close'),'ghost',backOut);
+  backButton('stageHead','backMenu',backOut);
   const cameras=['跟车','驾驶位','俯视'].map((name,i)=>button('cameras','view'+i,name,
     icon(['camera','seat','above'][i])+name,'secondary',()=>{view(i);close()}));
   if(touchDevice())action('editPad','自定义按键','settings',()=>{
@@ -54,10 +54,30 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     real=!!i;describe();
   }));
   const filters=kinds.map(([key,label])=>button('sites','site-'+key,label,label,'secondary',()=>{
+    if(key===filter)return;
     filter=key;list();
   }));
   const entries=ROUTES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,'第 '+r.number+' 关',r.number,
     'secondary',()=>{close();play(i,true)},'stage'));
+  // Keep the grid natively scrollable, with quick jumps to each block.
+  const span=20,anchors=entries.filter((_,i)=>i%span===0);
+  const ranges=anchors.map((b,i)=>{
+    const last=entries[Math.min(entries.length-1,(i+1)*span-1)];
+    const label=b.textContent+'–'+last.textContent;
+    return button('ranges','jump'+b.textContent,'第 '+label+' 关',label,'ghost',()=>jump(i));
+  });
+  let group=-1;
+  function jump(i){
+    grid.scrollTop=anchors[i].offsetTop;
+    group=i;active(ranges,i);
+  }
+  grid.addEventListener('scroll',()=>{
+    if(screen!=='browse'||filter!=='all'||!dialog.open)return;
+    const middle=grid.scrollTop+grid.clientHeight/2;
+    let i=0;
+    while(i+1<anchors.length&&anchors[i+1].offsetTop<=middle)i++;
+    if(i!==group){group=i;active(ranges,i)}
+  },{passive:true});
   const resume=button('menuBottom','resume','继续游戏','继续游戏','primary',()=>{
     if(screen!=='layout'){backOut();return}
     apply(draft,vibrate);save('layout',layout);
@@ -92,8 +112,10 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
   function setup(onboarding){
     first=onboarding;draft=layout||'wheel';vibrate=feedback.enabled;real=controls.real;show('layout');
   }
+  const state=[];
   function list(){
-
+    el('ranges').hidden=filter!=='all';
+    group=0;active(ranges,0);
     filters.forEach((b,i)=>{
       const site=kinds[i][0];
       b.hidden=!STAGES.some(r=>matches(r,racing,site));
@@ -102,15 +124,19 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     let count=0,total=0;
     entries.forEach((b,i)=>{
       const r=STAGES[i];
-      b.classList.toggle('stage',!!r.race===racing);
-      b.hidden=!matches(r,racing,filter);
+      const hide=!matches(r,racing,filter);
+      if(b.hidden!==hide)b.hidden=hide;
       if(b.hidden)return;
-      const score=Number(read((controls.real?'real':'classic')+'.best.'+i,0));
+      const score=bestScore(i);
       const best=score>=PASS_SCORE?score:null;
       total++;if(best!==null)count++;
-      b.classList.toggle('passed',best!==null);
-      b.setAttribute('aria-current',String(g.index===i));
-      b.setAttribute('aria-label','第 '+r.number+' 关，'+r.place.label+(best!==null?'，最佳 '+best+' 分':''));
+      const current=g.index===i;
+      if(state[i]?.current!==current)b.setAttribute('aria-current',String(current));
+      if(state[i]?.best!==best){
+        b.classList.toggle('passed',best!==null);
+        b.setAttribute('aria-label','第 '+r.number+' 关，'+r.place.label+'，'+r.name+(best!==null?'，最佳 '+best+' 分':''));
+      }
+      state[i]={current,best};
     });
     grid.scrollTop=0;
     el('completed').textContent=count+' / '+total;
@@ -133,7 +159,8 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     resume.textContent=action;resume.setAttribute('aria-label',action);
   }
   function show(name){
-    if(screen==='pause'&&name!=='pause')returnFocus=document.activeElement;
+    // Touch in WebKit does not necessarily focus the button that was tapped.
+    if(screen==='pause'&&name!=='pause')returnFocus=el(name==='layout'?'setup':'browse');
     screen=name;dialog.dataset.view=name;
     const browse=name==='browse',pause=name==='pause';
     el('pauseBody').hidden=audio.hidden=!pause;el('layoutBody').hidden=name!=='layout';
@@ -141,21 +168,22 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     el('menuTitle').textContent=pause?'游戏暂停':browse?'选择关卡':first?'选择转向方式':'操作设置';
     el('roundName').textContent=(g.contest?'抢位 ':'第 ')+g.route.number+' 关  ·  '+g.route.place.label;
     el('roundState').textContent=g.spec.name+'  ·  '+(controls.real?'真实':'简易')+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+' 秒';
-    back.setAttribute('aria-label',pause?'继续游戏':'返回');
-    back.innerHTML=icon(pause||fromHome?'close':'left');
     if(browse)list();
     if(pause){active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
     resume.hidden=browse;
-    describe();
+    if(!browse)describe();
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
-    const focus=browse?(entries[g.index].hidden?entries.find(b=>!b.hidden):entries[g.index]):pause?(returnFocus||resume):options[+(draft==='buttons')];
+    const choice=entries[first?queued:g.index]||entries[g.index];
+    const focus=browse?(choice.hidden?entries.find(b=>!b.hidden):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
+    if(browse&&filter==='all')jump(Math.floor(entries.indexOf(focus)/span));
     if(pause)returnFocus=null;
     focus?.focus({preventScroll:true});
     if(browse)focus?.scrollIntoView?.({block:'nearest',inline:'nearest'});
   }
   function backOut(){
-    if(screen==='pause'||fromHome)close();
+    if(screen==='layout'&&first&&queued!==undefined){show('browse');first=false;return}
+    if(screen==='pause'||fromHome||el('results').open)close(first?'play':'pick');
     else show('pause');
   }
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(!e.isComposing)backOut()});
@@ -163,12 +191,11 @@ export function menus({g,controls,feedback,read,save,close,play,start,home,setMo
     const r=dialog.getBoundingClientRect();
     if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))backOut();
   });
-  list();
   return {
     backOut,commitFilter,next:()=>following(g.index,current()),
     needsSetup:()=>!layout&&(window.matchMedia?.('(pointer: coarse)').matches||window.navigator?.maxTouchPoints>0),
     welcome(index){queued=index;fromHome=true;setup(true)},
-    open(race,home,browse){
+    open(home,browse){
       racing=false;fromHome=home;filter=savedFilter(false);first=false;returnFocus=null;screen='';
       show(browse?'browse':'pause');
     }

@@ -1,6 +1,7 @@
 import {Mesh,M} from './mesh.js';
 import {LOT,PI,TAU,sin,cos,rnd} from './lot.js';
 import {sign} from './signs.js';
+import {panorama} from './regions.js';
 
 const iron=0x34414a,black=0x192326,steel=0x98abae,bronze=0xb69a6c,cream=0xeee7d0;
 const red=0xb83221,gold=0xf7b728,white=0xd8eff3,teal=0x278479;
@@ -174,7 +175,8 @@ function garage(m,r){
 // gantry. All decoration is outside the drivable bounds and walking strips.
 function horizon(m,r,s,random){
   const b=new Mesh(),lit=r.light==='night';
-  for(let i=-5;i<=5;i++){
+  if(r.venue)b.join(panorama(r,2*s),0,0,-1.91);
+  else for(let i=-5;i<=5;i++){
     const x=6.32*i,h=8+random()*22;
     b.block(x,h*.5,-5,6.24,h,6.2,[0x92a0a6,0xb2a59a,0x849094][(i+6)%3],M.CONCRETE);
     b.block(x,h+.36,-4.85,4,.86,3.51,iron);
@@ -200,7 +202,7 @@ function horizon(m,r,s,random){
   // carriageway in sky. Continue the quay railing beyond the playable block.
   if(r.street){
     b.block(0,-.014,1.565,61,.119,7.164,0x737870,M.CONCRETE);
-    for(let j=-5;j<=5;j++){
+    if(!r.venue)for(let j=-5;j<=5;j++){
       const x=6.32*j;
       b.block(x,1.587,-1.62,6.18,3.09,.47,iron);
       sign(b,[32,33,34,36,49,50][(j+5)%6],x,2.689,-1.351,5.868,.778);
@@ -340,7 +342,7 @@ function streets(m,r){
   for(const s of [-1,1]){
     const z=s>0?5.98:(r.place.front??LOT.front)-.15,a=s>0?PI:0;
     const local=new Mesh();
-    promenade(local,r,s);
+    if(!r.venue)promenade(local,r,s);
     m.join(local,0,.128,z+s*1.72,a);
     // Road studs, numbered spaces, drainage and kerb ramp warning tiles.
     for(let j=-5;j<=5;j++){
@@ -356,7 +358,7 @@ function streets(m,r){
       }
     }
     horizon(m,r,s,random);
-    if(r.place.prop==='quay'&&s===1)continue;
+    if(r.venue||r.place.prop==='quay'&&s===1)continue;
     const stores=new Mesh();
     for(let j=0;j<6;j++){
       if(j%2===0||!curb)awnings(stores,(j-2.5)*6,j,r.light==='night',curb);

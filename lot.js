@@ -181,8 +181,8 @@ export function inspect(q,turn,bay){
 function actor(spec,random){
   if(spec.cycle)spec=driver(spec,random);
   if(spec.footway){
-    const dir=random()<.5?1:-1;
-    spec={...spec,x:random()*18-9,toX:26*dir,a:dir*PI/2};
+    const dir=Math.sign(spec.toX);
+    spec={...spec,x:spec.x?spec.x+Math.sign(spec.x)*random()*3:random()*11-5.5,toX:26*dir,a:dir*PI/2};
   }
   // A person's footprint follows the feet. Turning the head or shoulders
   // in a tight space must not wedge two neighbours together.
@@ -463,7 +463,7 @@ export class Drive {
   }
   get deductions(){
     const {dx,dz,angle,wrong}=this.fit;
-    const extra=max(0,this.shifts-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
+    const extra=max(0,this.shifts-Number(!!this.route.extraTurn)-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
     const items=[['碰擦',this.damage]];
     if(this.state==='won'||this.state==='short'){
       const {over,edgeX,edgeZ}=this.fit;

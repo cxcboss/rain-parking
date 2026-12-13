@@ -18,8 +18,8 @@ try{
   const id=k=>p.locator('#'+k),tap=k=>id(k).tap(),box=k=>id(k).boundingBox();
   await p.goto(base+'#race');
   await id('stage01').waitFor();
-  assert.equal(await p.locator('.stage:visible').count(),60);
-  assert.equal(await id('completed').textContent(),'0 / 60');
+  assert.equal(await p.locator('.stage:visible').count(),80);
+  assert.equal(await id('completed').textContent(),'0 / 80');
   assert.equal(await p.locator('#rush, #raceTab').count(),0);
   await tap('stage01');
   const horn=await box('horn'),pin=await box('locate');

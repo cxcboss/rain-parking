@@ -46,11 +46,16 @@ try{
   await id('finish').click();
   assert.equal(await page.locator('#rush,#raceTab,#race15').count(),0);
   await id('pick').click();
-  assert.equal(await page.locator('.stage').count(),60);
+  assert.equal(await page.locator('.stage').count(),80);
   await id('stage03').click();await id('controls').waitFor();
   await page.keyboard.press('f');await id('beacon').waitFor();
   assert.equal(await id('beacon').textContent(),'C103');
   await shot('bay');
+  await id('levels').click();await id('browse').click();await id('jump61').click();
+  await id('stage80').click();await id('camera').click();
+  await page.keyboard.press('f');
+  await page.waitForFunction(()=>!document.querySelector('#beacon').hidden&&document.querySelector('#beacon').textContent==='C180');
+  await shot('summit');
   assert.deepEqual(errors,[]);
-  console.log('PASS',checks.length,'assets, 60 daily stages, WebGL, garage and target hint',url.href);
+  console.log('PASS',checks.length,'assets, 80 daily stages, WebGL, garage and target hint',url.href);
 }finally{await browser.close()}

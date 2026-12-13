@@ -95,7 +95,7 @@ async function run(name){
     const when=await p.evaluate(()=>Date.now()+1200);
     await p.clock.pauseAt(new Date(when));
     for(const mode of ['chase','seat']){
-      for(let i=0;i<60;i++){
+      for(let i=0;i<80;i++){
         await choose(i);
         if(mode==='seat'&&!i){await p.keyboard.press('c');await tick(60)}
         assert.equal(await p.locator('#cabin').isVisible(),mode==='seat');

@@ -1,3 +1,4 @@
+import {equipment} from './regions.js';
 // Street furniture and buildings are authored in a local frame, facing +Z.
 import {Mesh,M} from './mesh.js';
 import {sign} from './signs.js';
@@ -141,7 +142,8 @@ export function island(m,o,route){
   b.block(0,.087,0,w,.174,l,0xb2b1a8,M.CONCRETE);
   for(const d of [-1,1])b.block((w*.5-.043)*d,.176,0,.083,.03,l,yellow);
   const prop=new Mesh();
-  if(feature==='garden')planter(prop,w,l,+route.number);
+  if(route.venue&&feature===route.venue)equipment(prop,place,w,l);
+  else if(feature==='garden')planter(prop,w,l,+route.number);
   else if(feature==='cart')carts(prop,w,l);
   else if(feature==='bikes'){
     const n=Math.floor(w/.66);
@@ -246,7 +248,16 @@ export function sidewalk(m,r,s,z){
   const random=rnd(71+Number(r.number));
   const b=new Mesh();
   const x=Number(r.number)%2===1?-.83:.83;
-  if(prop==='stall'){
+  if(r.venue){
+    for(const x of [-7.8,6.8]){
+      const set=new Mesh();
+      equipment(set,r.place,3.1,1.86);
+      b.join(set,x,0,-.27);
+    }
+    for(const d of [-1,1])b.block(d*2.65,1.75,-.62,.094,3.5,.094,metal);
+    sign(b,124,0,2.86,-.56,5.46,1.35);
+    sign(b,54,0,1.89,-.56,3.17,.68);
+  }else if(prop==='stall'){
     for(let j=-3;j<=3;j++){
       const a=new Mesh();
       stall(a,2.722,1.793,j+5);

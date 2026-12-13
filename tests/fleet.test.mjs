@@ -38,7 +38,7 @@ test('all traffic families playable, with unique handling, motors, radar and hor
   assert.equal(motors.size,cars.length);assert.equal(tones.size,cars.length);
 });
 
-test('1125 car and stage combinations start clear and fit every target before moving traffic',()=>{
+test('1425 car and stage combinations start clear and fit every target before moving traffic',()=>{
   for(const [i,r] of STAGES.entries())for(const v of cars){
     const g=new Drive(i,rnd(34),v.id),label=v.id+' '+r.name;
     assert.ok(g.near.d>.008,label);
@@ -52,7 +52,7 @@ test('1125 car and stage combinations start clear and fit every target before mo
 });
 
 test('drive all 15 cars into a forward bay, a reverse bay with an NPC, and the first contested bay',()=>{
-  for(const v of cars)for(const i of [0,1,60]){
+  for(const v of cars)for(const i of [0,1,80]){
     const g=new Drive(i,rnd(342),v.id);
     if(i===1){g.honk();g.update(1.8)}
     for(let n=0;n<650&&g.fit.dz>g.speed*g.speed/(6.2*v.braking)+.018;n++)g.update(.02,{drive:i===1?-1:1});

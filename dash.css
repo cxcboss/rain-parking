@@ -203,7 +203,7 @@ button,input{font:inherit;color:inherit}
 :root{
   --night:#15191e;--ink:#171b1d;--panel:#191d21ed;--panel-faint:#171b20e6;--face:#272d32;
   --bay:#ffbd5e;--stage-on:#403427;--glass:#171b20fa;--menu-shade:#06090e8c;
-  --control-width:1320px;--menu-width:670px;--panel-width:clamp(312px,34cqw,408px);--sheet:clamp(316px,47cqh,452px);
+  --control-width:1320px;--menu-width:396px;--panel-width:clamp(312px,34cqw,408px);--sheet:clamp(316px,47cqh,452px);
   --column:clamp(44px,12cqw,72px);--stroke-strong:2px;--soft-shade:#0c1013bf;--scrim:#080a0e54;
   --seat-wheel:clamp(108px,min(34cqw,40cqh),352px);--seat-x:23%;--seat-note:calc(var(--safe-t) + var(--lg) + var(--s2));
   --color-alert:#ba4338;--color-power:#267860;
@@ -634,7 +634,7 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #menuTitle::before,#shopTitle::before{content:"";background:var(--bay);width:var(--accent-width);height:var(--s5);border-radius:var(--r-sm)}
 #carCount,#progressCount{font-size:var(--caption);color:var(--secondary);white-space:nowrap}
 #progressCount b{font-weight:600;color:var(--text);margin-left:var(--s1)}
-#backMenu,#carCount{margin-left:auto}
+#carCount{margin-left:auto}
 #stages[open]{gap:var(--row-gap);padding:var(--panel-pad);overflow:auto}
 #stages:not([data-view=browse]),#results{width:min(var(--compact),calc(100cqw - var(--s6)))}
 #stages[data-view=browse]{overflow:hidden}
@@ -700,7 +700,7 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #shopActions #finish{flex:2}
 @media(hover:hover) and (pointer:fine){
   dialog .control[data-key]::after{position:static;background:transparent;border-color:currentColor;color:inherit}
-  #backMenu[data-key]::after{display:grid}
+  dialog .control.back[data-key]::after{display:none}
   #angles .control{padding:0 var(--s2)}
   dialog .control:not(:disabled):hover{border-color:var(--secondary);opacity:.9}
 }
@@ -732,10 +732,27 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 @container (max-height:755px),(max-aspect-ratio:114/100){#outputSpec{display:none}}
 
 /* Pause and browse share one modal. Keep the action row outside the scroller. */
-#stages{--row-gap:var(--s3);--panel-pad:var(--s4);--stage-columns:10}
+#stages{--row-gap:var(--s3);--panel-pad:var(--s4);--stage-columns:5;--grid-gap:var(--s2)}
 #stages[open]{overflow:hidden}
 #stageHead{gap:var(--s2)}
-#stages #backMenu{margin-left:0}
+dialog .control.back{
+  gap:var(--s1);padding:0 var(--s2);font-size:var(--body);
+  color:var(--text);background:var(--plate);border-color:var(--separator)
+}
+dialog .back svg{width:var(--s4)}
+#resultHead{display:flex;align-items:center;flex:none;gap:var(--s3);padding:var(--panel-pad) var(--panel-pad) 0}
+#resultHead #roundTitle{min-width:0;overflow-wrap:anywhere}
+#results #recap{padding-top:var(--s3);min-height:0;overscroll-behavior:contain}
+#stages #menuTitle::before{display:none}
+#stages #menuTitle{font-size:var(--label);white-space:nowrap}
+#ranges{display:flex;flex:none;gap:var(--s1);min-width:0}
+#stages:not([data-view=browse]) #ranges{display:none}
+#ranges .control{border-radius:var(--r-sm);flex:1;min-width:var(--lg);padding:0;font-size:var(--caption)}
+#ranges .control[aria-pressed=true]{color:var(--select);background:var(--plate)}
+#stages[data-view=browse]{--row-gap:var(--s2)}
+#stages[data-view=browse] #stageGrid{position:relative;max-height:calc(4 * var(--lg) + 3 * var(--grid-gap));gap:var(--grid-gap);scroll-padding:0;scrollbar-width:thin;overflow-x:hidden}
+#stageGrid .stage{height:var(--lg)}
+
 #menuTitle{margin-right:auto}
 #stages:not([data-view=pause]) #stageHeadRotate{display:none}
 .rotate.control{padding:0 var(--s2);gap:var(--s1)}
@@ -758,7 +775,7 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 #stages #sites{overflow:auto;overscroll-behavior:contain;gap:0}
 #sites button[aria-pressed=true],#subtabs button[aria-pressed=true]{background:var(--tint);color:var(--select)}
 #stageGrid{display:grid;grid-template-columns:repeat(var(--stage-columns),minmax(0,1fr));gap:var(--s2);padding:0;align-content:start}
-#stageGrid .stage{min-width:var(--lg);padding:0;font-size:var(--label);height:clamp(var(--lg),7cqh,56px);border-color:transparent}
+#stageGrid .stage{min-width:var(--lg);padding:0;font-size:var(--label);border-color:transparent}
 #stageGrid .passed{color:var(--good)}
 #stageGrid button:focus-visible,#sites button:focus-visible,#layoutBody button:focus-visible,#pauseBody button:focus-visible,
 #choices button:focus-visible,#subtabs button:focus-visible{outline-offset:calc(-2 * var(--stroke-strong))}
@@ -767,10 +784,11 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
   #stageGrid .stage{height:var(--lg)}
 }
 @container (max-width:364px){
-  #stageHead{gap:var(--s1)}
+  #stageHead{gap:var(--s2)}
   #stageHeadRotate,#pauseActions button{padding:0 var(--s1);gap:var(--s1)}
   #pauseActions button{justify-content:center}
-  #stageGrid{gap:var(--s1)}
+  #stages{--grid-gap:var(--s1)}
+  #stages[data-view=browse]{padding-inline:var(--s2)}
   #sites button,#cameras button{font-size:var(--caption)}
   #cameras button svg{display:none}
   #progressCount span{display:none}
@@ -778,10 +796,15 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
 @container (max-height:520px) and (orientation:landscape){
   #stages{--row-gap:var(--s2);--panel-pad:var(--s2)}
   #stages:not([data-view=browse]){width:min(700px,calc(100cqw - var(--s6)))}
-  #stages[data-view=browse]{display:grid;grid-template-columns:var(--menu-left) 1fr;grid-template-rows:auto auto 1fr;--menu-left:clamp(152px,27cqw,204px);--stage-columns:5}
+  #stages[data-view=browse]{display:grid;grid-template-columns:var(--menu-left) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);--menu-left:136px;--stage-columns:5;--menu-width:480px;--grid-gap:var(--s1)}
   #stages[data-view=browse] #stageHead{grid-column:1/-1}
   #stages[data-view=browse] #sites{display:grid;grid-template-columns:repeat(2,1fr);gap:0;align-content:start;min-height:0}
-  #stages[data-view=browse] #stageGrid{grid-area:2/2/4/3}
+  #stages[data-view=browse] #stageGrid{grid-area:2/2}
+  #stages[data-view=browse] #ranges{grid-area:1/2}
+  #stages[data-view=browse]:has(#ranges:not([hidden])) #stageHead{grid-column:1}
+  #stages[data-view=browse]:has(#ranges:not([hidden])) #menuTitle{position:absolute;clip-path:inset(50%)}
+  #stages[data-view=browse] #progressCount span{display:none}
+  #stages[data-view=browse] #progressCount{margin-left:auto}
   #pauseActions{grid-template-columns:repeat(3,minmax(0,1fr))}
   #pauseActions button{justify-content:center;height:var(--lg);gap:var(--s2);padding:0 var(--s1)}
   #stages[data-view=pause]{display:grid;grid-template-columns:1fr 2fr;grid-template-rows:auto 1fr auto}
@@ -811,8 +834,18 @@ dialog :is(h1,p,#roundTitle,#progressCount,#pauseInfo,#specs,#carCount){user-sel
   #layouts .control>svg{width:var(--s6)}
   #layouts span svg{width:var(--s4);padding:0}
 }
-@container (max-height:520px) and (min-width:960px){
-  #stages[data-view=browse]{width:min(840px,calc(100% - var(--s6)));--stage-columns:10}
+@container (max-height:520px) and (orientation:landscape) and (max-width:444px){
+  #stages[data-view=browse]{--menu-left:96px}
+  #stages[data-view=browse] #progressCount{display:none}
+  #stages[data-view=browse] #sites button{font-size:var(--caption)}
+}
+
+@container (orientation:landscape) and (max-width:399px){
+  #stages[data-view=browse]{
+    --menu-left:calc(2 * var(--lg));--stage-columns:4;
+    width:calc(100cqw - var(--s4));max-width:none;padding-inline:var(--s1)
+  }
+  #stages[data-view=browse] #stageGrid{max-height:calc(5 * var(--lg) + 4 * var(--grid-gap))}
 }
 
 /* Driving: leave the top centre for sight lines. No persistent menu bar on touch. */
@@ -929,12 +962,16 @@ dialog:not([open]){display:none!important}
 #game.touch #controls #steer #horn.held{background:var(--bay)}
 #game.touch #controls #steer #horn.held svg{stroke:var(--ink)}
 
-/* Workshop: preview and a single scrolling list. Keep save/cancel in reach. */
+/* Workshop: anchor Back to the exposed preview, outside the scrolling sheet. */
 :root{--panel-width:clamp(356px,36cqw,448px);--sheet:clamp(316px,50cqh,500px)}
 #game.shopping #top{display:none}
 #shop[open]{--row-gap:var(--s3);--panel-pad:var(--s4);padding-right:max(var(--panel-pad),env(safe-area-inset-right))}
 #shopHead{flex-wrap:wrap;gap:var(--s2)}
 #shopTitle{margin:0;font-size:var(--title);line-height:1.3;font-weight:600}
+#shop #cancelShop{position:absolute;z-index:var(--z-sticky);top:var(--safe-t);left:calc(var(--panel-width) - 100cqw + var(--safe-l))}
+@container (max-aspect-ratio:114/100){
+  #shop #cancelShop{left:var(--safe-l);top:calc(var(--sheet) - 100cqh + var(--safe-t))}
+}
 #shop #specs{flex:1 1 56%;gap:0;min-width:0}
 #shop #modelName{font-size:var(--label);color:var(--text);margin-right:var(--s2);line-height:1.4}
 #shop #figures,#shop #outputSpec{margin-top:var(--s1)}
@@ -1079,8 +1116,13 @@ dialog:not([open]){display:none!important}
 }
 #padEditor{position:fixed;inset:0;margin:0;padding:0;background:transparent;color:var(--text);border:0;border-radius:0;overflow:hidden;width:100cqw;height:100cqh;max-width:none;max-height:none;overscroll-behavior:contain;touch-action:none}
 #padEditor::backdrop{background:var(--shadow)}
-#padBar{position:absolute;z-index:2;top:var(--safe-t);left:var(--safe-l);right:var(--safe-r);margin:auto;max-width:680px;display:flex;gap:var(--s1);align-items:center;padding:var(--s1);background:var(--panel);border-radius:var(--r-lg)}
+#padBar{position:absolute;z-index:var(--z-sticky);top:var(--safe-t);left:var(--safe-l);right:var(--safe-r);margin:0;max-width:680px;display:flex;gap:var(--s1);align-items:center;padding:var(--s1);background:var(--panel);border-radius:var(--r-lg)}
 #padBar button{padding:0 var(--s2)}
+@container (max-width:400px){
+  #padBar{left:var(--safe-t);right:var(--safe-t)}
+  #padBar button{padding:0 var(--s1)}
+  #padBar #padValue{flex-basis:4em;line-height:1.2}
+}
 #padValue{font-size:var(--caption);min-width:0;flex:0 0 6em;text-align:center}
 #padScale{height:var(--lg);margin:0;flex:1;min-width:0;cursor:pointer;accent-color:var(--color-accent);touch-action:auto}
 #padTargets button{position:absolute;touch-action:none;border:var(--stroke-strong) dashed var(--text-dim);border-radius:var(--r-lg);background:transparent;cursor:grab}

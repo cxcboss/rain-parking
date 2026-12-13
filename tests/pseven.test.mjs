@@ -62,7 +62,7 @@ function controls(i,real){
   }
   return out;
 }
-for(const real of [false,true])test('new P7 clears all 60 daily stages, '+(real?'automatic with P lock':'classic'),()=>{
+for(const real of [false,true])test('new P7 clears all 80 daily stages, '+(real?'automatic with P lock':'classic'),()=>{
   for(const [i,r] of ROUTES.entries()){
     const inputs=controls(i,real),g=new Drive(i,rnd(76132+i),'pseven');
     if(needsHorn(i))g.honk();

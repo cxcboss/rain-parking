@@ -5,6 +5,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 
 function destination(g,o){
   const random=g.random,side=sign(o.toX)||sign(o.x)||1;
+  if(o.verge)return {x:side*(abs(o.x)>8.5?7.49+random()*.44:9.3+random()*.63),z:o.sz-random()*.39};
   if(o.crossing){
     const sign=o.x>0?1:-1;
     return {x:sign*(abs(o.x)>7.2?4.9:8.2),z:o.sz+(random()-.5)*2.4};

@@ -1,6 +1,12 @@
 // One location per chapter beat. Replacement islands occupy real stall space.
 // Each floor plan specifies the side of the approach and how far it reaches.
 const venues={
+  runway:  ['星港航站楼','T3  到达层','旅客接驳区',0x146087,'#376c8d','runway'],
+  alpine:  ['松岭滑雪场','缆车下站','雪具租赁',0xd05031,'#6d8599','alpine'],
+  wind:    ['海岬风电港','海上风场','检修车道',0x10878e,'#387687','wind'],
+  tea:     ['南湾茶园','春茶工坊','新茶上市',0x648427,'#68734c','tea'],
+  circuit: ['赤沙赛车场','维修通道','进站限速',0xcd332b,'#964637','circuit'],
+  summit:  ['云顶天文台','观测平台','夜间观星',0x6756ab,'#565887','summit'],
   estate:  ['桂花里小区','北门  社区服务','礼让邻里',0x16706a,'#467472','bikes'],
   campus:  ['青禾学园','文体中心','放学慢行',0xbd6626,'#a47843','garden'],
   parcel:  ['云仓驿站','快递转运中心','装卸区慢行',0x2869a3,'#41668b','cargo'],
@@ -48,7 +54,7 @@ const chapters=[
 ].join(' ').split(' ');
 const palette=[0xd8d8d4,0x423b48,0x376384,0x9caeb1,0x7d1b2e,0xeae0d2,0x454b56,0x577168,0xb38460,0x95b9bb,0x9eac8e,0xc7becf];
 export function arrange(i,route,parked,fixtures,site){
-  const key=route.race?.venue||chapters[i],n=i+1;
+  const key=route.race?.venue||route.venue||chapters[i],n=i+1;
   const [label,title,line,accent,floor,prop]=venues[key];
   const place={...site,label,title,line,accent,floor,prop,key};
   for(const [j,car] of parked.entries()){
@@ -94,10 +100,10 @@ export function arrange(i,route,parked,fixtures,site){
     for(const car of [a,b])if(car)parked.splice(parked.indexOf(car),1);
   }
   // On long approaches break up the opposite row with a hall or loading dock.
-  const pair=[2,3,5,7,12,14,15,21,23,25,27,29,30,32,37,39,40,41,44,48,49,51,53,54,58,59].includes(n);
+  const pair=!!route.venue||[2,3,5,7,12,14,15,21,23,25,27,29,30,32,37,39,40,41,44,48,49,51,53,54,58,59].includes(n);
   island(-1,side*(pair?4.81:3.26),prop,pair?2:1);
-  if(n%3!==1||n===1){
-    const near=route.site==='mall'?'cart':route.site==='old'?(n%2?'cargo':'bikes'):route.site==='lift'?'controls':prop;
+  if(route.venue||n%3!==1||n===1){
+    const near=route.venue?prop:route.site==='mall'?'cart':route.site==='old'?(n%2?'cargo':'bikes'):route.site==='lift'?'controls':prop;
     island(1,-side*6.31,near,n%4===1?2:1);
   }
   if(n%4===3||n%5===0)island(-1,-side*6.4,route.site==='mall'?'lobby':prop,n%5===0?2:1);

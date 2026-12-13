@@ -1,7 +1,7 @@
 import {point} from './display.js';
 import {clip} from './lot.js';
 import {cars,vehicle,METRES} from './vehicles.js';
-import {button,el,icon,input} from './controls.js';
+import {backButton,button,el,icon,input} from './controls.js';
 
 const colors=['#f3891a','#faf8e9','#171d25','#e73435','#2365bc','#759d89','#d090ab','#9486b8','#e9ca3e','#81878a','#13969a','#466ba2','#6b373d','#5a5047','#cfb28b'];
 const names=['落日橙','珍珠白','曜石黑','朱砂红','海湾蓝','松石绿','樱花粉','雾紫','柠檬黄','钛灰','海湾青','雾霾蓝','酒红','可可棕','香槟金'];
@@ -46,7 +46,7 @@ export function garage(read,save,onPreview,close,audition){
   const spin=inspection(el('orbit'),view,()=>onPreview(config,false,view,true));
   const groups=[['tabmodel','选车',-1],['looks','搭配',-2],['exterior','外观',0],['interior','内饰',6]].map(([id,title,i])=>
     button('tabs',id,title,title,'secondary',()=>select(i)));
-  button('shopActions','cancelShop','取消','取消','secondary',()=>close(false));
+  backButton('shop','cancelShop',()=>close(false));
   button('shopActions','finish','保存','保存','primary',()=>close(true));
   const tabs=panels.map(([key,title],i)=>button('subtabs','tab'+key,title,title,'secondary',()=>select(i)));
   button('angles','before','向左旋转',icon('left'),'ghost',()=>spin.step(-1));
