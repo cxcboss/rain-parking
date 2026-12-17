@@ -30,8 +30,18 @@ try{
   await tap('levels');await tap('view1');
   for(const [width,height] of [[568,320],[844,390],[320,568],[390,844]]){
     await p.setViewportSize({width,height});await tick(100);
+    // Native resize delivery can trail the simulated clock. Inspect the
+    // button only once the cabin has actually painted the new viewport.
+    await p.waitForFunction(([w,h])=>{
+      const canvas=document.getElementById('cabin');
+      return canvas.width*h===canvas.height*w;
+    },[width,height]);
     const button=await id('feed').boundingBox();
-    assert.ok(button.y+button.height<=height&&button.height>=44,JSON.stringify(button));
+    assert.ok(button.y>=0&&button.x>=0&&button.x+button.width<=width&&button.y+button.height<=height&&button.height>=44,JSON.stringify(button));
+    assert.ok(await id('feed').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
+    }));
     await tap('feed');await tick(80);await shot('feed-'+width);
   }
   await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+800)));
