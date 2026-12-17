@@ -82,7 +82,7 @@ export function menus({g,progress,controls,feedback,read,save,bestScore,close,pl
     },'job');
   }
   const entries=ROUTES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,level(r.number),r.number,
-    'secondary',()=>{close();play(i,true)},'stage'));
+    'secondary',()=>{if(progress.canPlay(i)){close();play(i,true)}},'stage'));
   // Keep the grid natively scrollable, with quick jumps to each block.
   const span=20,anchors=entries.filter((_,i)=>i%span===0);
   const ranges=anchors.map((b,i)=>{
@@ -137,12 +137,14 @@ export function menus({g,progress,controls,feedback,read,save,bestScore,close,pl
     el('ranges').hidden=filter!=='all'&&filter!=='yard';
     const yard=filter==='yard',daily=filter==='daily',today=progress.daily();
     grid.classList.toggle('specialList',yard||daily);
-    briefing.hidden=!yard&&!daily;
+    const noMatch=!yard&&!daily&&!ROUTES.some((r,i)=>matches(r,false,filter)&&progress.canPlay(i));
+    briefing.hidden=!yard&&!daily&&!noMatch;
+    if(noMatch)briefing.textContent=say('按关号依次通过，满 60 分开下一关','Pass levels in order. Score 60 to unlock the next.');
     groups.forEach(b=>b.hidden=!yard);ranges.forEach(b=>b.hidden=yard);
     active(groups,section);
     if(yard){
       if(!YARDS[0].start){briefing.textContent=say('正在打开场地…','Loading depot…');loadJobs()}
-      else briefing.textContent=YARDS[section*groupSize].place.label+say(' · 依次过关解锁下一站',' · Clear stops in order');
+      else briefing.textContent=YARDS[section*groupSize].place.label+say(' · 60 分解锁下一站',' · Score 60 to advance');
     }
     if(daily)briefing.textContent=say('今日三停 · 每关达 85 分另得 5 金币','Daily trio · 85+ earns 5 extra coins per stop');
     group=0;active(ranges,0);
@@ -171,6 +173,12 @@ export function menus({g,progress,controls,feedback,read,save,bestScore,close,pl
       const hide=daily?!today.indices.includes(i):!matches(r,racing,filter);
       if(b.hidden!==hide)b.hidden=hide;
       if(b.hidden)return;
+      const locked=!progress.canPlay(i);
+      const rule=locked?say('先依次通过前 '+i+' 关，及格线 60 分','Clear levels 1–'+i+' in order with 60+ points'):'';
+      if(state[i]?.locked!==locked){
+        b.disabled=locked;
+        b.title=rule;
+      }
       const score=bestScore(i);
       const best=score>=PASS_SCORE?score:null;
       total++;if(daily?today.done.includes(i):best!==null)count++;
@@ -178,17 +186,19 @@ export function menus({g,progress,controls,feedback,read,save,bestScore,close,pl
       const gold=currentBest>=90;
       b.classList.toggle('earned',currentBest>0&&!daily);
       b.classList.toggle('gold',gold&&!daily);
-      if(state[i]?.daily!==daily||daily)b.textContent=daily?r.number+' · '+r.name+(today.done.includes(i)?'  ✓': '  +5'):r.number;
+      if(state[i]?.daily!==daily||daily)b.textContent=daily?r.number+' · '+r.name+(locked?say(' · 先过第 '+i+' 关',' · Clear '+i+' first'):today.done.includes(i)?'  ✓': '  +5'):r.number;
       if(daily)b.style.order=String(today.indices.indexOf(i)+1);
       else if(state[i]?.daily)b.style.order='';
       const current=g.index===i;
       if(state[i]?.current!==current)b.setAttribute('aria-current',String(current));
-      if(state[i]?.currentBest!==currentBest||state[i]?.best!==best||state[i]?.daily!==daily||daily){
+      if(state[i]?.locked!==locked||state[i]?.currentBest!==currentBest||state[i]?.best!==best||state[i]?.daily!==daily||daily){
         b.classList.toggle('passed',daily?today.done.includes(i):best!==null);
-        b.setAttribute('aria-label',level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',', this season '+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):''));
+        b.setAttribute('aria-label',level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',', this season '+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):'')+(rule?' · '+rule:''));
       }
-      state[i]={current,best,daily,currentBest};
+      state[i]={current,best,daily,currentBest,locked};
     });
+    el('menuTitle').textContent=yard?say('特种挑战','Special'):daily?say('今日三停','Daily trio'):
+      say('60 分开下一关','60+ to unlock');
     grid.scrollTop=0;
     el('completed').textContent=count+' / '+total;
   }
@@ -224,8 +234,8 @@ export function menus({g,progress,controls,feedback,read,save,bestScore,close,pl
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
     const choice=entries[g.index]||jobs[g.index-STAGES.length];
-    const focus=browse?(!choice||choice.hidden?(filter==='yard'?jobs.find(b=>!b.hidden&&!b.disabled)||groups[section]:entries.find(b=>!b.hidden)):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
-    if(browse&&filter==='all')jump(Math.floor(entries.indexOf(focus)/span));
+    const focus=browse?(!choice||choice.hidden||choice.disabled?(filter==='yard'?jobs.find(b=>!b.hidden&&!b.disabled)||groups[section]:entries.find(b=>!b.hidden&&!b.disabled)||el('site-all')):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
+    if(browse&&filter==='all'&&entries.includes(focus))jump(Math.floor(entries.indexOf(focus)/span));
     if(pause)returnFocus=null;
     focus?.focus({preventScroll:true});
     if(browse)focus?.scrollIntoView?.({block:'nearest',inline:'nearest'});
@@ -242,12 +252,18 @@ export function menus({g,progress,controls,feedback,read,save,bestScore,close,pl
   return {
     paintSound,backOut,commitFilter,
     next(){
-      if(g.route.yard)return (g.index-STAGES.length)%groupSize===groupSize-1?-1:g.index+1;
-      if(current()==='daily'){
+      if(g.route.yard)return (g.index-STAGES.length)%groupSize===groupSize-1||!progress.canPlay(g.index+1)?-1:g.index+1;
+      const site=current();
+      if(site==='daily'){
         const {indices,done}=progress.daily();
-        return indices.find(i=>i!==g.index&&!done.includes(i))??-1;
+        const task=indices.find(i=>i!==g.index&&!done.includes(i)&&progress.canPlay(i));
+        if(task!==undefined)return task;
       }
-      return following(g.index,current());
+      // A filtered playlist may point past the next locked stop. Offer
+      // the adjoining campaign level instead of jumping over the gap.
+      const match=following(g.index,site);
+      if(progress.canPlay(match))return match;
+      return ROUTES[g.index+1]&&progress.canPlay(g.index+1)?g.index+1:-1;
     },
     open(home,browse,list){
       section=g.route.yard?Math.floor((g.index-STAGES.length)/groupSize):0;

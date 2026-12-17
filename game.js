@@ -32,30 +32,19 @@ const legacy=Number(read('stage','0'));
 const saved=Number(read('dailyStage',legacy<60?legacy:0));
 const progress=career(read,save);
 
-const selected=Number.isInteger(saved)&&ROUTES[saved]?saved:0;
+const selected=progress.resume(saved);
 const g=new Drive(selected,Math.random,progress.model),sound=new Sound(read('mute','0')==='1');
 let scene,art,shown=false,last=0,lastDraw=0,paused=false,prepared=false,loaded=false,beforeResult=null;
 let primedAt=0,stable=0,beganDrawing=0,slowStart=false,sizePending=false;
 let atHome=true,drivingView=0,opening=0,scheduled=false,arrival=0;
 let background=false,resultSleep;
-const bestKey=(i,mode='classic')=>mode+(i<60?'.best.':'.daily.best.')+i;
-const scores=new Map();
-function bestScore(i){
-  if(PLAYABLE[i]?.yard)return progress.best(i);
-  const key=bestKey(i);
-  // Count each stage once, keeping the higher score from either legacy save.
-  if(!scores.has(key)){
-    const best=max(Number(read(key,'0'))||0,Number(read(bestKey(i,'real'),'0'))||0);
-    scores.set(key,clip(best,0,103));
-  }
-  return scores.get(key);
-}
-const converted=progress.convert(ROUTES.map((_,i)=>bestScore(i)),
+const {bestScore}=progress;
+const converted=progress.convert(
   ['vehicle','car','dailyStage','stage'].some(key=>read(key,null)!==null));
 if(read('vehicle',null)&&progress.model!==read('vehicle'))save('vehicle',progress.model);
 window.addEventListener('storage',e=>{
   if(e.key&&!e.key.startsWith(storeKey))return;
-  scores.clear();progress.reload();
+  progress.reload();
   if(atHome&&prepared)refreshHome();
 });
 const playSound=()=>sound.activate();
@@ -81,6 +70,7 @@ const menu=menus({g,progress,controls,feedback,read,save,bestScore,close:closeSt
     else {if(selected)menu.commitFilter(index);restart(index)}
   },home:()=>{enterHome();home.focus()}});
 function requestStart(index){
+  if(!progress.canPlay(index??g.index))index=progress.resume(-1);
   display.enter();
   menu.commitFilter(index);launch();
   if(index!==undefined)restart(index);else introduce();
@@ -303,7 +293,7 @@ dialog.addEventListener('cancel',ev=>{
   if(!ev.isComposing)resultHome();
 });
 function restart(index=g.index){
-  if(!prepared||PLAYABLE[index].yard&&progress.freightLock(index))return;
+  if(!prepared||!progress.canPlay(index))return;
   const switching=!!g.route.yard!==!!PLAYABLE[index].yard;
   if(shown&&sound.ctx){
     clearTimeout(resultSleep);
@@ -499,10 +489,6 @@ function complete(){
     }
   }
   el('reward').hidden=!pass;setText(el('reward'),detail.join(' · '));
-  if(pass&&score>best&&!g.route.yard){
-    const key=bestKey(g.index);
-    save(key,score);scores.set(key,score);
-  }
   const scored=pass||g.state==='short';
   dialog.dataset.result=pass?'won':'fail';
   const title=pass?(g.points===100?say('满分入库','Perfect park!'):score>best&&best?say('刷新纪录','New best!'):say('顺利过关','Nicely parked!')):
@@ -614,7 +600,9 @@ function recover(){
 }
 const welcome=el('returning');
 function welcomeBack(){
-  el('rebate').textContent=say('按 '+converted.count+' 关历史最高分补发 ','Best scores from '+converted.count+' levels · ')+converted.coins+say(' 金币',' coins');
+  const {count,coins}=converted;
+  const history=count===1?'Best score from 1 level':count?'Best scores from '+count+' levels':'No previous clears';
+  el('rebate').textContent=say('按 '+count+' 关历史最高分补发 '+coins+' 金币',history+' · '+coins+' coins');
   const done=()=>{welcome.close();openLink()};
   button('returning','takeKeys',say('收下钥匙','Take the keys'),say('行吧，先开这辆！','I’ll take the keys!'),'primary',done);
   welcome.addEventListener('cancel',e=>{e.preventDefault();done()});
@@ -645,6 +633,7 @@ function firstPaint(dt){
   if(!scene.isLite)window.requestIdleCallback?.(()=>{
     if(atHome&&!shop.open&&!stages.open&&!background&&!scene.isLite)scene.layout(g.route,g.traffic);
   });
+  host?.ready?.();
   if(converted)welcomeBack();else openLink();
 }
 function openLink(){
@@ -707,6 +696,7 @@ async function init(){
   enterHome()
 }
 init().catch(error=>{
+  host?.ready?.();
   console.warn(say('加载失败','Couldn’t load game'),error);
   const loading=el('loading');loading.textContent=say('加载失败','Couldn’t load game');
   button('loading','reload',say('重新加载','Reload game'),say('重试','Retry'),'primary',()=>location.reload());

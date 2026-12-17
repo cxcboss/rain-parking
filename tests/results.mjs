@@ -68,7 +68,7 @@ try{
   await tap('repeat');await tick(100);
   assert.equal(await park(3580),100);await check('perfect');
   await tap('backResult');await id('play').waitFor();
-  assert.equal(await read('wins'),'1');
+  assert.equal(await read('wins'),'48');
   // A WebView can stay physically upright during a landscape game.
   await p.setViewportSize({width:320,height:568});await tick(150);
   await tap('homeToolsRotate');await tick(150);

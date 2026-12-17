@@ -2,6 +2,7 @@ import {say} from './language.js';
 import {ROUTES,STAGES,PLAYABLE} from './levels.js';
 import {groupSize} from './freight.js';
 import {vehicle} from './vehicles.js';
+import {PASS_SCORE} from './lot.js';
 
 // Ownership is earned only in the new career. Legacy scores, including
 // those earned on replaced layouts, stay available as personal records.
@@ -28,25 +29,38 @@ export function challenges(date=new Date()){
   return pools.map((pool,i)=>pool[(day+i*3)%pool.length]);
 }
 export function career(read,save,now=()=>new Date()){
-  let data;
+  let data,records,cleared;
+  // Both pre-career save modes count for level access. Keep isolated
+  // personal bests, but never let one bypass a gap in the campaign.
+  const bestKey=(i,mode='classic')=>mode+(i<60?'.best.':'.daily.best.')+i;
+  const bestScore=i=>Math.max(records[i]||0,data.scores[i]||0);
+  function advance(){
+    while(cleared<ROUTES.length&&bestScore(cleared)>=PASS_SCORE)cleared++;
+  }
   function reload(){
     let v;
     try{v=JSON.parse(read('career.v1','{}'))}catch{}
     const scores={};
     for(const [i,n] of Object.entries(v?.scores||{})){
-      if(Number.isInteger(n)&&n>=60&&n<=103&&PLAYABLE[i]&&!PLAYABLE[i].race)scores[i]=n;
+      if(Number.isInteger(n)&&n>=PASS_SCORE&&n<=(PLAYABLE[i]?.yard?100:103)&&PLAYABLE[i]&&!PLAYABLE[i].race)scores[i]=n;
     }
     data={converted:v?.converted===true,lessons:(v?.lessons|0)&3,scores,paid:v?.paid&&typeof v.paid==='object'?v.paid:{},owned:Array.isArray(v?.owned)?v.owned:[],coins:Number.isSafeInteger(v?.coins)?Math.max(0,v.coins):0,
       day:v?.day,bonuses:Array.isArray(v?.bonuses)?v.bonuses:[]};
+    const readBest=key=>{
+      const n=Number(read(key,'0'));
+      return Number.isInteger(n)&&n>=PASS_SCORE&&n<=103?n:0;
+    };
+    records=ROUTES.map((r,i)=>Math.max(readBest(bestKey(i)),readBest(bestKey(i,'real'))));
+    cleared=0;advance();
   }
   reload();
   const persist=()=>save('career.v1',JSON.stringify(data));
   // Reimburse one best per daily stop, without reissuing cars or letting
   // a replay earn the same money twice. Commit marker and balance together.
-  function convert(scores,played){
+  function convert(played=false){
     if(data.converted)return;
     let coins=0,count=0;
-    for(const [i,score] of scores.entries()){
+    for(const [i,score] of records.entries()){
       if(!ROUTES[i]||!Number.isFinite(score)||score<60)continue;
       const prior=data.paid[i]||0,amount=valueFor(score);
       coins+=Math.max(0,amount-prior);data.paid[i]=Math.max(prior,amount);count++;
@@ -74,12 +88,20 @@ export function career(read,save,now=()=>new Date()){
     return base+(kind?say(' 或 ',' or ')+labels[kind]+' '+n[kind]+'/'+alt:'');
   }
   function freightLock(i){
+    if(!PLAYABLE[i]?.yard)return say('未开放','Locked');
     const slot=i-STAGES.length;
-    if(slot%groupSize===0){
-      const needed=[2,4,6,8][slot/groupSize],wins=counts().clear;
-      return wins>=needed?'':say('日常通关 ','Clear ')+wins+'/'+needed;
-    }
-    return data.scores[i-1]?'':say('先通过第 '+PLAYABLE[i-1].number+' 关','Clear level '+PLAYABLE[i-1].number);
+    const first=i-slot%groupSize,needed=2*(1+Math.floor(slot/groupSize));
+    const wins=Math.min(cleared,counts().clear);
+    if(wins<needed)return say('本期日常 ','This season ')+wins+'/'+needed;
+    for(let k=first;k<i;k++)if(!data.scores[k])
+      return say('先通过第 '+PLAYABLE[k].number+' 关','Clear level '+PLAYABLE[k].number);
+    return '';
+  }
+  function canPlay(i){
+    return Number.isInteger(i)&&i>=0&&(i<ROUTES.length?i<=cleared:!freightLock(i));
+  }
+  function resume(i){
+    return ROUTES[i]&&canPlay(i)?i:Math.min(cleared,ROUTES.length-1);
   }
   function price(k,v){
     if(data.owned.includes(k+v))return 0;
@@ -100,8 +122,8 @@ export function career(read,save,now=()=>new Date()){
     return {day,indices:challenges(date),done:day===data.day?data.bonuses:[]};
   }
   function record(i,score,extra=0,clean=false){
-    if(!Number.isInteger(score)||score<60||score>103||!Number.isInteger(extra)||extra<0||extra>3||score-extra>100||score-extra<60||!PLAYABLE[i]||PLAYABLE[i].race||
-      (PLAYABLE[i].yard&&freightLock(i)))return null;
+    if(!canPlay(i)||!Number.isInteger(score)||!Number.isInteger(extra)||extra<0||extra>3||
+      score-extra>100||score-extra<PASS_SCORE||(PLAYABLE[i].yard&&extra))return null;
     const old=data.scores[i]||0,prior=counts(),{day,indices,done}=daily();
     const bonus=score>=85&&indices.includes(i)&&!done.includes(i)?5:0;
     const payment=valueFor(score-extra)+extra;
@@ -111,7 +133,11 @@ export function career(read,save,now=()=>new Date()){
     if(bonus){data.day=day;data.bonuses=[...done,i]}
     const before=data.lessons;
     if(clean&&i<2)data.lessons|=1<<i;
-    data.coins+=earned;data.scores[i]=Math.max(old,score);persist();
+    const best=bestScore(i);
+    data.coins+=earned;data.scores[i]=Math.max(old,score);advance();persist();
+    if(ROUTES[i]&&score>best){
+      records[i]=score;save(bestKey(i),score);
+    }
     const after=counts();
     const unlocked=Object.keys(rules).filter(id=>lock(id,prior)&&!lock(id,after)).map(id=>vehicle(id).name);
     if([2,4,6,8].includes(after.clear)&&prior.clear<after.clear)unlocked.push(PLAYABLE[STAGES.length+groupSize*(after.clear/2-1)].spec.name);
@@ -122,7 +148,7 @@ export function career(read,save,now=()=>new Date()){
     const n=counts(),id=Object.keys(rules).find(id=>lock(id,n));
     return id?say('再过 '+(rules[id][0]-n.clear)+' 关得 ','In '+(rules[id][0]-n.clear)+' clears · ')+vehicle(id).name:'';
   }
-  return {reload,convert,counts,next,lock,freightLock,price,cost,purchase,daily,record,
+  return {reload,convert,counts,next,lock,freightLock,canPlay,resume,bestScore,price,cost,purchase,daily,record,
     get key(){return data.lessons===3},best:i=>data.scores[i]||0,get coins(){return data.coins},
     get model(){const id=read('vehicle','sedan');return lock(id)?'sedan':id}};
 }

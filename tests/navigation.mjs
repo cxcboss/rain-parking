@@ -52,7 +52,14 @@ try{
     assert.ok(a.y>=grid.y-1&&b.y+b.height<=grid.y+grid.height+1&&b.x+b.width<=grid.x+grid.width+1,JSON.stringify({grid,a,b}));
   };
   await checkGrid();
+  assert.ok(await id('stage80').isDisabled());
+  assert.equal(await p.locator('.stage:enabled').count(),2);
   await back('backMenu');await focus('pick');
+  await p.evaluate(()=>{
+    const scores=Object.fromEntries(Array.from({length:79},(_,i)=>[i,70]));
+    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({converted:true,scores}));
+  });
+  await p.reload();await id('play').waitFor();
   await tap('pick');await tap('jump61');await tap('stage80');await id('right').waitFor();
   await id('levels').waitFor();
   await p.keyboard.down('Space');await p.waitForTimeout(180);await p.keyboard.up('Space');

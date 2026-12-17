@@ -9,20 +9,20 @@ import {groupSize,YARDS} from '../freight.js';
 import {install} from '../depots.js';
 import {paths} from './special.mjs';
 install();
-function profile(){
-  const store=new Map([['vehicle','gt']]);
+function profile(legacy={}){
+  const store=new Map([['vehicle','gt'],...Object.entries(legacy)]);
   let day=1;
   const open=()=>career((k,v)=>store.get(k)??v,(k,v)=>store.set(k,v),()=>new Date(2026,11,day));
   return {open,advance:()=>day++};
 }
 
 test('trial cars expire once, historical coins paid once, new career counts distinct stops',()=>{
-  const {open}=profile(),p=open();
+  const {open}=profile({'classic.best.0':100,'classic.best.1':90,'real.best.2':59,'real.best.3':60}),p=open();
   assert.equal(p.model,'sedan');
-  assert.deepEqual(p.convert([100,90,59,60],true),{coins:65,count:3});
+  assert.deepEqual(p.convert(true),{coins:65,count:3});
   assert.equal(p.counts().clear,0);
   const q=open();
-  assert.equal(q.convert([100],true),undefined);
+  assert.equal(q.convert(true),undefined);
   assert.equal(q.coins,65);
   assert.ok(q.lock('mini'));
   assert.equal(q.record(0,100).earned,0);
@@ -51,6 +51,7 @@ test('coin totals, rejected orders, shared accessories, once per day rewards',()
   assert.equal(p.purchase({model:'sedan',charm:5}),true);
   assert.equal(open().coins,11);
   assert.equal(p.cost({model:'mini',charm:5}),0);
+  for(let i=1;i<80;i++)p.record(i,60);
   const {indices}=p.daily();
   assert.equal(new Set(indices).size,3);
   for(const i of indices){
@@ -119,4 +120,47 @@ test('four independent job tracks, no skips, all 80 real vehicle paths fit, fini
     assert.ok(p.record(index,g.points).earned>0);
   }
   assert.equal(unique.size,80);assert.equal(open().counts().clear,8);
+});
+
+test('60 is inclusive, locked replays cannot score, and partial saves cannot jump gaps',()=>{
+  const {open}=profile(),p=open();
+  for(const i of [1,79,80,94,-1,1.5,undefined,NaN,STAGES.length+80]){
+    assert.equal(p.canPlay(i),false);
+    assert.equal(p.record(i,100),null);
+  }
+  assert.equal(p.record(0,59),null);
+  assert.equal(p.record(0,62,3),null);
+  assert.equal(open().canPlay(1),false);
+  assert.ok(p.record(0,60));
+  assert.equal(open().resume(77),1);
+  assert.equal(p.canPlay(2),false);
+  assert.ok(p.record(0,99));
+  assert.equal(open().canPlay(2),false);
+  assert.equal(open().canPlay(1),true);
+  assert.equal(p.coins,29);
+  const old=profile({'classic.best.0':59,'real.best.0':61,'classic.best.2':98,
+    'classic.best.3':'Infinity','classic.daily.best.79':91,'dailyStage':79});
+  const q=old.open();
+  assert.equal(q.resume(79),1);
+  assert.equal(q.bestScore(79),91);
+  assert.equal(q.record(2,99),null);
+  q.record(1,60);
+  assert.equal(old.open().resume(79),3);
+  assert.equal(q.canPlay(4),false);
+});
+
+test('every special group requires its own complete chain and its main campaign gate',()=>{
+  const scores={0:80,1:90,3:81,4:68,[STAGES.length+1]:90};
+  const {open}=profile({'career.v1':JSON.stringify({scores,converted:true})});
+  const p=open(),first=STAGES.length;
+  assert.equal(p.canPlay(first),true);
+  assert.equal(p.canPlay(first+2),false);
+  assert.equal(p.canPlay(first+20),false);
+  assert.equal(p.record(first,61,1),null);
+  assert.equal(p.record(first,59),null);
+  assert.ok(p.record(first,60));
+  assert.equal(open().canPlay(first+2),true);
+  assert.ok(p.record(2,60));
+  assert.equal(open().canPlay(first+20),true);
+  assert.equal(open().canPlay(first+21),false);
 });

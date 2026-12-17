@@ -2,7 +2,14 @@
 // Keep the game playable even if a content blocker prevents SDK startup.
 const portal=globalThis.parkingHost={
   locale:'en', device:null, active:false, sdk:null, sent:false,
-  muted:false,
+  muted:false, loaded:false, loading:false,
+  ready(){
+    this.loaded=true;
+    if(this.loading){
+      this.loading=false;
+      try{this.sdk.game.loadingStop?.()}catch{}
+    }
+  },
   settingsChanged(settings){
     portal.muted=!!settings?.muteAudio;
     portal.onMute?.(portal.muted);
@@ -27,6 +34,9 @@ const ready=new Promise(resolve=>{
       await sdk.init();
       if(sdk.environment==='disabled')return;
       portal.sdk=sdk;
+      if(!portal.loaded&&sdk.game.loadingStart&&sdk.game.loadingStop){
+        try{sdk.game.loadingStart();portal.loading=true}catch{}
+      }
       const info=sdk.user.systemInfo;
       portal.settingsChanged(sdk.game.settings);
       sdk.game.addSettingsChangeListener?.(portal.settingsChanged);

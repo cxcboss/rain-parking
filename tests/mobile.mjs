@@ -21,6 +21,7 @@ try{
   assert.equal(await p.locator('.stage:visible').count(),80);
   assert.equal(await id('completed').textContent(),'0 / 80');
   assert.equal(await p.locator('#rush, #raceTab').count(),0);
+  assert.equal(await p.locator('.stage:enabled').count(),1);
   await tap('stage01');
   const horn=await box('horn'),pin=await box('locate');
   assert.ok(pin.x<100&&horn.x>260);

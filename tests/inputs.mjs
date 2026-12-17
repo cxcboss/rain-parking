@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({channel:'chrome'});
 try{
   const p=await browser.newPage({viewport:{width:1280,height:720}});
+  await p.addInitScript(()=>{
+    const scores=Object.fromEntries(Array.from({length:59},(_,i)=>[i,75]));
+    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({converted:true,scores}));
+  });
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{

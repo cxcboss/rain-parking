@@ -39,10 +39,10 @@ try{
   await press('m');await press('g');await click('exterior');await click('tabplate');
   await id('customPlate').fill('粤B96528');await click('finish');
   assert.equal(await id('homePlate').textContent(),'粤B·96528');
-  await press('l');await click('stage09');await id('controls').waitFor();
-  assert.equal(await id('number').textContent(),'09');
+  await press('l');assert.ok(await id('stage09').isDisabled());await click('stage01');await id('controls').waitFor();
+  assert.equal(await id('number').textContent(),'01');
   await press('Escape');await click('homeLink');await id('home').waitFor();
-  assert.equal(await id('homeNumber').textContent(),'第 09 关');
+  assert.equal(await id('homeNumber').textContent(),'第 01 关');
   await click('pick');await click('stage01');
   await page.keyboard.down('w');await page.waitForTimeout(1220);await page.keyboard.up('w');
   await press('c');await press('Escape');await click('homeLink');

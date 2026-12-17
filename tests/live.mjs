@@ -22,6 +22,9 @@ try{
     expected.delete(res.url());
     checks.push(res.body().then(body=>body.equals(readFileSync(file))?null:file));
   });
+  // Install before the engine schedules its first frame, so the driving
+  // replay and the game loop use the same clock throughout.
+  await page.clock.install();
   const doc=await page.goto(url.href);
   assert.ok(doc.ok()&&await doc.text()===html,'Pages HTML is stale or unavailable');
   await page.locator('#game[aria-busy=false]').waitFor();
@@ -57,6 +60,23 @@ try{
   assert.equal(await page.locator('#rush,#raceTab,#race15').count(),0);
   await id('pick').click();
   assert.equal(await page.locator('.stage').count(),80);
+  assert.equal(await page.locator('.stage:enabled').count(),1);
+  assert.ok(await id('stage02').isDisabled()&&await id('stage80').isDisabled());
+  await id('site-daily').click();assert.equal(await page.locator('.stage:visible:enabled').count(),0);
+  await id('site-all').click();await id('stage01').click();
+  await id('controls').waitFor();
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+600)));
+  const tick=async ms=>{for(let n=ms;n>0;n-=240)await page.clock.fastForward(Math.min(n,240))};
+  await page.keyboard.down('w');await tick(3752);await page.keyboard.up('w');await tick(1800);
+  await id('next').waitFor();await id('choose').click();
+  assert.equal(await page.locator('.stage:enabled').count(),2);
+  await page.clock.resume();
+  // Isolated browser fixture for late-game assets, never supplied to public players.
+  await page.evaluate(()=>{
+    const scores=Object.fromEntries(Array.from({length:79},(_,i)=>[i,75]));
+    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({converted:true,scores}));
+  });
+  await page.reload();await id('pick').click();
   await id('stage03').click();await id('controls').waitFor();
   await page.keyboard.press('f');await id('beacon').waitFor();
   assert.equal(await id('beacon').textContent(),'C103');

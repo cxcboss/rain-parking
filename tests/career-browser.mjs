@@ -83,13 +83,16 @@ try{
   });
   await p.reload();await id('takeKeys').waitFor();await shot('returning');
   assert.match(await read('rebate'),/54 金币/);await tap('takeKeys');
-  assert.equal(await read('homeNumber'),'第 35 关');assert.match(await read('homeModel'),/卡罗拉/);
+  assert.equal(await read('homeNumber'),'第 02 关');assert.match(await read('homeModel'),/卡罗拉/);
   await p.reload();await id('play').waitFor();assert.equal(await read('wallet'),'54');
   assert.ok(!await id('returning').isVisible());
   assert.equal(await p.evaluate(()=>localStorage.getItem('citypark.v2.car')),'{"paint":144}');
   await tap('customize');await tap('model-gt');assert.ok(await id('finish').isDisabled());
-  await tap('cancelShop');await tap('pick');await tap('site-front');await tap('stage35');await shot('front');
-  assert.ok(!await id('handoff').isVisible());
+  await tap('cancelShop');await tap('pick');await tap('site-front');assert.ok(await id('stage35').isDisabled());
+  await tap('site-all');assert.ok(await id('stage80').isDisabled());
+  assert.match(await id('stage80').getAttribute('aria-label'),/最佳 90 分/);
+  await tap('stage02');await shot('resumed');
+  assert.ok(await id('handoff').isVisible());await tap('handoff');assert.ok(!await id('handoff').isVisible());
   assert.deepEqual(errors,[]);
   console.log('PASS',apple?'WebKit':'Chrome','trial conversion, driver points, tutorial, upgrade, job unlock and lazy loading');
 }finally{await browser.close()}

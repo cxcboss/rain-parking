@@ -1,56 +1,103 @@
-// Record the public controls at real game speed, with frame-accurate cuts.
-// Run after build.mjs with npm start serving the project.
+// Real-time driving, sampled frame by frame at 30 Hz. Neither the fixture
+// nor these recordings are part of the player build.
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import assert from 'node:assert/strict';
 import {sequence} from '../tests/routes.mjs';
+import {paths} from '../tests/special.mjs';
+import {STAGES} from '../levels.js';
 import {mkdirSync} from 'node:fs';
+
 const browser=await chromium.launch({channel:'chrome'});
-mkdirSync('crazygames/release',{recursive:true});
+const dir='crazygames/release',proof='output/launch/frames';
+mkdirSync(proof,{recursive:true});
+const cuts=[
+  // level, camera, in point (ms), frame count
+  [15,0,1060,111],
+  [35,1,10900,118],
+  [143,2,5900,96],
+  [122,0,1420,79],
+  [3,0,1800,127]
+];
 async function record(width,height,format){
-  const p=await browser.newPage({viewport:{width,height},locale:'en-US',reducedMotion:'reduce'});
-  p.on('pageerror',err=>console.log(err));
+  const p=await browser.newPage({viewport:{width,height},locale:'en-US',reducedMotion:'reduce',isMobile:height>width,hasTouch:height>width});
+  const errors=[];
+  p.on('pageerror',err=>errors.push(err.message));
+  p.setDefaultTimeout(12000);
   await p.route('https://sdk.crazygames.com/**',r=>r.abort());
+  await p.addInitScript(n=>{
+    const scores={};
+    for(let i=0;i<80;i++)scores[i]=85;
+    for(let i=0;i<80;i++)scores[n+i]=85;
+    localStorage.setItem('willitpark.cg.v1.career.v1',JSON.stringify({converted:true,scores}));
+    localStorage.setItem('willitpark.cg.v1.vehicle','gt');
+    localStorage.setItem('willitpark.cg.v1.layout','wheel');
+  },STAGES.length);
   await p.clock.install();
   await p.goto('http://127.0.0.1:8719/crazygames/dist/');
   await p.waitForSelector('[aria-busy=false]');
   await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+700)));
-  const click=id=>p.locator('#'+id).evaluate(b=>b.click());
-  const ff=spawn('ffmpeg',['-loglevel','error','-framerate','30','-f','image2pipe','-c:v','mjpeg','-i','-','-an','-c:v','libx264','-preset','fast','-crf','16','-pix_fmt','yuv420p','-movflags','+faststart','-y','crazygames/release/'+format+'.mp4'],{stdio:['pipe','ignore','inherit']});
-  await click('pick');
-  let current=0;
-  for(const [stage,view,start,duration] of [[3,0,540,5100],[65,1,550,4500],[11,0,3700,3000],[1,0,0,4900]]){
-    await click('stage'+String(stage).padStart(2,'0'));
-    while(current!==view){await p.keyboard.press('c');current=(current+1)%3}
-    await p.clock.fastForward(60);
-    let t=0,frame=0;
-    const held=new Set();
-    for(const [d,s,ms,horn] of sequence(stage-1)){
-      const keys=[d>0?'w':d<0?'s':'',s>0?'d':s<0?'a':''].filter(Boolean);
-      if(horn)await p.keyboard.press('h');
-      for(const k of held)if(!keys.includes(k)){await p.keyboard.up(k);held.delete(k)}
-      for(const k of keys)if(!held.has(k)){await p.keyboard.down(k);held.add(k)}
-      const end=Math.min(t+ms,start+duration);
-      while(t<end){
-        const target=Math.min(end,t+160,start+Math.round((frame+1)*1000/30));
-        await p.clock.fastForward(target-t);t=target;
-        if(t===start+Math.round((frame+1)*1000/30)){
-          const bytes=await p.screenshot({type:'jpeg',quality:94});
-          if(!ff.stdin.write(bytes))await once(ff.stdin,'drain');
-          frame++;
-        }
+  const click=id=>p.locator('#'+id).evaluate(b=>{if(b.disabled)throw Error(b.id+' disabled');b.click()});
+  const shot=()=>p.screenshot({type:'jpeg',quality:94});
+  const ff=spawn('ffmpeg',['-loglevel','error','-framerate','30','-f','image2pipe','-c:v','mjpeg','-i','-','-an','-c:v','libx264','-preset','fast','-crf','17','-maxrate','16M','-bufsize','24M','-pix_fmt','yuv420p','-movflags','+faststart','-y',dir+'/'+format+'.mp4'],{stdio:['pipe','ignore','inherit']});
+  const write=async buf=>{if(!ff.stdin.write(buf))await once(ff.stdin,'drain')};
+  const exit=once(ff,'exit');
+  try{
+    const cover=await p.request.get('http://127.0.0.1:8719/'+dir+'/'+format+'.jpg');
+    assert.equal(cover.status(),200);
+    const tab=await browser.newPage({viewport:{width,height}});
+    await tab.setContent('<style>body{margin:0}img{width:100%;height:100%}</style><img src="data:image/jpeg;base64,'+(await cover.body()).toString('base64')+'">');
+    const first=await tab.screenshot({type:'jpeg',quality:98});
+    await tab.close();
+    for(let n=0;n<9;n++)await write(first);
+    await click('pick');
+    for(const [stage,view,start,frames] of cuts){
+      if(stage>80){
+        await click('site-yard');await p.locator('#job81').waitFor({state:'attached'});
+        await click('fleet'+Math.floor((stage-81)/20));await click('job'+stage);
+      }else{
+        await click('site-all');await click('stage'+String(stage).padStart(2,'0'));
       }
-      if(t>=start+duration)break;
+      await p.clock.fastForward(60);await click('levels');await click('view'+view);
+      await p.clock.fastForward(100);
+      assert.equal(Number(await p.locator('#number').textContent()),stage);
+      const actions=stage<=80?sequence(stage-1):paths[stage-81].flatMap(([s,ms,d=-1])=>[...(s?[[0,s,800]]:[]),[d,s,ms],[0,0,1200]]);
+      let t=0,frame=0;
+      const held=new Set();
+      for(const [d,s,ms,horn] of actions){
+        const keys=[d>0?'w':d<0?'s':'',s>0?'d':s<0?'a':''].filter(Boolean);
+        if(horn)await p.keyboard.press('h');
+        for(const k of held)if(!keys.includes(k)){await p.keyboard.up(k);held.delete(k)}
+        for(const k of keys)if(!held.has(k)){await p.keyboard.down(k);held.add(k)}
+        const end=t+ms;
+        while(t<end&&frame<frames){
+          const time=start+Math.round((frame+1)*1000/30),target=Math.min(end,t+150,time);
+          await p.clock.fastForward(target-t);t=target;
+          if(t===time){
+            const bytes=await shot();
+            if([0,Math.floor(frames/2),frames-1].includes(frame)){
+              const {writeFileSync}=await import('node:fs');
+              writeFileSync(proof+'/'+format+'-'+stage+'-'+frame+'.jpg',bytes);
+            }
+            await write(bytes);frame++;
+          }
+        }
+        if(frame===frames)break;
+      }
+      for(const k of held)await p.keyboard.up(k);
+      assert.equal(frame,frames);
+      const result=await p.locator('#results').isVisible();
+      console.log(format,stage,frame,result?await p.locator('#headline').textContent():'driving');
+      if(stage!==3){
+        if(result)await click('choose');else{await click('levels');await click('browse')}
+      }
     }
-    for(const k of held)await p.keyboard.up(k);
-    const result=await p.locator('#results').isVisible();
-    console.log(format,stage,frame,result?await p.locator('#headline').textContent():'driving');
-    if(stage!==1){
-      if(result)await click('choose');else{await click('levels');await click('browse')}
-    }
-  }
-  ff.stdin.end();
-  const [status]=await once(ff,'exit');if(status)throw Error('ffmpeg '+status);
-  await p.close();
+    assert.deepEqual(errors,[]);
+  }finally{ff.stdin.end();await p.close()}
+  const [status]=await exit;assert.equal(status,0);
 }
-try{await record(1920,1080,'landscape');await record(1080,1620,'portrait')}finally{await browser.close()}
+try{
+  if(process.argv[2]!=='portrait')await record(1920,1080,'landscape');
+  if(process.argv[2]!=='landscape')await record(1080,1620,'portrait');
+}finally{await browser.close()}

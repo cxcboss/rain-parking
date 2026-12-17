@@ -73,7 +73,7 @@ try{
   assert.equal(await read('score'),'103 分');assert.match(await read('reward'),/驾驶位 \+3/);assert.ok(!await id('losses').isVisible());
   await p.clock.resume();await p.waitForTimeout(400);await snap('result');
   assert.equal(await read('backResult'),'返回主页');await click('backResult');
-  assert.equal(await read('wins'),'1');await id('play').waitFor();
+  assert.equal(await read('wins'),'48');await id('play').waitFor();
   assert.deepEqual(errors,[]);
   console.log(origin,name,'PASS automatic braking, perfect parking, result home');
 }finally{await browser.close()}

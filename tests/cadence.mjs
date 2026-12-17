@@ -1,5 +1,5 @@
 // Measure the actual game page in regular, foreground Chrome. No fake clock,
-// browser flags that unlock frame rate, injected game state or readPixels loop.
+// browser flags that unlock frame rate, injected engine state or readPixels loop.
 import {chromium} from 'playwright';
 import {sequence} from './routes.mjs';
 const base=process.env.BASE||'http://127.0.0.1:8719/';
@@ -9,6 +9,11 @@ try{
   const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:Number(process.env.DPR)||1});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
+  // Profile late stages with a saved campaign, without altering the renderer.
+  await p.addInitScript(prefix=>{
+    const scores=Object.fromEntries(Array.from({length:79},(_,i)=>[i,75]));
+    localStorage.setItem(prefix+'career.v1',JSON.stringify({converted:true,scores}));
+  },base.includes('/crazygames/')?'willitpark.cg.v1.':'citypark.v2.');
   await p.goto(base);
   await p.waitForSelector('#game[aria-busy=false]');
   await p.locator('#play').click();
