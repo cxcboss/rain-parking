@@ -1,3 +1,5 @@
+import {YARDS} from './freight.js';
+import {pullIn,approachLayout} from './approaches.js';
 import {say} from './language.js';
 import {contests} from './contest.js';
 import {arrange} from './places.js';
@@ -327,8 +329,7 @@ export const ROUTES=[
   {name:say('短前距','No Room Up Front'),site:'lift',scene:say('短前距','No Room Up Front'),goal:'倒入',limit:58,dir:-1,start:[2.35,-2.93,48],bay:[0,2.27,0,2.35,5.06],
     cars:[[-2.76,2.52,0,blue,'sedan'],[2.89,2.69,0,ink,'suv'],[5.64,2.62,0,wine,'mini']],
     fixtures:[['rail',2.5,-5.35,7.5,.22,0],['rail',-1.33,2.53,.16,4.9,0],['rail',1.33,2.53,.16,4.9,0]]},
-  {name:say('横穿巷口','Cross Traffic'),site:'lot',light:'night',scene:'晚市',goal:'倒入',limit:65,dir:-1,start:[-5.5,-3,-90],bay:[0,2.26,0,2.40,5.18],paint:.61,
-    cars:sides(2.94,'mini','trail'),actors:[walk(-1,-.74,4.4,-.74,false,1.1,1.3),motor('taxi',cream,6.7,-3.22,-90,1.6,-3.22,1.53,1.4,true)]},
+  pullIn(15),
   deadEnd(say('老楼深处','The Last Row'),'old',1,-1,'night',.5),
   {name:say('逆侧挤缝','Wrong Side of the Street'),site:'curb',light:'night',scene:'夜市开摊',goal:'侧方',limit:39,dir:-1,paint:.32,start:[-5.58,1.921,-90],bay:[0,4.28,-90,2.30,5.05],
     cars:[[-5.79,4.625,-90,ink,'trail'],[5.15,4.28,-90,pearl,'suv'],[9.46,4.26,-90,mint,'mini']],
@@ -345,7 +346,7 @@ export const ROUTES=[
     actors:[motor('taxi',cream,6.3,-2.9,-90,1.7,-2.9,1.03,1.22,true)]},
   challenge(say('空位交接','One Out, One In'),'mall','sweep',1,'day','出库'),
   rush(say('沿江车阵','River Rush'),'day',1,0,.83),
-  challenge(say('双车错位','Staggered Start'),'old','drift',1,'day','并排',.59,1),
+  pullIn(23),
   challenge(say('尾门探头','Watch the Tailgate'),'lot','hook',-1,'day','对倒',1,1),
   challenge(say('旧库斜位','Old Paint'),'old','diagonal',1,'night','横穿',.46,1),
   deadEnd(say('尽头夜市','Market at the End'),'lot',2,-1,'night',.64),
@@ -353,11 +354,11 @@ export const ROUTES=[
   rush(say('晚高峰插空','Rush Hour Gap'),'night',-1,1,.71,.12),
   challenge(say('前排越界','Nose Over the Line'),'mall','pivot',1,'day','突出',1,1),
   challenge(say('先让半个车身','Give Them Room'),'lift','cut',1,'day','顶车',1,1),
-  challenge(say('错位窄道','Narrow Passage'),'lot','weave',-1,'day','并排',.8,1),
+  pullIn(31),
   challenge(say('散场人潮','After the Show'),'mall','slant',-1,'night','散场',1,1),
   rush(say('便利店门口','Quick Stop'),'night',1,2,.52,-.05),
   challenge(say('右前方来车','From the Right'),'old','pull',1,'day','对倒',.46,1),
-  challenge(say('紧挨消防管','Mind the Pipes'),'old','slot',1,'day','消防',.31,1),
+  pullIn(35),
   deadEnd(say('地下街尽头','End of the Aisle'),'mall',3,1,'night',.79),
   challenge(say('先退后进','Back Up First'),'lift','zig',-1,'day','短距',1,2),
   rush(say('双黄线边','Double Yellow'),'day',-1,0,.35,-.09),
@@ -366,11 +367,11 @@ export const ROUTES=[
   challenge(say('斜列盲区','Blind Spot'),'lot','diagonal',-1,'day','看手机',.45,2),
   rush(say('无缝车流','Bumper to Bumper'),'night',1,1,0,.08),
   challenge(say('钢轨前的弯','Bend Before the Rails'),'lift','fold',1,'night','短距',.84,2),
-  challenge(say('压线双排','Boxed In'),'mall','blind',-1,'day','催促',.66,2),
+  pullIn(44),
   challenge(say('借位入库','Borrow a Spot'),'old','zag',1,'day','突出',.22,2),
   deadEnd(say('商场死胡同','Mall Dead End'),'mall',4,-1,'day',.5),
   rush(say('急客下车处','Quick Drop-off'),'night',-1,2,.26,.04),
-  challenge(say('小巷会车','Meet in the Alley'),'lot','slot',-1,'night','消防',.32,2),
+  pullIn(48),
   challenge(say('地库抢时间','Beat the Clock'),'mall','sweep',1,'night','接力',.37,3),
   challenge(say('夜市斜位','Night Market Slant'),'lot','slant',1,'night','散场',.32,3),
   challenge(say('托盘上回摆','On the Platform'),'lift','snake',1,'day','短距',.75,3),
@@ -380,7 +381,7 @@ export const ROUTES=[
   deadEnd(say('老楼最后一排','Last Space Left'),'old',5,1,'night',.21),
   challenge(say('单臂回旋','Tight Turn'),'lift','zag',-1,'night','压线',.58,3),
   rush(say('夜宵一条街','Midnight Snacks'),'night',-1,1,0,-.06),
-  challenge(say('柱下夹击','Pillar Pinch'),'mall','cut',-1,'night','顶车',.56,3),
+  pullIn(58),
   challenge(say('暗处回摆','Turn in the Dark'),'old','snake',-1,'night','突出',.16,3),
   deadEnd(say('终点在身后','Look Behind You'),'old',5,-1,'night',0),
   ...district('runway',
@@ -389,7 +390,7 @@ export const ROUTES=[
     challenge(say('行李车旁','Baggage Carts'),'lot','fold',-1,'dusk','短距',.76,2)),
   ...district('alpine',
     challenge(say('雪道交叉口','Ski Crossing'),'lot','slant',1,'day','横穿',.77,2),
-    challenge(say('雪具架背面','Behind the Rack'),'old','weave',1,'day','消防',.5,3),
+    pullIn(65),
     deadEnd(say('缆车末班','Last Lift'),'lot',3,-1,'dusk',.52)),
   ...district('wind',
     challenge(say('叶片装运区','Oversize Load'),'lot','pull',-1,'day','对倒',.45,2),
@@ -397,7 +398,7 @@ export const ROUTES=[
     challenge(say('检修车出库','Service Truck'),'old','sweep',-1,'night','出库',.39,3)),
   ...district('tea',
     challenge(say('茶棚盲弯','Blind Bend'),'lot','diagonal',1,'day','散场',.34,3),
-    challenge(say('卸茶让行','Tea Delivery'),'lot','zig',1,'day','短距',.3,3),
+    pullIn(71),
     deadEnd(say('尽头的茶坊','Tea House Turn'),'lot',4,1,'dusk',.25)),
   ...district('circuit',
     challenge(say('进站窄门','Pit Entry'),'lift','cut',1,'day','顶车',.88,3),
@@ -405,11 +406,12 @@ export const ROUTES=[
     challenge(say('轮胎墙回旋','Tire Wall'),'lot','snake',1,'dusk','突出',.62,3),
     challenge(say('夜赛交班','Night Shift'),'mall','hook',-1,'night','倒出',.43,3)),
   ...district('summit',
-    challenge(say('观星台错车','Passing at the Peak'),'lot','slot',1,'dusk','并排',.38,3),
+    pullIn(77),
     challenge(say('望远镜下','Under the Telescope'),'lot','slant',-1,'night','看手机',.31,3),
     challenge(say('升降台暗弯','Unlit Ramp'),'lift','zag',1,'night','短距',.28,3),
     deadEnd(say('星空下的终点','Under the Stars'),'lot',5,1,'night',0))
 ].map((r,i)=>{
+  if(r.pullIn)return approachLayout(r,arrange(i,r,[],[],sites[r.site]));
   const rad=Math.PI/180,[x,z,angle,w,l]=r.bay;
   const [sx,sz,heading,entryGear]=turnIns[i+1]||pockets[i+1]||entries[i+1]||r.start;
   const width=bayWidth(i+1,w);
@@ -517,5 +519,43 @@ export const ROUTES=[
     start:{x:sx-Math.sign(angle)*approachMetres,z:sz,a:heading*rad},cones,approachMetres,through:lane&&-Math.abs(lane)};
 });
 
+// Later districts demand a straighter finish. The angled challenges
+// require facing the arrow even in the first district.
+for(const [i,route] of ROUTES.entries()){
+  route.bay.maxAngle=i<10?8:i<30?7:i<60?6:5;
+  route.bay.maxOver=i<10?.24:i<30?.20:i<64?.18:.14;
+  route.headingsRequired=route.uturn||route.pullIn||i>=20;
+}
+
 export const RACES=contests(fleet,sites,arrange);
 export const STAGES=[...ROUTES,...RACES];
+// Reserve the old race indices and their saves. Freight uses its own playlist.
+export const PLAYABLE=[...STAGES,...YARDS];
+
+// A compact car is assigned a smaller marked stall, never a scaled world.
+// Keep the same centre, column grid and approach. Cache each variant so a
+// retry can reuse its pavement, static geometry and reflection probe.
+const variants=new WeakMap();
+export function parkingSpace(route,spec){
+  if(route.race||route.yard||Number(route.number)<=2)return route;
+  const b=route.bay;
+  const width=Math.max(0,1.94-spec.width*METRES);
+  const length=Math.max(0,4.97-spec.length*METRES);
+  if(!width&&!length)return route;
+  if(!variants.has(route))variants.set(route,new Map());
+  const cache=variants.get(route);
+  if(cache.has(spec.id))return cache.get(spec.id);
+  const half=Math.max(2.04/(2*METRES),b.half-width*.35/METRES);
+  const halfL=Math.max((route.street?4.85:4.48)/(2*METRES),b.halfL-length*(route.street?.32:.37)/METRES);
+  const bay={...b,half,halfL};
+  // Wheel stops belong to the bay. Keep low ones just beyond the axle,
+  // high ones outside the paint. The entry side stays unobstructed.
+  const fixtures=route.fixtures.map(o=>{
+    if(o.kind!=='stop')return o;
+    const shift=o.low?Math.min(b.halfL-halfL,1.86-(route.dir>0?spec.front:spec.arm)-.49):b.halfL-halfL;
+    return {...o,x:o.x-route.dir*Math.sin(b.a)*shift,z:o.z+route.dir*Math.cos(b.a)*shift};
+  });
+  const result={...route,bay,fixtures};
+  cache.set(spec.id,result);
+  return result;
+}

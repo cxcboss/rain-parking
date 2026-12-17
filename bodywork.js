@@ -4,6 +4,9 @@ import {sign} from './signs.js';
 import {clip,mix,PI,TAU,sin,cos,min,max,abs} from './lot.js';
 const shapes={
  //      cowl  header  roof end  tail   top   nose  belt   rear   taper
+ pocket:[-1.308,-.54,1.05,2.057,1.604,.748,.916,.964,.124],
+ cross: [-1.254,-.39,1.016,2.008,1.666,.786,.904,.997,.168],
+ sport: [-.751,.183,.749,1.823,1.306,.606,.798,.903,.202],
  modely:[-1.27,-.239, .66,2.046,1.619,.711,.87,.994,.164],
  pseven:[-1.025,-.062,.565,1.985,1.408,.674,.825,.937,.205],
  dolphin:[-1.396,-.45,1.17,2.02,1.542,.712,.869,.994,.116],
@@ -42,7 +45,7 @@ function wrapZ(x,z){
 function skin(type){
   const gt=type==='gt';
   const [cowl,header,back,tail,height,nose,belt,rear,taper]=shapes[type];
-  const low=type==='gt'||type==='coupe';
+  const low=type==='sport'||type==='gt'||type==='coupe';
   const deck=z=>z<cowl?mix(nose,belt,1-(1-clip((z+end)/(cowl+end)))**1.85):
     mix(belt,rear,ramp((z-cowl)/(1.94-cowl)))+(gt?.036*ramp((z-1.74)/.378):low?.037*ramp((z-1.82)/.38):0);
   function shoulder(z){
@@ -190,11 +193,11 @@ function gtTail(m,M,{top,side,roof,color,plate,kit,edge,deckRow,flanks,rows}){
 }
 
 export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,windows}){
-  const hero=type==='gt',trail=type==='trail',mini=type==='mini',van=type==='van',mpv=type==='mpv',taxi=type==='taxi';
+  const hero=type==='gt',trail=type==='trail',mini=type==='mini'||type==='pocket',van=type==='van',mpv=type==='mpv',taxi=type==='taxi';
   const {cowl,header,back,tail,height,nose,belt,rear,taper,low,top,deck,side}=skin(type);
   const pickup=type==='pickup',rally=type==='rally',wagon=type==='wagon';
   const electric=type==='modely'||type==='pseven'||type==='dolphin';
-  const tall=trail||van||mpv||pickup||type==='suv';
+  const tall=type==='cross'||trail||van||mpv||pickup||type==='suv';
   const premium=!!windows;
   const enamel=hero||premium?M.BODY:M.PAINT;
   const lamp=hero||speed?M.HEAD:M.CHROME;
@@ -458,7 +461,7 @@ export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,window
         for(const d of [-1,1])m.surf(1,1,(u,v)=>top(d*(.061*u+.009*v),-2.064+.049*u+.034*v,.008),bright,M.CHROME,up);
       }else{
         const y=nose-.192;
-        if(type==='suv'||pickup){
+        if(type==='suv'||type==='cross'||pickup){
           m.surf(18,6,(u,v)=>face(-1,(u*2-1)*(.437-.125*v**3),.355+.324*v,.012),ink,M.TRIM,normal);
           for(let j=-5;j<=5;j++){
             const x=.071*j;
@@ -486,7 +489,7 @@ export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,window
           else for(let j=0;j<3;j++)strip(-.336,.336,y-.057*j,y-.057*j,.017,bright,M.CHROME,.024);
         }
         for(const d of [-1,1]){
-          if(type==='suv'||pickup){
+          if(type==='suv'||type==='cross'||pickup){
             strip(.475*d,.753*d,.433,.473,.141,ink,M.TRIM,.021);
             strip(.718*d,.755*d,.46,.477,.189,bright,lamp,.028,2);
             for(let j=0;j<2;j++)strip(d*(.5+.108*j),d*(.585+.108*j),.475,.494,.058,bright,M.CHROME,.027,3);
@@ -684,6 +687,23 @@ function finishCoach(m,M,o){
   const {type,face,top,roof,deck,side,height,back,belt,rear,low,lamp,stop,premium,kit,color}=o;
   const paint=premium?M.BODY:M.PAINT,steel=0x71838c;
   fascia(m,M,o);
+  if(premium){
+    for(const s of [-1,1]){
+      // Pressed bonnet shoulders and the bright lip inside the headlamp.
+      const extent=type==='sport'?1.19:type==='van'?.33:low?.95:.62;
+      m.surf(3,19,(u,v)=>top(s*(.317+v*.252+u*.022),-2.024+extent*v,
+        (.004+.009*sin(PI*u))*sin(PI*v)),color,paint,up);
+      if(type==='pocket'){
+        m.surf(32,2,(u,v)=>face(-1,s*.55+(.13+v*.012)*cos(u*TAU),.57+(.13+v*.012)*sin(u*TAU),.039),0xffebbc,M.HEAD,[0,0,-1]);
+      }else if(type==='sport'){
+        for(let j=0;j<5;j++)m.surf(6,1,(u,v)=>top(s*(.28+u*.16),-1.31+.053*j+.034*v,.009),ink,M.TRIM,up);
+      }else if(type==='cross'){
+        m.tube([s*.53,height-.042,-.27],[s*.53,height-.042,.94],.027,steel,M.CHROME,12);
+      }else if(type==='sedan'||type==='taxi'){
+        for(let j=0;j<3;j++)m.surf(16,1,(u,v)=>face(-1,s*(.06+.51*u),.24+.04*j+.018*v+.015*u*u,.024),steel,M.CHROME,[0,0,-1]);
+      }
+    }
+  }
   for(const s of [-1,1]){
     const normal=[s,0,0];
     // Rising highlight, embossed side skirts, sill and key recesses.

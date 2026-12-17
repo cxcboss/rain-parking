@@ -1,3 +1,4 @@
+import {veteran} from './driver.mjs';
 // Drive the first bay with timed inputs and inspect the real result dialog.
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
@@ -9,6 +10,7 @@ try{
   const dir='output/playwright/results-'+engine;
   mkdirSync(dir,{recursive:true});
   const p=await browser.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  await p.addInitScript(veteran);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(10000);

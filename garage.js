@@ -1,6 +1,8 @@
+import {interior} from './interiors.js';
 import {say} from './language.js';
 import {point} from './display.js';
 import {clip} from './lot.js';
+import {rules} from './career.js';
 import {cars,vehicle,METRES} from './vehicles.js';
 import {backButton,button,el,icon,input} from './controls.js';
 
@@ -9,9 +11,11 @@ const names=[say('落日橙','Sunset'),say('珍珠白','Pearl'),say('曜石黑',
 const panels=[
   ['paint',say('车漆','Paint'),colors],['rim',say('轮毂','Rims'),[say('切削十辐','Cut 10'),say('熏黑五辐','Black 5'),say('古铜密辐','Bronze'),say('白色六辐','White 6')]],
   ['sticker',say('贴纸','Decals'),[say('无','None'),say('赛道 07','Race 07'),say('城市俱乐部','City Club'),say('临时停车','Back in 5')]],['kit',say('套件','Kit'),[say('原厂','Stock'),say('前铲 · 尾翼','Aero')]],
-  ['finish',say('漆面','Finish'),[say('金属漆','Metallic'),say('珍珠漆','Pearl'),say('缎面漆','Satin')]],['plate',say('车牌','Plate'),[]],
-  ['trim',say('内饰','Cabin'),colors],['wheel',say('方向盘','Wheel'),colors],['charm',say('挂件','Charm'),[say('无','None'),say('福字结','Lucky Knot'),say('招财猫','Lucky Cat'),say('小橘灯','Lantern'),say('平安牌','Safe Travels')]],
-  ['light',say('氛围灯','Lighting'),[say('关闭','Off'),say('冰蓝','Ice Blue'),say('暮紫','Dusk'),say('暖橙','Amber'),say('薄荷绿','Mint'),say('玫红','Rose')]],['caliper',say('卡钳','Brakes'),colors]
+  ['finish',say('漆面','Finish'),[say('金属漆','Metallic'),say('珍珠漆','Pearl'),say('缎面漆','Satin'),say('熔金','Solar'),say('极光变色','Prism')]],['plate',say('车牌','Plate'),[]],
+  ['trim',say('内饰','Cabin'),colors],['wheel',say('方向盘','Wheel'),colors],['charm',say('挂件','Charm'),[say('无','None'),say('福字结','Lucky Knot'),say('招财猫','Lucky Cat'),say('小橘灯','Lantern'),say('平安牌','Safe Travels'),say('柠檬香片','Lemon'),say('金鱼铃','Koi bell'),say('小飞行员','Pilot'),say('老爸的钥匙','Dad’s key')]],
+  ['light',say('氛围灯','Lighting'),[say('关闭','Off'),say('冰蓝','Ice Blue'),say('暮紫','Dusk'),say('暖橙','Amber'),say('薄荷绿','Mint'),say('玫红','Rose'),say('落日晚霞','Sunset'),say('极光渐变','Aurora')]],['caliper',say('卡钳','Brakes'),colors],
+  ['wrap',say('把套','Grip'),[say('原厂','Stock'),say('红线缝皮','Red stitch'),say('翻毛皮','Suede'),say('双色皮革','Two-tone')]],
+  ['inlay',say('饰板','Panels'),[say('原厂','Stock'),say('拉丝银','Brushed'),say('胡桃木','Walnut'),say('碳纤维','Carbon'),say('星空饰板','Starlight')]]
 ];
 const styles=[
   [say('原厂','Stock'),null],
@@ -25,10 +29,11 @@ const styles=[
 ];
 const parts=['paint','rim','finish','sticker','kit','trim','wheel','charm','light','caliper'];
 const plateValue=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9\u3400-\u9fff]/g,'').slice(0,8);
-const defaults={finish:0,plate:say('沪AD52186','PKD52186'),paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1,light:0,caliper:'#ef4419'};
+const defaults={wrap:0,inlay:0,finish:0,plate:say('沪AD52186','PKD52186'),paint:0x13969a,rim:0,sticker:0,kit:0,trim:'#948071',wheel:'#171d25',charm:1,light:0,caliper:'#ef4419'};
 const keyFor=id=>id==='gt'?'car':'car.'+id;
 function load(read,spec){
-  const config={...defaults,model:spec.id,paint:spec.paint,rim:spec.rim,plate:spec.drive==='ev'?defaults.plate:say('沪A','PK')+(18392+cars.indexOf(spec)*710)};
+  const {trim,wheel}=interior(spec.id);
+  const config={...defaults,trim,wheel,model:spec.id,paint:spec.paint,rim:spec.rim,plate:spec.drive==='ev'?defaults.plate:say('沪A','PK')+(18392+cars.indexOf(spec)*710)};
   try{
     const stored=JSON.parse(read(keyFor(spec.id),'{}'));
     for(const [key,,items] of panels){
@@ -39,8 +44,9 @@ function load(read,spec){
   }catch{}
   return config;
 }
-export function garage(read,save,onPreview,close,audition){
-  const config=load(read,vehicle(read('vehicle','gt')));
+export function garage(read,save,onPreview,close,audition,progress){
+  const config=load(read,vehicle(progress.model));
+  const lineup=Object.keys(rules).map(vehicle);
   let tab=-1,initial=config.model,active=false;
   const drafts=new Map();
   const shop=el('shop'),view={orbit:2.37,zoom:1,elevation:.203};
@@ -69,21 +75,30 @@ export function garage(read,save,onPreview,close,audition){
     demoTimers.forEach(t=>clearTimeout(t));demoTimers=[];
     listen.innerHTML=icon('sound')+say('试听','Listen');
   }
-  const interior=i=>i>=0&&['trim','wheel','charm','light'].includes(panels[i][0]);
+  const interior=i=>i>=0&&['trim','wheel','charm','light','wrap','inlay'].includes(panels[i][0]);
   const inside=()=>interior(tab);
   function preview(){
     stopLabel();
     const spec=vehicle(config.model),interior=inside();
     el('modelName').textContent=spec.name;
     el('bodyType').textContent=spec.style;
-    el('carCount').textContent=String(cars.indexOf(spec)+1).padStart(2,'0')+' / '+cars.length;
+    el('carCount').textContent=String(lineup.indexOf(spec)+1).padStart(2,'0')+' / '+cars.length;
     el('figures').textContent=spec.mm.slice(0,3).join('×')+say('　轴距 ',' mm · WB ')+spec.mm[3]+' mm';
     el('outputSpec').textContent=say('前轮转向　转弯半径 ','Turning radius ')+spec.radius.toFixed(2)+' m';
     const speed=document.createElement('span');
     speed.textContent=say('　限速 ',' · Max ')+(spec.forward*3.6*METRES).toFixed(1)+' km/h';
     el('outputSpec').append(speed);
     el('swapNotice').hidden=!active||initial===config.model;
-    const action=initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car');
+    const bill=progress.cost(config),locked=progress.lock(spec.id),short=bill-progress.coins;
+    el('balance').textContent=String(progress.coins);
+    const status=el('careerInfo'),n=progress.counts();
+    status.hidden=tab!==-1&&!bill;
+    status.textContent=tab===-1?say('本期日常 '+n.clear+'/80 · 金牌 '+n.gold+'（90 分起）','Daily '+n.clear+'/80 · Gold '+n.gold+' (90+)'):
+      say('购买后所有家用车可用 · 仅结算当前车辆','Shared by all cars · Pay for this car only');
+    el('finish').disabled=!!locked||short>0;
+    const keyLock=config.charm===8&&!progress.key;
+    if(keyLock)el('finish').disabled=true;
+    const action=locked||(keyLock?say('前两关均无碰擦通关','Clear 01 & 02 without a hit'):'')||(short>0?say('还差 '+short+' 金币',short+' more coins needed'):bill?say('购买并保存 · ','Buy & save · ')+bill:initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car'));
     el('finish').textContent=action;el('finish').setAttribute('aria-label',action);
     undo.disabled=!drafts.has(config.model);
     listen.hidden=interior;
@@ -125,15 +140,16 @@ export function garage(read,save,onPreview,close,audition){
       mark();preview();return;
     }
     if(i===-1){
-      const buttons=cars.map(v=>button('choices','model-'+v.id,v.name+' '+v.style,
+      const buttons=lineup.map(v=>button('choices','model-'+v.id,v.name+' '+v.style+' '+progress.lock(v.id),
         profile(v,drafts.get(v.id)||load(read,v))+'<span><strong>'+v.name+'</strong><small>'+v.style+'</small></span>','secondary',()=>{
           if(v.id===config.model)return;
           Object.assign(config,drafts.get(v.id)||load(read,v));
           render();preview();
         },'model'));
-      const render=()=>buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(cars[n].id===config.model)));
+      buttons.forEach((b,j)=>b.classList.toggle('locked',!!progress.lock(lineup[j].id)));
+      const render=()=>buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(lineup[n].id===config.model)));
       render();preview();
-      buttons.find((b,n)=>cars[n].id===config.model)?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+      buttons.find((b,n)=>lineup[n].id===config.model)?.scrollIntoView?.({block:'nearest',inline:'nearest'});
       return;
     }
     const [key,title,items]=panels[i];
@@ -143,7 +159,8 @@ export function garage(read,save,onPreview,close,audition){
       config[key]=v;drafts.set(config.model,{...config});update();preview();
     }
     const buttons=items.map((item,n)=>{
-      const label=items===colors?names[n]:item;
+      const price=progress.price(key,n);
+      const label=items===colors?names[n]:item+(price?' · '+price:'');
       const b=button('choices','choice'+n,label,items===colors?'<i></i><small>'+label+'</small>':label,'secondary',()=>{
         change(values[n]);if(items===colors)el('customColor').value=item;
       },items===colors?'swatch':'');
@@ -187,10 +204,11 @@ export function garage(read,save,onPreview,close,audition){
     resolve(commit){
       spin.stop();stopLabel();
       if(commit){
+        if(!progress.purchase(config))return false;
         save('vehicle',config.model);
-        for(const [id,data] of drafts)save(keyFor(id),JSON.stringify(data));
+        for(const [id,data] of drafts)if(!progress.lock(id)&&!progress.cost(data)&&(data.charm!==8||progress.key))save(keyFor(id),JSON.stringify(data));
       }else Object.assign(config,original);
-      drafts.clear();
+      drafts.clear();return true;
     }
   };
 }
@@ -271,6 +289,7 @@ function inspection(surface,view,changed){
 
 // Distinct roof lines also identify a vehicle without relying on paint colour.
 const roofs={
+  pocket:'L16 13 Q19 3 33 3 H46 Q59 3 62 16',cross:'L16 14 28 4 H56 Q66 6 71 16',sport:'L24 15 Q39 3 52 8 L70 16',
   modely:'L15 14 Q28 3 40 4 Q58 4 73 15',pseven:'L21 14 Q34 5 43 6 Q54 6 72 16',
   dolphin:'L14 14 Q24 3 31 4 H56 L68 16',
   gt:'Q14 13 25 8 Q37 3 51 8 L71 16',mini:'L15 13 Q19 3 24 3 H50 Q57 3 59 16',
@@ -281,7 +300,7 @@ const roofs={
   mpv:'L12 13 Q20 2 27 2 H65 Q73 2 74 16',van:'L8 12 17 1 H70 Q74 1 74 16'
 };
 function profile(v,c){
-  const end=v.id==='mini'?60:v.id==='rally'||v.id==='dolphin'?69:74,axle=end-12;
+  const end=v.id==='mini'?60:v.id==='pocket'?64:v.id==='rally'||v.id==='dolphin'?69:74,axle=end-12;
   const paint='#'+c.paint.toString(16).padStart(6,'0');
   const wheel=x=>'<circle cx="'+x+'" cy="23" r="6" fill="#13181d"/><circle cx="'+x+'" cy="23" r="3" fill="#acb6bd"/>';
   const glass=v.id==='van'?'M12 13 19 4H27V13Z':'M21 14 30 8H36V14ZM39 8H48L54 14H39Z';

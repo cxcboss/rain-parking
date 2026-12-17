@@ -71,20 +71,7 @@ export function input(parent,id,name,type,value){
   parent.append(field);return field;
 }
 const steering=`<svg viewBox="0 0 180 180" aria-hidden="true">
-  <g class="rim">
-    <path class="body" d="M16 70q30 9 49 0h50q19 9 49 0l2 21q-48 1-55 17l-8 55H77l-8-55Q62 92 14 91Z"/>
-    <path class="metal" d="M23 75 70 83v4L23 80zm134 0-47 8v4l47-7zM80 112h20l-3 45H83Z"/>
-    <path class="body" d="M85 116h10l-1 27h-8Z"/>
-    <circle class="tire" cx="90" cy="90" r="76"/>
-    <circle class="leather" cx="90" cy="90" r="76"/>
-    <circle class="cord" cx="90" cy="90" r="83"/>
-    <path class="dash" d="m90 7v14"/>
-    <path class="hub" d="M64 77Q64 64 77 63h26q13 1 13 14v17q-10 21-26 21T64 94Z"/>
-    <path class="logo" d="m80 91 6-7 4 5 4-5 6 7"/>
-    <g class="switches"><rect x="37" y="74" width="22" height="12" rx="5"/><rect x="121" y="74" width="22" height="12" rx="5"/></g>
-    <path class="metal" d="M46 76h4v8h-4zm84 0h4v8h-4z"/>
-    <circle class="seam" cx="90" cy="90" r="70"/>
-  </g>
+  <g class="rim"></g>
   <path class="point left" d="m42 77-11 12 11 12"/>
   <path class="point right" d="m138 77 11 12-11 12"/>
 </svg>`;
@@ -93,7 +80,7 @@ const keys={ArrowUp:'forward',KeyW:'forward',ArrowDown:'reverse',KeyS:'reverse',
 const isPedal=id=>id==='forward'||id==='reverse';
 function axis(x,range,dead){
   const v=clip((abs(x)-dead)/max(1,range-dead));
-  return Math.sign(x)*v*(.60+.40*v);
+  return Math.sign(x)*v;
 }
 export class Inputs{
   constructor({wake,step,interrupt,available,touch}){
@@ -140,7 +127,7 @@ export class Inputs{
     const b=this.nodes[id],r=rect(b),p=point(e);
     const f={id,b,x:p.clientX,y:p.clientY,centre:r.x+r.width/2,w:r.width,axis:0,gas:1};
     if(id==='wheel'&&this.inside){
-      f.cy=r.y+r.height/2;f.start=this.turn;f.rotation=0;f.last=Math.atan2(f.y-f.cy,f.x-f.centre);
+      f.cy=r.y+r.height/2;f.axis=this.turn;
     }
     try{b.setPointerCapture(e.pointerId)}catch{return}
     if(id==='left'||id==='right'){
@@ -152,9 +139,13 @@ export class Inputs{
   updateFinger(f,event){
     const e=point(event);
     if(f.id==='wheel'&&f.cy!==undefined){
-      const a=Math.atan2(e.clientY-f.cy,e.clientX-f.centre),da=a-f.last;
-      f.rotation+=Math.atan2(Math.sin(da),Math.cos(da));f.last=a;
-      f.axis=clip(f.start+f.rotation/(Math.PI*1.36),-1,1);
+      // Ignore the hub where tiny movements can flip the angle by 180°.
+      // Integrate on the rim itself, dropping overshoot at either lock.
+      const x=e.clientX-f.centre,y=e.clientY-f.cy;
+      if(Math.hypot(x,y)<f.w*.14){f.last=undefined;return}
+      const a=Math.atan2(y,x),da=a-(f.last??a);
+      f.axis=clip(f.axis+Math.atan2(Math.sin(da),Math.cos(da))/(Math.PI*1.36),-1,1);
+      f.last=a;
       return;
     }
     if(isPedal(f.id)){
@@ -214,6 +205,7 @@ export class Inputs{
     if(!d&&!r)this.locked=false;
     this.current.brake=flags.has('brake')||this.locked;
     this.current.drive=this.current.brake?0:(Number(d)-Number(r))*power;
+    this.current.direct=wheel!==undefined;
     this.current.steer=wheel??((Number(flags.has('right'))-Number(flags.has('left')))||(this.buttons?0:one));
   }
   render(turn,hint){

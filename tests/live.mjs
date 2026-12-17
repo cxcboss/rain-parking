@@ -2,13 +2,14 @@
 // imports. A stale or partially updated Pages deployment must fail this check.
 import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {chromium} from 'playwright';
 
 const html=readFileSync('index.html','utf8');
 const revision=html.match(/game\.js\?v=([a-f0-9]+)/)[1];
 const url=new URL('?v='+revision,process.env.BASE||'https://cxcboss.github.io/rain-parking/');
 const files=Object.values(JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports);
-const expected=new Map([...files,'./ling.glb?v='+revision,'./dash.css?v='+revision].map(f=>[new URL(f,url).href,f.split('?')[0]]));
+const expected=new Map([...files,'./web/ling.bin?v='+revision,'./web/dash.css?v='+revision,'./ripple.webp','./studio.webp'].map(f=>[new URL(f,url).href,f.split('?')[0]]));
 const browser=await chromium.launch({channel:'chrome'});
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -24,6 +25,15 @@ try{
   const doc=await page.goto(url.href);
   assert.ok(doc.ok()&&await doc.text()===html,'Pages HTML is stale or unavailable');
   await page.locator('#game[aria-busy=false]').waitFor();
+  const late=['./web/depots.js','./web/ling.bin'];
+  assert.ok(gunzipSync(readFileSync('web/ling.bin')).equals(readFileSync('ling.glb')));
+  assert.deepEqual([...expected.values()].sort(),late.sort(),'initial payload');
+  await page.locator('#customize').click();await page.locator('#model-gt').click();
+  await page.locator('#cancelShop').click();await page.locator('#pick').click();
+  await page.locator('#site-yard').click();await page.locator('#job81').waitFor();
+  await page.locator('#fleet3').click();await page.locator('#job141').waitFor();
+  await page.locator('#site-all').click();await page.locator('#backMenu').click();
+  for(let n=0;n<100&&expected.size;n++)await page.waitForTimeout(100);
   assert.deepEqual([...expected.values()],[],'missing versioned resources');
   assert.deepEqual((await Promise.all(checks)).filter(Boolean),[],'stale assets');
   const id=k=>page.locator('#'+k);

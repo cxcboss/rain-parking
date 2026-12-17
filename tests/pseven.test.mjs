@@ -5,7 +5,7 @@ import {vehicle} from '../vehicles.js';
 import {sequence,needsHorn} from './routes.mjs';
 import {ROUTES} from '../levels.js';
 
-const p7=vehicle('pseven');
+
 
 // Re-time each manoeuvre before driving. The P7 accelerates faster than
 // the reference car and rolls a different distance while unwinding lock.
@@ -33,7 +33,7 @@ function holdMs(goal,hi,measure){
   }
   return Math.round((lo+hi)*500);
 }
-function controls(i){
+function controls(i,car){
   const list=sequence(i),out=[];
   for(let j=0;j<list.length;j++){
     const [d,s,ms,h]=list[j];
@@ -46,8 +46,8 @@ function controls(i){
       time+=t;
     }
     const goal=predict(CAR,d,time/1000,turn/1000);
-    const duration=holdMs(goal.dist,12,t=>predict(p7,d,t,0).dist);
-    const steer=s?holdMs(goal.angle,duration/1000+.6,t=>predict(p7,d,duration/1000,t).angle):0;
+    const duration=holdMs(goal.dist,12,t=>predict(car,d,t,0).dist);
+    const steer=s?holdMs(goal.angle,duration/1000+.6,t=>predict(car,d,duration/1000,t).angle):0;
     const cuts=[...new Set([0,beep,steer,duration])].sort((a,b)=>a-b);
     for(let k=1;k<cuts.length;k++){
       const last=cuts[k-1];
@@ -58,14 +58,19 @@ function controls(i){
   }
   return out;
 }
-test('new P7 clears all 80 daily stages',()=>{
+for(const id of ['pseven','sedan'])test(id+' clears all 80 daily stages',()=>{
+  // The shorter-wheelbase sedan can match the GT's curvature with less
+  // than full steering lock. The P7 still needs its full turning range.
+  const v=vehicle(id);
+  const maxSteer=Math.min(v.maxSteer,Math.atan(Math.tan(CAR.maxSteer)*v.base/CAR.base));
+  const steering=maxSteer/v.maxSteer;
   for(const [i,r] of ROUTES.entries()){
-    const inputs=controls(i),g=new Drive(i,rnd(76132+i),'pseven');
+    const inputs=controls(i,{...v,maxSteer}),g=new Drive(i,rnd(76132+i),id);
     if(needsHorn(i))g.honk();
     for(const [drive,steer,ms,horn] of inputs){
       assert.ok(ms>=0&&Math.abs(drive)<=1);
       if(horn)g.honk();
-      g.update(ms/1000,{drive,steer});
+      g.update(ms/1000,{drive,steer:steer*steering});
     }
     assert.equal(g.state,'won',r.name);
     assert.equal(g.damage,0,r.name);

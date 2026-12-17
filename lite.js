@@ -18,9 +18,10 @@ export class Plan{
     const key=g.route.race||g.route;
     if(this.route!==key){this.route=key;this.road=pavement(g.route)}
     c.setTransform(s,0,0,s,0,0);c.fillStyle='#162936';c.fillRect(0,0,w,h);c.save();
-    const k=g.route.lane&&!g.hint?Math.min(w/15,h/22):Math.min(w/Math.max(8.85,Math.abs(q.x-bay.x)*1.4+7.7),h/Math.max(13,Math.abs(q.z-bay.z)*1.5+9.8));
-    c.translate(w*.5,h*.44); c.scale(k,k);c.translate(-q.x*(1-look)-bay.x*look,-q.z*(1-look)-bay.z*look);
-    this.pin=(x,z)=>[w*.5+k*(x-q.x*(1-look)-bay.x*look),h*.44+k*(z-q.z*(1-look)-bay.z*look)-k*.42,1];
+    const k=q.trailer?Math.min(w/26,h/52):g.route.yard?Math.min(w/Math.max(10,spec.length*1.85),h/(spec.length*2.6+Math.abs(q.z-bay.z))):g.route.lane&&!g.hint?Math.min(w/15,h/22):Math.min(w/Math.max(8.85,Math.abs(q.x-bay.x)*1.4+7.7),h/Math.max(13,Math.abs(q.z-bay.z)*1.5+9.8));
+    const cx=q.trailer?0:q.x*(1-look)+bay.x*look,cz=q.trailer?-13:q.z*(1-look)+bay.z*look;
+    c.translate(w*.5,h*.44);c.scale(k,k);c.translate(-cx,-cz);
+    this.pin=(x,z)=>[w*.5+k*(x-cx),h*.44+k*(z-cz)-k*.42,1];
     if(g.route.lane)c.drawImage(this.road,-12.8,-90.8,25.6,102.4);
     else c.drawImage(this.road,-12.8,-14,25.6,25.6);
     const rect=(x,z,w,l,r,color)=>{
@@ -82,7 +83,23 @@ export class Plan{
     for(const o of g.traffic)if(!o.type){
       rect(o.x,o.z,.49,.42,.19,o.wait?'#fa9129':'#e25149');rect(o.x,o.z,.25,.25,.12,'#261910');
     }
-    car(q.x,q.z,q.a,'#'+this.custom.paint.toString(16).padStart(6,'0'),true,spec.id,spec.width,spec.length);c.restore();
+    if(q.trailer){
+      const t=q.trailer;
+      c.save();c.translate(q.x,q.z);c.rotate(q.a);
+      rect(0,0,2.16,4.7,.09,'#202e37');rect(0,-1.16,2.16,2.38,.09,'#15869d');
+      rect(0,-1.96,1.96,.44,.06,'#13252b');c.restore();
+      c.save();c.translate(t.x,t.z);c.rotate(t.a);
+      rect(0,0,2.22,9.2,.06,'#e2e6e3');
+      for(let j=-9;j<=9;j++)rect(0,j*.46,1.88,.06,0,'#aeb8bc');
+      rect(0,4.47,2.14,.18,0,'#f56b36');c.restore();
+    }else if(g.route.yard){
+      c.save();c.translate(q.x,q.z);c.rotate(q.a);
+      rect(0,0,spec.width,spec.length,.09,'#cfd7d9');
+      rect(0,-spec.halfL+.65,spec.width,1.29,.09,'#187881');
+      rect(0,-spec.halfL+.19,spec.width*.88,.24,.05,'#1b2936');
+      rect(0,.48,spec.width*.8,spec.length*.48,.04,spec.id==='trike'?'#926940':'#a7b5bc');
+      c.restore();
+    }else car(q.x,q.z,q.a,'#'+this.custom.paint.toString(16).padStart(6,'0'),true,spec.id,spec.width,spec.length);c.restore();
   }
   tune(custom){this.custom=custom}
 }

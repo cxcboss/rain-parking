@@ -37,11 +37,24 @@ export function decodeGT(buffer){
 
 export function loadGT(){
   if(typeof fetch==='undefined')return Promise.resolve(null);
-  const url=new URL('ling.glb',import.meta.url).href+new URL(import.meta.url).search;
-  return fetch(url).then(r=>{
-    if(!r.ok)throw Error('GLB '+r.status);
-    return r.arrayBuffer();
-  }).then(decodeGT).catch(e=>{console.warn('车模加载失败，启用备用模型',e);return null});
+  const url=new URL('ling.glb',document.baseURI).href+new URL(import.meta.url).search;
+  async function unpack(){
+    // Browsers without stream decompression can read the original GLB.
+    // Offline builds already hold that model in a data URL.
+    if(typeof DecompressionStream==='function'&&!url.startsWith('data:')){
+      try{
+        const res=await fetch(url.replace('ling.glb','web/ling.bin'));
+        if(res.ok){
+          const body=res.body.pipeThrough(new DecompressionStream('gzip'));
+          return decodeGT(await new Response(body).arrayBuffer());
+        }
+      }catch{}
+    }
+    const response=await fetch(url);
+    if(!response.ok)throw Error('GLB '+response.status);
+    return decodeGT(await response.arrayBuffer());
+  }
+  return unpack().catch(e=>{console.warn('车模加载失败，启用备用模型',e);return null});
 }
 
 export function assembleGT(parts,custom){

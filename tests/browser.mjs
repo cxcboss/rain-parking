@@ -1,3 +1,4 @@
+import {veteran} from './driver.mjs';
 // Play only through the public controls. Fulfil a loopback origin from the
 // project root so tests never need a listening server or a published site.
 import {chromium,webkit} from 'playwright';
@@ -19,6 +20,7 @@ async function run(name){
   try{
     async function open(width,height,mobile=false){
       const page=await browser.newPage({locale:'zh-CN',viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1});
+      await page.addInitScript(veteran);
       page.setDefaultTimeout(12000);
       page.on('pageerror',e=>report.errors.push(String(e)));
       page.on('console',msg=>{
@@ -28,7 +30,7 @@ async function run(name){
         const url=route.request().url();
         if(!url.startsWith(origin))return route.abort();
         const file=url.slice(origin.length).split('?')[0]||'index.html';
-        if(!/^[a-z]+\.(js|html|css|webp|mp3|glb)$/.test(file))return route.abort();
+        if(!/^(?:web\/)?[a-z]+\.(js|html|css|webp|mp3|glb|bin)$/.test(file))return route.abort();
         return route.fulfill({path:resolve(file)});
       });
       // Read the output of the master bus without replacing any audio node.
@@ -59,7 +61,7 @@ async function run(name){
     const click=id=>p.locator('#'+id).click();
     const read=id=>p.locator('#'+id).textContent();
     const tick=async ms=>{
-      for(let t=ms;t>0;t-=200)await p.clock.fastForward(Math.min(t,200));
+      for(let t=ms;t>0;t-=400)await p.clock.fastForward(Math.min(t,400));
     };
     const press=async(code,ms)=>{await p.keyboard.down(code);await tick(ms);await p.keyboard.up(code)};
     const choose=async i=>{

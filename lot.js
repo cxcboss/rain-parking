@@ -10,7 +10,8 @@ export const rnd=(seed=1331)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>
 import {vehicle,METRES,centimetres} from './vehicles.js';
 export const CAR=vehicle('gt');
 import {newContest,pursue,selectBay,signal} from './contest.js';
-import {STAGES} from './levels.js';
+import {tractor,boxVan,foldLimit} from './freight.js';
+import {PLAYABLE,parkingSpace} from './levels.js';
 import {driver,pass} from './traffic.js';
 import {planWalk} from './footpaths.js';
 export const SETTLE=.6;
@@ -38,7 +39,9 @@ function layout(route){
   return obstacles;
 }
 export function centre(p,spec=CAR){
-  return {x:p.x+sin(p.a)*spec.arm,z:p.z-cos(p.a)*spec.arm,a:p.a,spec};
+  const q={x:p.x+sin(p.a)*spec.arm,z:p.z-cos(p.a)*spec.arm,a:p.a,spec};
+  if(spec===tractor)q.trailer={x:p.x-sin(p.trailer)*boxVan.hitch,z:p.z+cos(p.trailer)*boxVan.hitch,a:p.trailer,spec:boxVan};
+  return q;
 }
 export function at(q,x,z){
   return [q.x+x*cos(q.a)-z*sin(q.a),q.z+x*sin(q.a)+z*cos(q.a)];
@@ -47,10 +50,18 @@ export function at(q,x,z){
 // approaches a straight line continuously, including around centre steering.
 export function arc(p,ds,steer,spec=CAR){
   const h=ds*tan(steer)*.5/spec.base, d=ds*(abs(h)<1e-5?1-h*h/6:sin(h)/h);
-  return {x:p.x+d*sin(p.a+h),z:p.z-d*cos(p.a+h),a:wrap(p.a+2*h)};
+  const dest={x:p.x+d*sin(p.a+h),z:p.z-d*cos(p.a+h),a:wrap(p.a+2*h)};
+  if(spec===tractor){
+    // No side slip at the trailer bogie. Midpoint integration also works
+    // in reverse, where a small articulation grows instead of decaying.
+    const delta=p.a-p.trailer,rate=ds/boxVan.base;
+    dest.trailer=wrap(p.trailer+rate*sin(delta+h-.5*rate*sin(delta)));
+  }
+  return dest;
 }
 export function startPose(index,spec=CAR){
-  const {x,z,a}=STAGES[index].start;
+  const {x,z,a,trailer}=PLAYABLE[index].start;
+  if(spec===tractor)return {x:x-sin(a)*spec.arm,z:z+cos(a)*spec.arm,a,trailer};
   return {x:x-sin(a)*spec.arm,z:z+cos(a)*spec.arm,a};
 }
 // OBB SAT. For disjoint boxes, the largest separating gap is a conservative
@@ -82,7 +93,7 @@ function worldShape(x,z,c,s,hw=CAR.half,hl=CAR.halfL,car=true){
   const sx=car?hw/.943:hw,sz=car?hl/2.201:hl;
   return loop.map(([u,v])=>[x+u*sx*c-v*sz*s,z+u*sx*s+v*sz*c]);
 }
-const lots=STAGES.map(layout);
+const lots=new WeakMap();
 function sideGap(a,b){
   let best=-1e6;
   for(let j=0,k=a.length-1;j<a.length;k=j++){
@@ -127,17 +138,21 @@ export function clearance(q,turn,obstacles){
       g=Infinity;
       for(const poly of chocks)g=min(g,polygonGap(poly,b.outline));
     }else if(g<.62){
-      hull??=worldShape(q.x,q.z,cos(q.a),sin(q.a),q.spec?.half,q.spec?.halfL);
-      wheels??=tyres(q,turn);
+      hull??=worldShape(q.x,q.z,cos(q.a),sin(q.a),q.spec?.half,q.spec?.halfL,!spec.square);
+      wheels??=spec===boxVan?[]:tyres(q,turn);
       g=polygonGap(hull,b.outline);
       for(const poly of wheels)g=min(g,polygonGap(poly,b.outline));
     }
     if(g<d){d=g;obj=b}
   }
+  if(q.trailer){
+    const back=clearance(q.trailer,0,obstacles);
+    if(back.d<d)return {...back,trailer:true};
+  }
   return {d,obj};
 }
 function contact(q,turn,obstacle){
-  const b=obstacle.outline,shape=worldShape(q.x,q.z,cos(q.a),sin(q.a),q.spec?.half,q.spec?.halfL);
+  const b=obstacle.outline,shape=worldShape(q.x,q.z,cos(q.a),sin(q.a),q.spec?.half,q.spec?.halfL,!q.spec?.square);
   let distance=Infinity,point=null;
   function closest(a,b){
     for(const p of a)for(let i=0,j=b.length-1;i<b.length;j=i++){
@@ -151,7 +166,24 @@ function contact(q,turn,obstacle){
   for(const poly of tyres(q,turn)){closest(poly,b);closest(b,poly)}
   return point;
 }
+function dockFit(q,turn,bay){
+  const t=q.trailer;
+  let left=Infinity,right=Infinity,front=Infinity,rear=Infinity;
+  function include(x,z){
+    const dx=x-bay.x,dz=z-bay.z,w=bay.half-LINE_WIDTH/2,l=bay.halfL-LINE_WIDTH/2;
+    left=min(left,w+dx);right=min(right,w-dx);front=min(front,l+dz);rear=min(rear,l-dz);
+  }
+  for(const body of [q,t])for(const s of [-1,1])for(const d of [-1,1])
+    include(...at(body,s*body.spec.half,d*body.spec.halfL));
+  for(const poly of tyres(q,turn))for(const v of poly)include(...v);
+  const edgeX=min(left,right),edgeZ=min(front,rear);
+  const angle=max(abs(wrap(q.a)),abs(wrap(t.a))),fold=abs(wrap(q.a-t.a));
+  const inside=edgeX>=0&&edgeZ>=0&&angle<=6*RAD&&fold<=6*RAD;
+  return {dx:abs(left-right)/2,dz:abs(front-rear)/2,angle,fold,wrong:angle>PI/2,
+    left,right,front,rear,edgeX,edgeZ,over:max(0,-edgeX,-edgeZ),inside,parked:inside};
+}
 export function inspect(q,turn,bay){
+  if(q.trailer)return dockFit(q,turn,bay);
   const x=q.x-bay.x,z=q.z-bay.z,cs=cos(bay.a),sn=sin(bay.a);
   const u=x*cs+z*sn,v=z*cs-x*sn,da=wrap(q.a-bay.a);
   const heading=abs(da),wrong=heading>PI/2,angle=wrong?PI-heading:heading;
@@ -164,7 +196,9 @@ export function inspect(q,turn,bay){
     front=min(front,l+pz);rear=min(rear,l-pz);
   }
   const spec=q.spec||CAR;
-  for(const [x,z] of coachOutline){
+  if(spec.square){
+    for(const i of [-1,1])for(const j of [-1,1])include(u+i*spec.half*c-j*spec.halfL*s,v+i*spec.half*s+j*spec.halfL*c);
+  }else for(const [x,z] of coachOutline){
     const px=x*spec.sx,pz=z*spec.sz;
     include(u+px*c-pz*s,v+px*s+pz*c);
   }
@@ -177,7 +211,7 @@ export function inspect(q,turn,bay){
   const edgeX=min(left,right),edgeZ=min(front,rear);
   const over=min(edgeX,edgeZ)<-1e-9?-min(edgeX,edgeZ):0;
   return {dx:abs(u),dz:abs(v),angle,wrong,left,right,front,rear,edgeX,edgeZ,over,
-    parked:over*METRES<=.24+1e-9&&angle<=8*RAD,inside:!over&&angle<=8*RAD};
+    parked:over*METRES<=(bay.maxOver??.24)+1e-9&&angle<=(bay.maxAngle??8)*RAD,inside:!over&&angle<=(bay.maxAngle??8)*RAD};
 }
 function actor(spec,random){
   if(spec.cycle)spec=driver(spec,random);
@@ -309,7 +343,7 @@ function moveTraffic(g,dt,idle=false){
   let moved=false;
   const c=abs(cos(g.car.a)),s=abs(sin(g.car.a));
   const halfX=c*g.spec.half+s*g.spec.halfL,halfZ=s*g.spec.half+c*g.spec.halfL;
-  if(g.route.lane&&g.contest.arrival===null){
+  if(g.route.lane&&g.contest?.arrival===null){
     // Rivals are entering from the side streets. They reach the final aisle
     // when the player is one bend away, or earlier if the player lingers.
     if(g.car.z>=-19||g.seconds>=g.limit*.61)g.contest.arrival=g.seconds;
@@ -419,17 +453,19 @@ const stopInput={drive:0,steer:0,brake:false};
 export class Drive {
   constructor(index=0,random=Math.random,id){this.random=random;this.spec=vehicle(id);this.reset(index)}
   reset(index=this.index,id=this.spec.id){
-    this.spec=vehicle(id);
-    const route=STAGES[index];
+    this.spec=PLAYABLE[index].spec||vehicle(id);
+    const route=parkingSpace(PLAYABLE[index],this.spec);
+    this.foldStop=false;
     this.route=route.race?{...route}:route;
     this.traffic=route.actors.map(o=>actor(o,this.random));
     this.contest=this.route.race?newContest(this):null;
     this.outside=this.complaint=null;this.doorTime=0;
     this.touchStop=0;this.hint=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
-    this.obstacles=lots[index].concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
+    if(!lots.has(route))lots.set(route,layout(route));
+    this.obstacles=lots.get(route).concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
     this.index=index; this.pose=startPose(index,this.spec);this.contact=null;
-    this.seconds=0; this.speed=0; this.steer=0; this.gear=0; this.travel=0;
+    this.seconds=0; this.speed=0; this.steer=0; this.gear=0; this.travel=0;this.distance=this.driverDistance=0;this.trailerTravel=0;
     this.shifts=0; this.hold=0; this.state='ready'; this.hit=null; this.brake=false;this.cancelled=false;
     this.refresh();
   }
@@ -456,7 +492,7 @@ export class Drive {
   }
   get deductions(){
     const {dx,dz,angle,wrong}=this.fit;
-    const extra=max(0,this.shifts-Number(!!this.route.extraTurn)-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
+    const extra=this.route.freeShifts!==undefined?max(0,this.shifts-this.route.freeShifts):max(0,this.shifts-Number(!!this.route.extraTurn)-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
     const items=[[say('碰擦','Scrapes & hits'),this.damage]];
     if(this.state==='won'||this.state==='short'){
       const {over,edgeX,edgeZ}=this.fit;
@@ -475,6 +511,11 @@ export class Drive {
     return items.map(([name,cost])=>{
       const loss=min(remaining,cost);remaining-=loss;return [name,loss];
     }).filter(([,n])=>n);
+  }
+  get viewBonus(){
+    if(this.state!=='won'||!this.distance||this.route.yard)return 0;
+    const share=this.driverDistance/this.distance;
+    return share>=.9?3:share>=.6?2:share>=.3?1:0;
   }
   get points(){
     if(this.state!=='won'&&this.state!=='short')return 0;
@@ -495,7 +536,7 @@ export class Drive {
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
       const dt=min(left,1/120);
       const target=clip(input.steer||0,-1,1)*spec.maxSteer;
-      const turn=stepTo(this.steer,target,dt*(target===0?1.65:1.16));
+      const turn=stepTo(this.steer,target,dt*(input.direct?6:target===0?1.65:1.16));
       if(turn!==this.steer){
         const near=this.clear(this.car,turn);
         if(near.d>0){this.steer=turn;this.near=near;this.fit=inspect(this.car,turn,this.route.bay)}
@@ -528,7 +569,12 @@ export class Drive {
       const newV=stepTo(this.speed,goal,slow*dt), ds=(this.speed+newV)*dt*.5;
       this.speed=newV;
       if(ds!==0){
-        const dest=arc(this.pose,ds,this.steer,spec), nearest=this.clear(centre(dest,this.spec),this.steer);
+        const dest=arc(this.pose,ds,this.steer,spec);
+        if(spec===tractor){
+          this.foldStop=abs(wrap(dest.a-dest.trailer))>foldLimit;
+          if(this.foldStop){this.speed=0;this.brake=true;continue}
+        }
+        const nearest=this.clear(centre(dest,this.spec),this.steer);
         if(nearest.d<=0){
           // Bracket first contact to <0.1 mm. Keep the last separated pose.
           let lo=0,hi=1;
@@ -536,6 +582,8 @@ export class Drive {
             const m=(lo+hi)*.5;
             if(this.clear(centre(arc(this.pose,ds*m,this.steer,spec),spec),this.steer).d>0)lo=m;else hi=m;
           }
+          this.distance+=abs(ds*lo);if(input.driver)this.driverDistance+=abs(ds*lo);
+          if(spec===tractor)this.trailerTravel+=ds*lo*cos(this.fit.fold);
           this.pose=arc(this.pose,ds*lo,this.steer,spec); this.travel+=ds*lo;
           const impact=abs(this.speed);
           this.speed=0;this.brake=true;this.hold=0;this.refresh();
@@ -552,11 +600,13 @@ export class Drive {
             }
             this.loss=(this.heavy?18:6)*(this.hit.type==='coupe'?2:1);
             this.damage+=this.loss;this.strikes++;this.flash=1.26;
-            this.contact=contact(this.car,this.steer,this.hit);
+            this.contact=nearest.trailer?contact(this.car.trailer,0,this.hit):contact(this.car,this.steer,this.hit);
             if(this.damage>=60)this.state='impact';
           }
           continue;
         }
+        this.distance+=abs(ds);if(input.driver)this.driverDistance+=abs(ds);
+        if(spec===tractor)this.trailerTravel+=ds*cos(this.fit.fold);
         this.pose=dest;this.travel+=ds;
         if(this.blocked&&(nearest.d>.055||nearest.obj!==this.blocked&&
           clearance(centre(dest,this.spec),this.steer,[this.blocked]).d>.055))this.blocked=null;
@@ -565,11 +615,16 @@ export class Drive {
       // Remember the approach through the mouth even when a parallel park
       // ends with a short correction in the opposite gear.
       if(this.fit.edgeX<-.52||this.fit.edgeZ<-.66||this.fit.angle>24*RAD)this.entered=false;
+      else if(this.route.yard){
+        if(this.fit.wrong)this.entered=false;
+        else if(ds*this.route.dir>0&&this.fit.inside)this.entered=true;
+      }
+      else if(this.route.headingsRequired&&this.fit.wrong)this.entered=false;
       else if(this.route.uturn){
         if(this.fit.wrong)this.entered=false;
         else if(ds<0)this.entered=true;
       }else if(ds!==0)this.entered=true;
-      this.hold=!this.cancelled&&(this.contest?this.fit.inside:this.fit.parked)&&this.entered&&this.speed===0&&(!dir||input.brake)?this.hold+dt:0;
+      this.hold=!this.cancelled&&(this.contest||this.route.yard?this.fit.inside:this.fit.parked)&&this.entered&&this.speed===0&&(!dir||input.brake)?this.hold+dt:0;
       // When a tyre or bumper rests on a stripe, allow one more correction.
       if(this.hold>=(this.fit.inside?SETTLE:EDGE_HOLD)){
         this.state='won';

@@ -1,3 +1,4 @@
+import {veteran} from './driver.mjs';
 // Compare repeated stage selection and switching between two car models.
 // Timings include synchronous layout, excluding GPU work and presentation.
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ import {chromium} from 'playwright';
 const browser=await chromium.launch({channel:'chrome'});
 try{
   const p=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  await p.addInitScript(veteran);
   await p.goto(process.env.BASE||'http://127.0.0.1:8719/');
   await p.waitForSelector('#game[aria-busy=false]');
   await p.waitForTimeout(1000);

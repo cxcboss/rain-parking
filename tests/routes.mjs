@@ -114,7 +114,31 @@ const approach={
   53:[-1,-1,1620],
 };
 export const needsHorn=i=>[1,3,17,19,43].includes(i)||ROUTES[i].street||['出库','倒出','接力','横穿','散场','看手机','顶车'].includes(ROUTES[i].scene);
+// Timed stops separate the approach arcs so these work on buttons too.
+const arrivals={
+15:[[1,1,2080],[1,0,3200]],
+23:[[1,-1,2150],[1,1,2150],[1,0,2580]],
+31:[[-1,1,1810],[1,-1,1830],[1,0,2770]],
+35:[[1,0,3080],[1,1,1840],[-1,-1,1890],[1,1,1640],[1,0,3020]],
+44:[[-1,0,2030],[-1,1,1420],[1,-1,1920],[-1,1,1370],[1,-1,1850],[1,0,3150]],
+48:[[1,1,2430],[-1,-1,1670],[1,1,2000],[1,0,2940]],
+58:[[1,0,3070],[1,-1,1580],[-1,-1,1650],[1,1,2190],[1,0,2960]],
+65:[[1,0,2600],[1,-1,2250],[-1,1,1760],[1,-1,1790],[1,0,3100]],
+71:[[-1,0,2500],[-1,1,1780],[1,-1,1490],[-1,1,1390],[1,-1,1680],[1,0,2860]],
+77:[[-1,0,1720],[-1,-1,2390],[1,1,2250],[-1,-1,1960],[1,1,1480],[1,0,2820]]
+};
 export function sequence(index){
+  if(arrivals[index+1]){
+    const moves=[];
+    for(const [drive,steer,ms] of arrivals[index+1]){
+      if(steer){
+        if(moves.length)moves.push([0,0,820]);
+        moves.push([0,steer,540]);
+      }
+      moves.push([drive,steer,ms]);
+    }
+    return [...moves,[0,0,2450]];
+  }
   const lead=approach[index+1];
   const list=lead?[lead,[0,0,820],...paths[index]]:[...paths[index]],moves=[];
   const delay=({'出库':6800,'倒出':6800,'接力':10300,'横穿':5800,'散场':6700,'看手机':3700,'顶车':2300})[ROUTES[index].scene];

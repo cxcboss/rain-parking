@@ -204,7 +204,19 @@ export function pavement(route){
       c.lineWidth=.08;c.strokeStyle=white;c.strokeRect(o.x-2.6,o.z-1.26,5.2,2.52);
     }
   }
-  if(route.race){
+  if(route.yard){
+    local(bay,()=>{
+      for(const side of [-1,1]){
+        const x=side*(bay.half+.36);
+        for(let z=-bay.halfL;z<bay.halfL;z+=.74)line(x,z,x+.57*side,z+.49,.16,yellow);
+        for(let j=0;j<5;j++){
+          const z=route.dir*(bay.halfL+.5+j*1.19);
+          line(side*bay.half,z,side*bay.half,z+.62,.08,white);
+        }
+      }
+    });
+    if(bay.halfL>4)local(bay,()=>label(place.title,0,-3.48,.47,yellow));
+  }else if(route.race){
     const x=route.lane?0:route.start.x;
     for(const d of [-1,1]){
       local({x:6.8*d,z:d<0?-5.57:-5.96,a:-d*PI/2},()=>arrow(0,0,1.1,white));
@@ -215,6 +227,18 @@ export function pavement(route){
       if(o.roadside)continue;
       c.strokeStyle=white;c.lineWidth=.08;c.strokeRect(o.x-1.22,-.05,2.44,5.27);
     }
+  }else if(route.pullIn){
+    for(const o of route.parked)if(o.z<0){
+      c.strokeStyle=white;c.lineWidth=LINE_WIDTH;
+      c.strokeRect(o.x-1.04,-12.77,2.08,4.77);
+    }
+    for(const o of route.fixtures)if(o.kind==='rail'||o.kind==='island'){
+      local(o,()=>{
+        c.strokeStyle=yellow;c.lineWidth=.085;
+        c.strokeRect(-o.width/2-.16,-o.length/2-.16,o.width+.32,o.length+.32);
+      });
+    }
+    if(route.city)label('HEAD IN ONLY',bay.x,-.98,.42,yellow);
   }else if(!route.uturn){
     for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
     if(!curb)for(let j=-3;j<=3;j++){
@@ -238,7 +262,7 @@ export function pavement(route){
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;
   // Work in the stall's cross-section. An oblique row has a longer pitch
   // along X than its perpendicular width. Kerbside stalls advance by length.
-  if(!route.race)for(const s of [-1,1]){
+  if(!route.race&&!route.yard)for(const s of [-1,1]){
     const cross=curb?1:Math.cos(signedAngle);
     let start=curb?bay.halfL:bay.half;
     const centres=route.parked.filter(o=>o.z>0&&s*(o.x-bay.x)>0)
@@ -327,8 +351,8 @@ export function pavement(route){
         line(s*w-.26,route.dir*l,s*w+.26,route.dir*l,LINE_WIDTH,white);
       }
       c.globalAlpha=Math.max(.52,paint);
-      arrow(0,-.85,1.08,white);
-      label(say('车头方向','FRONT'),0,.28,.38);
+      arrow(0,route.spec?.id==='trike'?-.65:-.85,route.spec?.id==='trike'?.68:1.08,white);
+      label(route.city?'FRONT':say('车头方向','FRONT'),0,.28,.38);
       label(target.mark||route.mark,0,route.dir*(l-.48),lift?.36:.52);
     }else{
       for(const end of [-1,1])for(const side of [-1,1]){

@@ -1,11 +1,12 @@
+import {groupSize,YARDS} from './freight.js';
 import {say,level} from './language.js';
 import {backButton,el,button,icon} from './controls.js';
 import {touchDevice} from './display.js';
 import {PASS_SCORE} from './lot.js';
-import {STAGES,ROUTES} from './levels.js';
+import {STAGES,ROUTES,PLAYABLE} from './levels.js';
 
-const kinds=[['all',say('全部','All')],['mall',say('商场','Mall')],['old',say('老地库','Garage')],['lift',say('机械','Lift')],['lot',say('室外','Lot')],['curb',say('路边','Street')]];
-const matches=(r,series,site)=>!!r.race===series&&(site==='all'||r.site===site);
+const kinds=[['all',say('全部','All')],['yard',say('特种','Special')],['daily',say('今日','Daily')],['front',say('车头','Front')],['mall',say('商场','Mall')],['old',say('老地库','Garage')],['lift',say('机械','Lift')],['lot',say('室外','Lot')],['curb',say('路边','Street')]];
+const matches=(r,series,site)=>!!r.race===series&&(site==='all'||(site==='front'?r.dir===1:r.site===site));
 export function following(index,site){
   const r=STAGES[index];
   return STAGES.findIndex((next,i)=>i>index&&matches(next,!!r.race,site));
@@ -14,7 +15,7 @@ const active=(buttons,index)=>buttons.forEach((b,i)=>b.setAttribute('aria-presse
 
 // One modal with a separate draft for settings, and a filter per playlist.
 // Only starting a stage commits the playlist. Browsing never changes Next.
-export function menus({g,controls,feedback,read,save,bestScore,close,play,home,camera,view,find,volume,muted,edit}){
+export function menus({g,progress,controls,feedback,read,save,bestScore,close,play,home,camera,view,find,volume,muted,edit}){
   const dialog=el('stages'),grid=el('stageGrid');
   let screen='',racing=false,layout=read('layout',''),draft,vibrate;
   let fromHome=false,filter='all',returnFocus=null;
@@ -22,14 +23,17 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,home,c
   const playlist=series=>series?'raceSite':'dailySite';
   function savedFilter(series){
     const k=read(playlist(series),'all');
+    if(!series&&k==='daily'&&progress.daily().indices.includes(g.index))return k;
     return kinds.some(([id])=>id===k)&&STAGES.some(r=>matches(r,series,k))?k:'all';
   }
   function current(){
+    if(g.route.yard)return 'yard';
     const k=savedFilter(!!g.contest);
+    if(k==='daily')return k;
     return matches(g.route,!!g.contest,k)?k:'all';
   }
   function commitFilter(index){
-    if(index!==undefined)save(playlist(!!STAGES[index].race),filter);
+    if(index!==undefined&&!PLAYABLE[index].yard)save(playlist(!!STAGES[index].race),filter);
   }
   function action(id,text,image,fn){
     return button('pauseActions',id,text,icon(image)+text,'secondary',fn);
@@ -51,9 +55,32 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,home,c
   action('setup',say('操作设置','Controls'),'settings',setup);
   action('homeLink',say('返回主页','Home'),'home',()=>{close();home()});
   const filters=kinds.map(([key,label])=>button('sites','site-'+key,label,label,'secondary',()=>{
-    if(key===filter)return;
+    if(key===filter&&!(key==='yard'&&!YARDS[0].start))return;
     filter=key;list();
   }));
+  const briefing=document.createElement('div');
+  briefing.id='briefing';grid.append(briefing);
+  let section=0,pending;
+  const jobs=[];
+  function loadJobs(){
+    if(pending)return;
+    pending=import('./depots.js').then(pack=>{
+      pack.install();
+      if(screen==='browse'&&filter==='yard')list();
+    }).catch(()=>{
+      pending=null;
+      if(filter==='yard')briefing.textContent=say('场地加载失败，点「特种」重试','Load failed. Tap Special to retry.');
+    });
+  }
+  const groups=[say('三轮','Trike'),say('货车','Truck'),say('公交','Bus'),say('半挂','Semi')].map((label,j)=>
+    button('ranges','fleet'+j,label,label,'ghost',()=>{section=j;list()}));
+  function job(j){
+    const r=YARDS[j];
+    return jobs[j]??=button('stageGrid','job'+r.number,r.name,'','secondary',()=>{
+    const i=STAGES.length+j;
+    if(!progress.freightLock(i)){close();play(i,true)}
+    },'job');
+  }
   const entries=ROUTES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,level(r.number),r.number,
     'secondary',()=>{close();play(i,true)},'stage'));
   // Keep the grid natively scrollable, with quick jumps to each block.
@@ -107,36 +134,67 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,home,c
   }
   const state=[];
   function list(){
-    el('ranges').hidden=filter!=='all';
+    el('ranges').hidden=filter!=='all'&&filter!=='yard';
+    const yard=filter==='yard',daily=filter==='daily',today=progress.daily();
+    grid.classList.toggle('specialList',yard||daily);
+    briefing.hidden=!yard&&!daily;
+    groups.forEach(b=>b.hidden=!yard);ranges.forEach(b=>b.hidden=yard);
+    active(groups,section);
+    if(yard){
+      if(!YARDS[0].start){briefing.textContent=say('正在打开场地…','Loading depot…');loadJobs()}
+      else briefing.textContent=YARDS[section*groupSize].place.label+say(' · 依次过关解锁下一站',' · Clear stops in order');
+    }
+    if(daily)briefing.textContent=say('今日三停 · 每关达 85 分另得 5 金币','Daily trio · 85+ earns 5 extra coins per stop');
     group=0;active(ranges,0);
     filters.forEach((b,i)=>{
       const site=kinds[i][0];
-      b.hidden=!STAGES.some(r=>matches(r,racing,site));
+      b.hidden=!['yard','daily'].includes(site)&&!STAGES.some(r=>matches(r,racing,site));
       b.setAttribute('aria-pressed',String(site===filter));
     });
     let count=0,total=0;
+    jobs.forEach(b=>b.hidden=true);
+    if(yard&&YARDS[0].start)for(let j=section*groupSize;j<(section+1)*groupSize;j++){
+      const b=job(j),i=STAGES.length+j,r=PLAYABLE[i],lock=progress.freightLock(i);
+      b.hidden=false;
+      b.disabled=!!lock;
+      b.setAttribute('aria-current',String(i===g.index));
+      const best=progress.best(i);
+      const label=r.number+' · '+r.spec.name+' · '+r.name;
+      b.textContent=label;
+      const small=document.createElement('small');
+      small.textContent=lock||(best?say('最佳 ','Best ')+best:say(r.goal,r.dir>0?'Pull in':'Back in'));
+      b.append(small);b.setAttribute('aria-label',label+' '+small.textContent);
+      total++;if(best)count++;
+    }
     entries.forEach((b,i)=>{
       const r=STAGES[i];
-      const hide=!matches(r,racing,filter);
+      const hide=daily?!today.indices.includes(i):!matches(r,racing,filter);
       if(b.hidden!==hide)b.hidden=hide;
       if(b.hidden)return;
       const score=bestScore(i);
       const best=score>=PASS_SCORE?score:null;
-      total++;if(best!==null)count++;
+      total++;if(daily?today.done.includes(i):best!==null)count++;
+      const currentBest=progress.best(i);
+      const gold=currentBest>=90;
+      b.classList.toggle('earned',currentBest>0&&!daily);
+      b.classList.toggle('gold',gold&&!daily);
+      if(state[i]?.daily!==daily||daily)b.textContent=daily?r.number+' · '+r.name+(today.done.includes(i)?'  ✓': '  +5'):r.number;
+      if(daily)b.style.order=String(today.indices.indexOf(i)+1);
+      else if(state[i]?.daily)b.style.order='';
       const current=g.index===i;
       if(state[i]?.current!==current)b.setAttribute('aria-current',String(current));
-      if(state[i]?.best!==best){
-        b.classList.toggle('passed',best!==null);
-        b.setAttribute('aria-label',level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):''));
+      if(state[i]?.currentBest!==currentBest||state[i]?.best!==best||state[i]?.daily!==daily||daily){
+        b.classList.toggle('passed',daily?today.done.includes(i):best!==null);
+        b.setAttribute('aria-label',level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',', this season '+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):''));
       }
-      state[i]={current,best};
+      state[i]={current,best,daily,currentBest};
     });
     grid.scrollTop=0;
     el('completed').textContent=count+' / '+total;
   }
   function describe(){
     active(options,+(draft==='buttons'));
-    el('layoutTip').textContent=draft==='buttons'?say('轻点微调，长按转向，松开回正','Tap to nudge, hold to steer, release to center.'):say('左右拖动，车内沿轮圈转动','Swipe to steer. In driver view, turn the wheel.');
+    el('layoutTip').textContent=draft==='buttons'?say('轻点微调，长按转向，松开回正','Tap to nudge, hold to steer, release to center.'):say('左右拖动，驾驶位沿轮圈线性转向','Swipe to steer. Turn the rim in driver view.');
     buzz.disabled=!feedback.available;
     trial.hidden=!feedback.available;
     trial.textContent=say('试震','Test');
@@ -157,15 +215,16 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,home,c
     el('roundName').textContent=level(g.route.number)+'  ·  '+g.route.place.label;
     el('roundState').textContent=g.spec.name+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+say(' 秒',' s');
     if(browse)list();
-    if(pause){active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
+    if(pause&&!g.route.yard&&camera()>=0)el('roundState').textContent+=say(' · 驾驶位最高 +3 分',' · Driver up to +3');
+    if(pause){cameras[1].hidden=!!g.route.yard;active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
     resume.hidden=browse;
     if(name==='layout')describe();
     const label=pause?say('继续游戏','Resume'):say('保存设置','Save');
     resume.textContent=label;resume.setAttribute('aria-label',label);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
-    const choice=entries[g.index];
-    const focus=browse?(choice.hidden?entries.find(b=>!b.hidden):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
+    const choice=entries[g.index]||jobs[g.index-STAGES.length];
+    const focus=browse?(!choice||choice.hidden?(filter==='yard'?jobs.find(b=>!b.hidden&&!b.disabled)||groups[section]:entries.find(b=>!b.hidden)):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
     if(browse&&filter==='all')jump(Math.floor(entries.indexOf(focus)/span));
     if(pause)returnFocus=null;
     focus?.focus({preventScroll:true});
@@ -181,9 +240,18 @@ export function menus({g,controls,feedback,read,save,bestScore,close,play,home,c
     if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))backOut();
   });
   return {
-    paintSound,backOut,commitFilter,next:()=>following(g.index,current()),
-    open(home,browse){
-      racing=false;fromHome=home;filter=savedFilter(false);returnFocus=null;screen='';
+    paintSound,backOut,commitFilter,
+    next(){
+      if(g.route.yard)return (g.index-STAGES.length)%groupSize===groupSize-1?-1:g.index+1;
+      if(current()==='daily'){
+        const {indices,done}=progress.daily();
+        return indices.find(i=>i!==g.index&&!done.includes(i))??-1;
+      }
+      return following(g.index,current());
+    },
+    open(home,browse,list){
+      section=g.route.yard?Math.floor((g.index-STAGES.length)/groupSize):0;
+      racing=false;fromHome=home;filter=list||current();returnFocus=null;screen='';
       show(browse?'browse':'pause');
     }
   };

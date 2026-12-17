@@ -9,6 +9,8 @@ import {createCanvas,Image} from '@napi-rs/canvas';
 import {sequence,needsHorn} from './routes.mjs';
 
 const html=readFileSync('output/泊车日常.html','utf8'),store=new Map();
+store.set('citypark.v2.career.v1',JSON.stringify({converted:true,scores:Object.fromEntries(Array.from({length:48},(_,i)=>[i,96]))}));
+store.set('citypark.v2.vehicle','gt');
 async function open(){
   const {document,window}=parseHTML(html);
   const id=k=>document.getElementById(k);

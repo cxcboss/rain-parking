@@ -1,3 +1,4 @@
+import {veteran} from './driver.mjs';
 // Browser-level workshop, head movement, automatic braking and first live bay.
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
@@ -10,6 +11,7 @@ const web=process.argv[2]==='webkit',name=web?'webkit':'chrome';
 const browser=await (web?webkit:chromium).launch(web?{}:{channel:'chrome'});
 try{
   const p=await browser.newPage({locale:'zh-CN',viewport:{width:1152,height:720},hasTouch:false});
+  await p.addInitScript(veteran);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||m.text().includes('切换至俯视'))errors.push(m.text())});
@@ -68,7 +70,7 @@ try{
   const tick=async ms=>{for(let t=ms;t>0;t-=200)await p.clock.fastForward(Math.min(200,t))};
   await pedal('forward');await p.mouse.down();await tick(3580);await p.mouse.up();await tick(1500);
   assert.equal(await read('headline'),'满分入库');
-  assert.equal(await read('score'),'100 分');assert.ok(!await id('losses').isVisible());
+  assert.equal(await read('score'),'103 分');assert.match(await read('reward'),/驾驶位 \+3/);assert.ok(!await id('losses').isVisible());
   await p.clock.resume();await p.waitForTimeout(400);await snap('result');
   assert.equal(await read('backResult'),'返回主页');await click('backResult');
   assert.equal(await read('wins'),'1');await id('play').waitFor();

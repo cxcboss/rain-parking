@@ -13,7 +13,7 @@ import {Feedback} from '../feedback.js';
 import {sequence} from './routes.mjs';
 
 test('all traffic families playable, with unique handling, motors, radar and horn tunings',()=>{
-  assert.equal(cars.length,15);
+  assert.equal(cars.length,18);
   for(const family of Object.keys(fleet))assert.equal(vehicle(family).id,family);
   assert.equal(vehicle('constructor').id,'gt');
   assert.equal(vehicle('unknown').id,'gt');
@@ -38,12 +38,12 @@ test('all traffic families playable, with unique handling, motors, radar and hor
   assert.equal(motors.size,cars.length);assert.equal(tones.size,cars.length);
 });
 
-test('1425 car and stage combinations start clear and fit every target before moving traffic',()=>{
+test('1710 car and stage combinations start clear and fit every target before moving traffic',()=>{
   for(const [i,r] of STAGES.entries())for(const v of cars){
     const g=new Drive(i,rnd(34),v.id),label=v.id+' '+r.name;
     assert.ok(g.near.d>.008,label);
     g.obstacles=g.obstacles.filter(o=>!g.traffic.some(t=>o===t.b));
-    for(const bay of r.bays||[r.bay]){
+    for(const bay of g.route.bays||[g.route.bay]){
       const q={...bay,spec:v};
       assert.ok(g.clear(q,0).d>.009,label);
       assert.ok(inspect(q,0,bay).inside,label);
@@ -51,7 +51,7 @@ test('1425 car and stage combinations start clear and fit every target before mo
   }
 });
 
-test('drive all 15 cars into a forward bay, a reverse bay with an NPC, and the first contested bay',()=>{
+test('drive all 18 cars into a forward bay, a reverse bay with an NPC, and the first contested bay',()=>{
   for(const v of cars)for(const i of [0,1,80]){
     const g=new Drive(i,rnd(342),v.id);
     if(i===1){g.honk();g.update(1.8)}

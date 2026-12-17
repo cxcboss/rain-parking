@@ -1,4 +1,3 @@
-import {host} from './language.js';
 import {touchDevice} from './display.js';
 import {streetscape} from './streetscape.js';
 import {loadGT,assembleGT} from './grandtour.js';
@@ -19,9 +18,9 @@ const model=(x,y,z,yaw=0,spin=0)=>{
 };
 const I=model(0,0,0);
 const resource=(name)=>new Promise((ok,fail)=>{
-  const t=new Image();t.onload=()=>ok(t);t.onerror=()=>fail(new Error(name));t.src=new URL(name+'.webp',import.meta.url).href;
+  const t=new Image();t.onload=()=>ok(t);t.onerror=()=>fail(new Error(name));t.src=new URL(name+'.webp',document.baseURI).href;
 });
-export const maps=()=>Promise.all([resource('ripple'),resource('studio'),loadGT()]);
+export const maps=(model='gt')=>Promise.all([resource('ripple'),resource('studio'),model==='gt'?loadGT():null]);
 function program(gl,vertex,fragment){
   const prog=gl.createProgram();
   for(const [src,type] of [[vertex,gl.VERTEX_SHADER],[fragment,gl.FRAGMENT_SHADER]]){
@@ -217,6 +216,10 @@ class Effects{
     // A patch can stay in the vertex buffer if it occupied the exact same
     // range last frame. Any change in hints, guide length or draw order moves
     // its offset and automatically invalidates that entry.
+    if(q.trailer){
+      const t=q.trailer;
+      this.shadow({...t,type:'box',width:2.29,length:9.65},0,.61);
+    }
     this.serial++;this.dirty=this.n;
     const night=g.route.light==='night';
     for(const o of g.traffic){
@@ -250,7 +253,7 @@ export class Scene{
     // Older WebGL devices can cap a texture at 2048. Keep the full tile set
     // and use the same scale for subsequent plate edits.
     // Constrain texture and framebuffer memory on entry-level portal devices.
-    this.compact=!!host&&(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4);
+    this.compact=(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4);
     this.atlasScale=Math.min(this.compact?.5:1,gl.getParameter(gl.MAX_TEXTURE_SIZE)/4096);
 
     this.textures=[null,...art.slice(0,2).map((im,i)=>baseTexture(gl,im,i+1,true))];
@@ -284,6 +287,18 @@ export class Scene{
       if(item.vao)this.vao.deleteVertexArrayOES(item.vao);
       this.gl.deleteBuffer(item.v);this.gl.deleteBuffer(item.i);
     }
+  }
+  requestModel(custom,wake){
+    if(custom.model!=='gt'||this.gt||this.loadingGT)return;
+    this.loadingGT=loadGT().then(parts=>{
+      if(!parts){this.loadingGT=null;return}
+      this.gt=parts;
+      if(this.spare?.built.model==='gt')this.spare.built.kit=-1;
+      if(this.custom.model==='gt'){
+        const current={...this.custom};this.custom.kit=-1;
+        this.tune(current);wake();
+      }
+    });
   }
   tune(custom){
     const gl=this.gl;
@@ -370,6 +385,11 @@ export class Scene{
     if(this.route===key)return;
     const gl=this.gl;
     this.route=key;
+    if(route.yard&&this.rig?.spec!==route.spec){
+      if(this.rig)for(const m of [this.rig.cab,this.rig.van,...this.rig.wheels])this.dispose(m);
+      const {cab,van,wheels}=route.build(route.spec);
+      this.rig={spec:route.spec,cab:upload(gl,cab),van:van&&upload(gl,van),wheels:wheels.map(w=>upload(gl,w))};
+    }
     for(const mesh of this.pool.values())this.dispose(mesh);
     this.pool.clear();
     for(const mesh of this.parked)this.dispose(mesh);
@@ -551,8 +571,25 @@ export class Scene{
     this.common(p,g,cam);
     scalar(gl,p,'useProbe',Number(!cam.preview));
     scalar(gl,p,'showroom',Number(!!cam.preview));scalar(gl,p,'pass',reflected?-1:1);scalar(gl,p,'cut',0);scalar(gl,p,'finish',this.custom.finish||0);
-    if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
-    if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
+    const special=g.route.yard&&!cam.preview&&!cam.workshop;
+    if(special){
+      const t=q.trailer,radius=.346*q.spec.wheelScale;
+      this.mesh(this.rig.cab,model(q.x,0,q.z,q.a));
+      if(t)this.mesh(this.rig.van,model(t.x,0,t.z,t.a));
+      for(const [i,s] of [[0,-1],[1,1]]){
+        for(const zz of [-q.spec.front,q.spec.arm]){
+          if(!q.spec.track&&s===1&&zz<0)continue;
+          const [x,z]=at(q,s*(zz<0?q.spec.track:q.spec.rearTrack),zz);
+          const a=q.a+(zz<0?wheelAngle(g.steer,s,q.spec):0);
+          this.mesh(this.rig.wheels[i],model(x,radius,z,a,-g.travel/radius));
+        }
+        if(t)for(const dz of [-.46,.46]){
+          const [x,z]=at(t,s*.907,t.spec.base-t.spec.hitch+dz);
+          this.mesh(this.rig.wheels[i],model(x,.426,z,t.a,-g.trailerTravel/.425));
+        }
+      }
+    }else if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
+    if(!special&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,model(q.x,0,q.z,q.a),cam.kind);
       const {front,arm,track,rearTrack,wheelScale}=this.spec;
       for(const [i,s] of [[0,-1],[1,1]])for(const zz of [-front,arm]){
@@ -564,7 +601,7 @@ export class Scene{
       }
     }
     if(cam.home)this.mesh(this.showroom);
-    if(this.glass&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
+    if(this.glass&&!special&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       this.mesh(this.glass,model(q.x,0,q.z,q.a),cam.kind);
       gl.disable(gl.BLEND);
@@ -612,10 +649,10 @@ export class Scene{
     const gl=this.gl,cam=this.cam;
     this.frames++;
     if(cam.workshop)g=Object.assign(Object.create(g),{spec:this.spec,travel:0,steer:0,gear:0,brake:false,
-      car:cam.preview?{x:0,z:0,a:0}:g.car});
+      car:cam.preview?{x:0,z:0,a:0}:{x:g.car.x,z:g.car.z,a:g.car.a,spec:this.spec}});
     if(cam.home){
       if(!this.showroom)this.showroom=upload(gl,showroom());
-      g={...g,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};
+      g={...g,spec:this.spec,car:{x:0,z:0,a:-2.29+(cam.turn||0)},travel:0,steer:0,gear:0,brake:0};
     }
     if(cam.preview)this.preview(g.route);
     else{

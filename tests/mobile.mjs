@@ -16,7 +16,7 @@ try{
     localStorage.setItem('citypark.v2.classic.best.0','59');
   });
   const id=k=>p.locator('#'+k),tap=k=>id(k).tap(),box=k=>id(k).boundingBox();
-  await p.goto(base+'#race');
+  await p.goto(base+'#race');await p.locator('#takeKeys').tap();
   await id('stage01').waitFor();
   assert.equal(await p.locator('.stage:visible').count(),80);
   assert.equal(await id('completed').textContent(),'0 / 80');

@@ -12,8 +12,9 @@
     "entry": "node tests/entry.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.57.0",
     "@napi-rs/canvas": "^0.1.95",
-    "linkedom": "^0.18.12"
+    "esbuild": "0.28.2",
+    "linkedom": "^0.18.12",
+    "playwright": "^1.57.0"
   }
 }

@@ -1,3 +1,4 @@
+import {veteran} from './driver.mjs';
 // Exercise real pointer capture and the camera reached through the UI. When
 // native rotation is unavailable the modal and the touch surface must rotate
 // together. The observer reads poses and WebGL traffic without changing them.
@@ -8,6 +9,7 @@ const apple=process.argv.includes('webkit'),visible=!!process.env.VISIBLE;
 const browser=await (apple?webkit:chromium).launch({headless:!visible,...(apple?{}:{channel:'chrome'})});
 try{
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await p.addInitScript(veteran);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(8000);

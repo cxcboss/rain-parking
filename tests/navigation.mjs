@@ -32,6 +32,7 @@ try{
   });
   await p.goto(process.env.BASE||'http://127.0.0.1:8719/');
   await id('play').waitFor();
+  await tap('takeKeys');assert.equal(await id('wallet').textContent(),'54');
   assert.equal(await id('homeNumber').textContent(),'第 01 关');
   assert.equal(await id('wins').textContent(),'2');
   assert.equal(await p.locator('#mode,#modes,#realControls,#pauseGarage').count(),0);

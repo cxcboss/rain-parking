@@ -127,7 +127,7 @@ void main(){
     ambient*=mix(vec3(1.),vec3(1.036,.95,.821),aged);
   }
   if(kind>.5 && kind<3.5){
-    float satin=step(1.5,finish);
+    float satin=step(1.5,finish)-step(2.5,finish);
     float pearl=step(.5,finish)-satin;
     // Two ceiling softboxes and one long side window reflected by the
     // clear coat. Keep the same horizon as the camera circles the vehicle.
@@ -182,6 +182,11 @@ void main(){
       }
       float sun=clamp(.48+.47*n.y+.22*dot(n,key),.12,1.);
       vec3 pigment=C*(.37+.49*sun+.14*rim)+pearl*rim*vec3(.02,.085,.14);
+      if(finish>2.5){
+        vec3 tint=finish<3.5?mix(vec3(.73,.24,.045),vec3(1.,.81,.31),rim):
+          mix(vec3(.031,.48,.51),vec3(.65,.093,.58),smoothstep(.07,.72,rim));
+        pigment=mix(pigment,tint*(.4+.55*sun),.85);
+      }
       col=pigment*occlusion*(.77+.46*backdrop);
       col+=env*(.12+.36*fresnel+.11*rim)*rough+lamp*(.32-.16*satin);
       col+=max(env-.51,vec3(0.))*(.37+.25*pearl)*rough;

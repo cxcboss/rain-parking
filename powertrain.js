@@ -2,6 +2,12 @@
 // intake and pulse tail. Reuse one transient per voice, with tiny variations
 // in firing time, speed and level instead of synthesising every stroke anew.
 const engines={
+  sport:[[1,.83,.76,.91,.8,1,.9,.72],83,324,.05,.35],
+  cross:[[1,.96,.76,.93],114,355,.037,.22],
+  trike:[[1,.86],155,571,.033,.16],
+  boxtruck:[[1,.81,.95,.72],85,460,.048,.43],
+  bus:[[1,.82,.98,.72,.85,.79],52,339,.062,.32],
+  tractor:[[1,.86,.94,.8,.78,.92],59,384,.059,.49],
   sedan: [[1,.92,1,.84],103,298,.041,.18],
   taxi:  [[1,.69,.94,.81],116,426,.032,.31],
   wagon: [[1,.84,.73,1,.87],118,345,.033,.17],
@@ -14,6 +20,7 @@ const engines={
 // Low-speed acoustic warning, rotor, gear mesh, air, speed sensitivity.
 // These are independent frequencies, not transposed petrol engine loops.
 const electric={
+  pocket:[177,351,860,.55,.76],
   modely:[119,247,648,.41,1.24],
   pseven:[131,269,847,.32,1.31],
   dolphin:[154,306,951,.67,.88],

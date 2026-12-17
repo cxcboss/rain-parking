@@ -41,7 +41,10 @@ export const cars=[
   car('van',say('五菱角 荣光 S','Parcel S'),say('微型货运','Cargo van'),0xe8e8da,3,[4135,1625,1870,2700,1386,1408],1.62,34,1.12,1.62,1.24,.89,'diesel',27,.84,0,584,2),
   car('modely',say('特能拉 Model Y','Orbit Y'),say('电动轿跑 SUV','Coupe SUV'),0x637589,3,[4797,1920,1624,2890,1636,1636],1.39,32,1.78,2.04,1.53,1.06,'ev',113,1.07,1.31,889,1),
   car('pseven',say('大鹏 全新 P7','Swift 7'),say('电动溜背轿跑','EV fastback'),0xbaa9d3,2,[5017,1970,1427,3008,1682,1682],1.16,32,1.83,2.21,1.58,1.09,'ev',128,1.14,1.38,963,2),
-  car('dolphin',say('比亚蒂 海豚','Fin EV'),say('电动两厢车','EV hatchback'),0x64c9b9,1,[4280,1770,1570,2700,1530,1530],1.31,33.5,1.62,1.85,1.46,.98,'ev',152,1.29,1.45,1118,0)
+  car('dolphin',say('比亚蒂 海豚','Fin EV'),say('电动两厢车','EV hatchback'),0x64c9b9,1,[4280,1770,1570,2700,1530,1530],1.31,33.5,1.62,1.85,1.46,.98,'ev',152,1.29,1.45,1118,0),
+  car('pocket',say('小橙 豆丁','Peel E'),say('复古电车','Retro EV'),0xf4d187,3,[3640,1640,1580,2380,1420,1424],1.30,35,1.58,1.71,1.33,.95,'ev',144,1.34,1.16,1194,1),
+  car('cross',say('山雀 X3','Finch X3'),say('跨界休旅','Crossover'),0x94aca1,1,[4460,1840,1630,2660,1580,1588],1.36,32,1.49,1.92,1.49,1.05,'turbo',31,1.03,1.44,815,2),
+  car('sport',say('长风 S','Zephyr S'),say('长车头双门','Grand tourer'),0x702e39,2,[4760,1940,1340,2800,1660,1640],1.13,31,1.97,2.26,1.67,1.15,'v8',42,.82,1.32,749,1)
 ];
 export const vehicles=Object.freeze(Object.fromEntries(cars.map(v=>[v.id,v])));
 export const vehicle=id=>Object.hasOwn(vehicles,id)?vehicles[id]:vehicles.gt;

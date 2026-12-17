@@ -20,8 +20,8 @@ function joinHorn(buffer){
   }
   return buffer;
 }
-const sources=typeof fetch==='function'?recordings.map(name=>
-  fetch(new URL(name+'.mp3',import.meta.url).href).then(r=>r.arrayBuffer()).catch(()=>null)):[];
+const recordingsOnDemand=()=>typeof fetch==='function'?recordings.map(name=>
+  fetch(new URL(name+'.mp3',document.baseURI).href).then(r=>r.arrayBuffer()).catch(()=>null)):[];
 export class Sound{
   constructor(muted){this.muted=muted;this.live=true;this.rand=rnd(18661);this.reset()}
   reset(){this.sampleTime=null;this.speed=0;this.stopEngines();this.releaseHorn(true);this.strikes=0;this.next=0;this.beepCount=0;this.last=0;this.state='ready';this.lastGear=0;this.aligned=false}
@@ -58,7 +58,7 @@ export class Sound{
   }
   setup(c){
     this.ctx=c;this.samples={};this.motors=new Map();this.horns=new Map();this.voices=new Map();
-    sources.forEach((promise,i)=>{
+    recordingsOnDemand().forEach((promise,i)=>{
       this.samples[recordings[i]]=promise.then(b=>b&&c.decodeAudioData(b.slice(0)))
         .then(buffer=>recordings[i]==='horn'?joinHorn(buffer):buffer).catch(()=>null);
     });

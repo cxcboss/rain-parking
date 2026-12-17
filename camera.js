@@ -40,6 +40,26 @@ export class Camera{
       this.eye=[0,.678+max(0,g.spec.eye-1.18)*.58+distance*p,distance*b];
       this.projection();return;
     }
+    if(g.route.yard&&!this.preview&&!this.workshop){
+      // Frame both bodies and the docking rails, even when folded.
+      const t=q.trailer||q,bay=g.route.bay;
+      const a=this.top?0:t.a+wrap(q.a-t.a)*.26,c=cos(a),s=sin(a);
+      const tilt=(this.top?88:54)*RAD,p=sin(tilt),b=cos(tilt);
+      this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
+      this.offset=wide?.015:.123;this.v=.6;this.u=this.v*r;
+      const look=g.hint?.5:.34,target=[mix((q.x+t.x)/2,bay.x,look),.7,mix((q.z+t.z)/2,bay.z,look)];
+      let distance=q.trailer?(wide?13.6:16):Math.max(8.1,g.spec.length*1.48);
+      for(const body of [q,t,bay])for(const i of [-1,1])for(const j of [-1,1]){
+        const spec=body.spec||bay,[x,z]=at(body,i*spec.half,j*spec.halfL);
+        for(const y of [0,body.spec?(q.spec.id==='trike'?1.6:3.28):0]){
+          const v=sub([x,y,z],target);
+          const up=dot(v,this.up),top=wide?.75:.71,bottom=wide?.72:.54;
+          const need=max(abs(dot(v,this.right))/(.88*this.u),up/(this.v*(top-this.offset)),-up/(this.v*(bottom+this.offset)))-dot(v,this.front);
+          distance=max(distance,need);
+        }
+      }
+      this.eye=sub(target,mul(this.front,distance));this.initial=false;this.projection();return;
+    }
     const BAY=g.route.bay,dx=BAY.x-q.x,dz=BAY.z-q.z;
     const range=hypot(dx,dz);
     // Do not bob the chase camera every time someone passes a stationary car.

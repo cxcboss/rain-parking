@@ -7,49 +7,20 @@
 <meta name="color-scheme" content="dark">
 <title>泊车日常</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./dash.css?v=7ad291113b2f">
+<link rel="stylesheet" href="./web/dash.css?v=f6182f2b466b">
 
 <link rel="preload" href="./ripple.webp" as="image">
 <script type="importmap">{
   "imports": {
-    "./architecture.js": "./architecture.js?v=7ad291113b2f",
-    "./bodywork.js": "./bodywork.js?v=7ad291113b2f",
-    "./cabin.js": "./cabin.js?v=7ad291113b2f",
-    "./camera.js": "./camera.js?v=7ad291113b2f",
-    "./comments.js": "./comments.js?v=7ad291113b2f",
-    "./contest.js": "./contest.js?v=7ad291113b2f",
-    "./controls.js": "./controls.js?v=7ad291113b2f",
-    "./display.js": "./display.js?v=7ad291113b2f",
-    "./district.js": "./district.js?v=7ad291113b2f",
-    "./draw.js": "./draw.js?v=7ad291113b2f",
-    "./feedback.js": "./feedback.js?v=7ad291113b2f",
-    "./footpaths.js": "./footpaths.js?v=7ad291113b2f",
-    "./game.js": "./game.js?v=7ad291113b2f",
-    "./garage.js": "./garage.js?v=7ad291113b2f",
-    "./grandtour.js": "./grandtour.js?v=7ad291113b2f",
-    "./home.js": "./home.js?v=7ad291113b2f",
-    "./landmarks.js": "./landmarks.js?v=7ad291113b2f",
-    "./language.js": "./language.js?v=7ad291113b2f",
-    "./levels.js": "./levels.js?v=7ad291113b2f",
-    "./lite.js": "./lite.js?v=7ad291113b2f",
-    "./lot.js": "./lot.js?v=7ad291113b2f",
-    "./menu.js": "./menu.js?v=7ad291113b2f",
-    "./mesh.js": "./mesh.js?v=7ad291113b2f",
-    "./pads.js": "./pads.js?v=7ad291113b2f",
-    "./pavement.js": "./pavement.js?v=7ad291113b2f",
-    "./places.js": "./places.js?v=7ad291113b2f",
-    "./powertrain.js": "./powertrain.js?v=7ad291113b2f",
-    "./regions.js": "./regions.js?v=7ad291113b2f",
-    "./shaders.js": "./shaders.js?v=7ad291113b2f",
-    "./showroom.js": "./showroom.js?v=7ad291113b2f",
-    "./signs.js": "./signs.js?v=7ad291113b2f",
-    "./sound.js": "./sound.js?v=7ad291113b2f",
-    "./streetscape.js": "./streetscape.js?v=7ad291113b2f",
-    "./traffic.js": "./traffic.js?v=7ad291113b2f",
-    "./vehicles.js": "./vehicles.js?v=7ad291113b2f"
+    "./web/game.js": "./web/game.js?v=f6182f2b466b",
+    "./web/depots.js": "./web/depots.js?v=f6182f2b466b",
+    "./web/chunk.js": "./web/chunk.js?v=f6182f2b466b",
+    "./camera.js": "./web/game.js?v=f6182f2b466b",
+    "./draw.js": "./web/game.js?v=f6182f2b466b"
   }
 }</script>
-<link rel="modulepreload" href="./draw.js?v=7ad291113b2f">
+<link rel="modulepreload" href="./web/game.js?v=f6182f2b466b">
+<link rel="modulepreload" href="./web/chunk.js?v=f6182f2b466b">
 </head>
 <body>
 <main id="game" class="atHome" aria-label="泊车日常" data-en-label="Will It Park?" aria-busy="true">
@@ -59,7 +30,7 @@
     <header class="homeTop">
       <div class="progress">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6c0 4-2.5 7-6 7s-6-3-6-7V3Zm0 2H2v2c0 4 2 6 5 6m11-8h4v2c0 4-2 6-5 6m-5 3v4m-5 1h10"/></svg>
-        <span data-en="Cleared">已通关</span><b id="wins">0</b><span id="total">/ 80</span>
+        <span data-en="Lifetime">累计通关</span><b id="wins">0</b><span id="total">/ 80</span><b id="wallet"></b>
       </div>
       <nav id="homeTools" aria-label="游戏设置" data-en-label="Game settings"></nav>
     </header>
@@ -88,7 +59,7 @@
       </div>
       <div class="signature">
         <svg viewBox="0 0 32 16" aria-hidden="true"><path fill="currentColor" d="M0 1l15 6v8L6 9zm32 0L17 7v8l9-6z"/></svg>
-        <b id="homeModel" data-en="Ling GT">大米 SU7</b><span id="homePlate"></span>
+        <b id="homeModel" data-en="Clover S">丰田螺 卡罗拉</b><span id="homePlate"></span>
       </div>
     </footer>
   </section>
@@ -103,6 +74,35 @@
   <div id="note" hidden></div>
   <span id="locator" hidden aria-hidden="true"><span id="target"></span><svg viewBox="0 0 44 44"><path d="M16 3 22-4 28 3Z"/></svg></span>
   <svg id="contact" hidden aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="m13 13 6 6m0-6-6 6"/></svg>
+  <button id="handoff" type="button" hidden>
+    <svg viewBox="0 0 80 80" aria-hidden="true" class="dad">
+      <circle cx="40" cy="40" r="39" fill="#ffbf59"/>
+      <path d="M10 65Q13 55 38 53T70 65Q42 94 10 65" fill="#21555f"/>
+      <path d="M29 51L40 69 53 52" fill="#fff6de"/>
+      <path d="M33 44V57L41 62 48 55V44" fill="#c0744e"/>
+      <g transform="rotate(-6 40 40)">
+        <path d="M17 30C8 7 32 12 37 4Q46 0 55 9T65 27L60 40H20" fill="#252535"/>
+        <path d="M20 31Q11 26 15 38Q16 42 22 42C28 67 59 62 60 40Q70 35 65 29L59 31 55 18Q32 26 24 20Z" fill="#ffc98f"/>
+        <path d="M19 19L24 30 19 33M57 20L57 29 62 32" fill="#ccd1cb"/>
+        <path d="M26 28Q31 24 36 27M47 27Q51 24 56 26" fill="none" stroke="#452f29" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="32" cy="34" r="2.2" fill="#252535"/>
+        <path d="M48 34Q52 30 55 34" fill="none" stroke="#252535" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M43 33L45 39H41" fill="#e79663"/>
+        <g fill="none" stroke="#292837" stroke-width="2"><rect x="22" y="29" width="17" height="11" rx="5"/><rect x="45" y="29" width="15" height="11" rx="5"/><path d="M39 32H45M22 32L17 30M60 32L64 30"/></g>
+        <path d="M35 46Q43 48 52 43Q46 56 35 46" fill="#fff"/>
+        <path d="M30 47Q37 39 42 42Q48 38 55 44L43 45Z" fill="#433532"/>
+      </g>
+      <path d="M26 54L35 72 19 59M54 54L48 72 63 59" fill="#439491"/>
+    </svg>
+    <span><small data-en="DAD">老爸</small><strong id="line"></strong></span>
+    <svg viewBox="0 0 48 76" aria-hidden="true" class="fob">
+      <path d="M19 28V4H27V8H30V12H26V17H30V28" fill="#ffe9a0" stroke="#ffd17d" stroke-width="2"/>
+      <rect x="8" y="24" width="32" height="42" rx="11" fill="#101925" stroke="#ffc463" stroke-width="3"/>
+      <rect x="14" y="30" width="20" height="23" rx="5" fill="#434f5d"/>
+      <path d="M21 39V36a3 3 0 0 1 6 0V39M20 40H28V46H20ZM20 59H28" fill="none" stroke="#fff3cb" stroke-width="2"/>
+      <path d="M36 1L38 8 45 10 38 12 36 19 34 12 27 10 34 8Z" fill="#fff"/>
+    </svg>
+  </button>
   <div id="look"></div>
   <div id="controls">
     <div id="hornSlot"></div>
@@ -114,8 +114,32 @@
     </section>
     <div id="pedals"></div>
   </div>
-  <div id="loading" role="status"><span class="spinner"></span></div>
+  <div id="loading" role="status">
+    <div class="ignition">
+      <svg viewBox="0 0 240 90" aria-hidden="true">
+        <g fill="none" stroke="#465866" stroke-width="2"><path d="M10 20H39M10 68H39M138 14H221V74H138" stroke-linecap="round"/><path d="M0 44H127" stroke-dasharray="8 12"/></g>
+        <path d="M142 14H222V74H142" stroke="#8be7c8" stroke-width="3" fill="#8be7c810"/>
+        <g class="ignitionCar">
+          <rect x="-34" y="-17" width="69" height="34" rx="11" fill="#080d15" opacity=".54" transform="translate(0 4)"/>
+          <rect x="-35" y="-17" width="70" height="34" rx="11" fill="#f5a83f"/>
+          <path d="M-26-12L5-15Q18-14 18 0T5 15L-26 12Q-31 0-26-12" fill="#243546"/>
+          <path d="M-19-11L1-12Q8 0 1 12L-19 11Q-23 0-19-11" fill="#ffc368"/>
+          <path d="M-33-11V-6M-33 6V11" stroke="#ff6854" stroke-width="4"/>
+          <path d="M32-12V-6M32 6V12" stroke="#fff8d3" stroke-width="4"/>
+          <path d="M4-16L8-19M4 16L8 19" stroke="#ffcd7c" stroke-width="4"/>
+        </g>
+      </svg>
+      <b data-en="Will It Park?">泊车日常</b>
+      <small data-en="Finding your spot…">正在找车位…</small>
+    </div>
+  </div>
 </main>
+<dialog id="returning" aria-labelledby="trialTitle">
+  <small data-en="TRIAL COMPLETE">试驾结束 · 车库更新</small>
+  <h1 id="trialTitle" data-en="Dad took the keys back!">天塌了，老爸把车收走了！</h1>
+  <p data-en="You keep the family sedan. Your level, best scores and custom looks are safe. Clear different daily stops to earn the other cars back.">试驾车已归还，家里的卡罗拉给你留着。关卡进度、最高分和改装都在。重新挑战不同的日常关，慢慢把车赢回来！</p>
+  <strong id="rebate"></strong>
+</dialog>
 <dialog id="padEditor" aria-label="自定义按键" data-en-label="Edit controls">
   <div id="padTargets"></div>
   <div id="padBar">
@@ -123,7 +147,7 @@
   </div>
 </dialog>
 <dialog id="stages" aria-labelledby="menuTitle">
-  <header id="stageHead"><h1 id="menuTitle" data-en="Levels">选择关卡</h1><div id="progressCount"><span data-en="Cleared">已通关</span> <b id="completed"></b></div></header>
+  <header id="stageHead"><h1 id="menuTitle" data-en="Levels">选择关卡</h1><div id="progressCount"><span data-en="Lifetime">累计通关</span> <b id="completed"></b></div></header>
   <div id="pauseBody" hidden>
     <div id="pauseInfo"><b id="roundName"></b><span id="roundState"></span></div>
     <div id="cameras" role="group" aria-label="切换视角" data-en-label="Camera view"></div>
@@ -145,6 +169,7 @@
     <h1 id="headline"></h1>
     <strong id="score"><span id="points"></span> <span data-en="pts">分</span></strong>
   </div>
+  <div id="reward" hidden></div>
   <div id="losses" role="list" aria-label="扣分明细" data-en-label="Score breakdown" hidden></div>
   <div id="actions"></div>
 </dialog>
@@ -157,9 +182,9 @@
   <nav id="tabs" aria-label="车库分类" data-en-label="Garage categories"></nav>
   <nav id="subtabs" aria-label="改装项目" data-en-label="Customization options" hidden></nav>
   <div id="choices"></div>
-  <footer id="shopBottom"><div id="swapNotice" role="status" hidden data-en="Switching cars restarts this level">换车会重开本关</div><div id="shopActions"></div></footer>
+  <footer id="shopBottom"><div id="careerInfo" hidden></div><div id="swapNotice" role="status" hidden data-en="Switching cars restarts this level">换车会重开本关</div><div id="shopActions"><span id="balance"></span></div></footer>
 </dialog>
-<script type="module" src="./game.js?v=7ad291113b2f"></script>
+<script type="module" src="./web/game.js?v=f6182f2b466b"></script>
 </body>
 </html>
 

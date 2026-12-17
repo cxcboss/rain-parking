@@ -11,6 +11,9 @@ try{
   const out='output/playwright/fleet-'+engine;
   mkdirSync(out,{recursive:true});
   const p=await browser.newPage({locale:'zh-CN',viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  await p.addInitScript(()=>localStorage.setItem('citypark.v2.career.v1',JSON.stringify({
+    converted:true,scores:Object.fromEntries(Array.from({length:80},(_,i)=>[i,96]))
+  })));
   const issues=[];
   p.on('pageerror',e=>issues.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||/车模加载失败|切换至俯视/.test(m.text()))issues.push(m.text())});
@@ -109,5 +112,5 @@ try{
   await id('left').waitFor();assert.ok(!await id('layouts').isVisible());
   assert.equal(await store('vehicle'),'pickup');assert.equal(await store('vibrate'),'0');
   assert.deepEqual(issues,[]);
-  console.log('PASS',engine,'15 models, garage, touch setup, bystander, vibration calls, pause, switch, reload, cockpit',base);
+  console.log('PASS',engine,'18 models, garage, touch setup, bystander, vibration calls, pause, switch, reload, cockpit',base);
 }finally{await browser.close()}
