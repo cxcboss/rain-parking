@@ -44,6 +44,7 @@ test('working mirrors fit phones and keep cab and trailer anchors separate',()=>
 test('all jobs start in motion, clear of posts and inside the playable yard',()=>{
   for(const [i,r] of YARDS.entries()){
     const g=new Drive(start+i,rnd(81+i));
+    assert.ok(!('gate' in r),r.mark);
     assert.ok(r.actors.length>=4&&r.parked.length>=1&&r.cover.height>r.spec.height+.5,r.mark);
     assert.ok(g.traffic.filter(o=>o.walking).length>=3,r.mark);
     for(const o of [...r.parked,...r.actors]){
@@ -66,7 +67,8 @@ test('the four junctions require a true U-turn before reversing the straightened
   for(const i of [63,67,72,78]){
     const g=new Drive(start+i,rnd(12+i));
     const a=g.car.a;
-    assert.ok(g.gate);
+    const median=g.route.fixtures.find(o=>o.kind==='island'&&!o.feature);
+    assert.ok(median&&median.x===0&&median.length>=6);
     for(const [s,ms,d] of paths[i]){
       if(s)g.update(.8,{steer:s});
       for(let j=0;j<ms;j+=100){
@@ -76,7 +78,7 @@ test('the four junctions require a true U-turn before reversing the straightened
       g.update(1.2);
     }
     g.update(1);
-    assert.ok(g.passedGate&&g.gear===-1&&Math.abs(wrap(a-g.car.a))>3.08);
+    assert.ok(g.gear===-1&&Math.abs(wrap(a-g.car.a))>3.08);
     assert.equal(g.state,'won');assert.equal(g.damage,0);
   }
 });

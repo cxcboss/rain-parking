@@ -65,7 +65,6 @@ const stageKey=button('routeSlot','levels',say('暂停与选关','Pause and sele
 function stageLabel(){
   box.classList.toggle('special',!!g.route.yard);
   if(scene)applyFinish(workTrim[g.spec.id]||workshop.config);
-  locator.classList.toggle('via',!!g.gate);
   setText(el('number'),g.route.yard?g.route.mark:g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),say(g.route.goal,goals[g.route.goal]));setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
 stageLabel();
@@ -386,13 +385,13 @@ function targetArrow(){
   if(findKey.classList.contains('held')!==show)findKey.classList.toggle('held',show);
   if(!show||scene.isLite)beacon.hidden=true;
   if(scene.isLite||g.ended||scene.cam.inside&&!show){locator.hidden=true;return}
-  const cam=scene.cam,[x,y,d]=cam.project(g.target.x,g.target.z),w=cam.w,h=cam.h;
+  const cam=scene.cam,[x,y,d]=cam.project(g.route.bay.x,g.route.bay.z),w=cam.w,h=cam.h;
   const visible=d>0&&x>12&&x<w-12&&y>64&&y<h*(cam.inside?.56:.9);
   const onScreen=visible&&(!cam.inside||y>h*.18);
   if(show&&(onScreen||cam.inside&&scene.birdPin)){
     const [u,v]=onScreen?[x,y]:scene.birdPin;
     const bx=clip(u,40,w-40),by=onScreen?clip(v-42,74,h*.72):v-24;
-    beacon.hidden=false;beacon.classList.toggle('inset',!onScreen);setText(beacon,g.gate?via:g.route.mark);
+    beacon.hidden=false;beacon.classList.toggle('inset',!onScreen);setText(beacon,g.route.mark);
     beacon.style.transform='translate('+Math.round(bx)+'px,'+Math.round(by)+'px) translate(-50%,-50%)';
     locator.hidden=true;return;
   }
@@ -406,7 +405,6 @@ function targetArrow(){
   locator.hidden=false;locator.style.transform='translate('+Math.round(px-16)+'px,'+Math.round(py-16)+'px)';
   locator.querySelector('svg').style.transform='rotate('+Math.atan2(dx,-dy)+'rad)';
 }
-const via=say('途经点','VIA');
 const crossingAlert={
   runner:say('留意跑步者','Runner crossing'),chair:say('请让轮椅先行','Yield to wheelchair'),
   scooter:say('注意摩托车','Motorcycle crossing'),cargo:say('注意三轮车','Trike crossing')
@@ -418,22 +416,20 @@ function proximity(){
   return (trailer?say('挂车','Trailer '):'')+place+' '+centimetres(max(0,d))+' cm';
 }
 function renderDash(){
-  if(g.route.gate){
-    locator.classList.toggle('via',!!g.gate);
-    setText(el('target'),g.gate?via:g.route.mark);
-    setText(el('goal'),g.gate?say('经过橙环','Cross ring'):say(g.route.goal,goals[g.route.goal]));
-  }
   if(g.contest){
     setText(el('goal'),say('抢车位 · 余 ','Spots left · ')+g.contest.left);
     setText(el('target'),g.route.mark);
   }
   targetArrow();
-  const setup=!g.gear&&g.route.firstGear===1;
-  controls.render(g.steer/(g.route.turnLock||g.spec.maxSteer),!g.gate&&!g.route.squeeze&&!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
-  const forward=g.gear===1||setup;
-  if(controls.nodes.forward.dataset.variant!==(forward?'primary':'secondary')){
-    controls.nodes.forward.dataset.variant=forward?'primary':'secondary';
-    controls.nodes.reverse.dataset.variant=forward?'secondary':'primary';
+  // Once the basics are familiar, leave both pedals neutral until the
+  // player chooses a gear. The parking direction still belongs to the bay.
+  const learning=!g.route.yard&&!g.contest&&g.index<29;
+  const setup=learning&&!g.gear&&g.route.firstGear===1;
+  controls.render(g.steer/(g.route.turnLock||g.spec.maxSteer),learning&&!g.route.squeeze&&!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
+  const active=g.gear||(learning?g.route.firstGear:0);
+  for(const key of ['forward','reverse']){
+    const style=active===(key==='forward'?1:-1)?'primary':'secondary';
+    if(controls.nodes[key].dataset.variant!==style)controls.nodes[key].dataset.variant=style;
   }
   setText(clock,String(Math.ceil(g.limit-g.seconds)));
   clock.parentNode.classList.toggle('urgent',g.limit-g.seconds<=10);
@@ -452,12 +448,12 @@ function renderDash(){
   if(g.flash){
     const kind=g.hit.type==='coupe'?say('跑车','sports car'):({wall:say('护墙','wall'),post:say('立柱','pillar'),car:say('邻车','car'),stop:say('挡轮器','wheel stop'),pole:say('路桩','bollard'),cart:say('购物车','cart'),cone:say('锥桶','cone'),curb:say('花台','planter'),island:say('安全岛','island'),pipe:say('管线','pipe'),hydrant:say('消防栓','hydrant'),rail:say('护栏','rail'),scooter:say('摩托车','motorcycle'),cargo:say('三轮车','trike')})[g.hit.kind];
     info=(english?(g.heavy?'Hit ':'Scraped ')+kind:kind+(g.heavy?'重碰':'轻擦'))+' −'+g.loss;tone='bad';
+  }else if(g.ball?.hitAt!=null&&g.seconds-g.ball.hitAt<1.4){info=say('撞到篮球 −5','Hit the ball −5');tone='warn'}
+  else if(g.ball&&Math.hypot(g.ball.vx,g.ball.vz)>.35&&Math.hypot(g.car.x-g.ball.x,g.car.z-g.ball.z)<5.7){
+    info=say('当心篮球','Watch for the ball');tone='warn';
   }else if(g.route.yard&&!g.hold){
     if(g.foldStop){info=say('折角过大 · 回正前进','Straighten and pull forward');tone='bad'}
     else if(crossing&&d<1.72){info=crossingAlert[crossing.role];tone='warn'}
-    else if(g.gate){info=g.route.tip;tone='warn'}
-    else if(g.route.turnLock&&g.gear>0&&fit.fold>25*RAD&&abs(g.car.a)>16*RAD)info=say('继续转弯 · 折角 ','Keep turning · ')+Math.round(fit.fold/RAD)+'°';
-    else if(g.route.turnLock&&g.gear>0&&fit.fold>13*RAD)info=say('回正方向，向前拉直','Unwind and pull straight');
     else if(fit.fold>38*RAD){info=say('折角 ','Fold ')+Math.round(fit.fold/RAD)+say('° · 前进拉直','° · Pull forward');tone='warn'}
     else if(fit.inside&&!g.entered)info=g.route.dir>0?say('前进至车位内','Pull in'):say('倒入车位','Back in');
     else if(fit.inside)info=say('松开踏板停稳','Release to stop');
@@ -466,7 +462,6 @@ function renderDash(){
       if(fit.fold>6*RAD||fit.angle>6*RAD)info=say('回正 · 偏转 ','Straighten · ')+Math.round(max(fit.angle,fit.fold||0)/RAD)+'°';
       else info=say('越界 ','Over ')+centimetres(fit.over)+' cm';
     }else if(crossing){info=crossingAlert[crossing.role];tone='warn'}
-    else if(g.route.turnLock&&g.gear>=0&&fit.fold<9*RAD)info=say('对准库口，倒车靠台','Line up and reverse');
     else if(g.seconds<4)info=g.route.tip;
     else if(g.car.trailer)info=say('牵引折角 ','Hitch ')+Math.round(fit.fold/RAD)+'°';
   }else if(g.touchStop>0)info=say('已抵住挡轮器','At wheel stop');
@@ -480,11 +475,14 @@ function renderDash(){
   }
   else if(waiting){info=say('行人挡路 · 鸣笛','Honk to warn them');tone='warn'}
   else if(blocking){info=say('邻车挡路 · 鸣笛','Honk for space');tone='warn'}
-  else if(g.route.lane&&g.car.z< -17&&d>.86&&g.seconds<2.2)info=say('沿箭头找车位','Follow the arrows');
+  else if(learning&&g.route.lane&&g.car.z< -17&&d>.86&&g.seconds<2.2)info=say('沿箭头找车位','Follow the arrows');
   else if(g.contest&&g.seconds-g.contest.switched<1.15)info=say('对手改抢 ','Rival heading to ')+g.contest.changed;
   else if(g.seconds-g.honkTime<.83)info=say('已鸣笛','Beep!');
   else if(g.contest&&g.seconds<1.7)info=say('抢任意空位，停稳获胜','Park in any open spot');
   else if(!aligning&&g.seconds-g.beepTime<1.22){info=g.complaint?.end>g.seconds?g.complaint.text:say('邻车催促','Traffic behind you');tone='warn'}
+  else if(g.state==='ready'&&g.route.headingsRequired&&fit.inside&&fit.wrong){
+    info=say('车头朝向相反','Facing the wrong way');tone='warn';
+  }
   else if(crossing&&!g.hold){info=crossingAlert[crossing.role];tone='warn'}
   else if(!g.hold&&g.traffic.some(o=>o.walking&&!o.type&&gap(g.car,o.b)<1.9)){info=say('注意行人','Watch for pedestrians');tone='warn'}
   else if(g.traffic.some(o=>o.type&&o.walking&&gap(g.car,o.b)<1.28)){
@@ -492,20 +490,8 @@ function renderDash(){
   }
   else if(g.hold>0&&!fit.inside){info=say((g.route.paint?'压线':'越界')+centimetres(fit.over)+' cm · 可调整',centimetres(fit.over)+' cm over · Adjust now');tone='warn'}
   else if(g.hold>0)info=say('停稳中','Hold still');
-  else if((g.route.course||g.gate)&&!g.distance&&g.seconds<3&&!g.hint){
-    if(g.route.squeeze){
-      const left=g.route.opening<0;
-      info=g.route.firstGear>0?
-        (left?say('左打满，往前挪','Full left · Nudge ahead'):say('右打满，往前挪','Full right · Nudge ahead')):
-        (left?say('左打满，往后挪','Full left · Back up'):say('右打满，往后挪','Full right · Back up'));
-    }else info=g.route.firstGear<0?say('先倒出，再过橙环','Back out, then cross ring'):say('先驶过橙环','Drive through the ring');
-  }
-  else if(g.route.squeeze&&g.distance>0&&g.distance<2.2&&!g.speed&&d<.22&&!g.hint){
-    info=say('换挡反打 · ','Shift & turn · ')+centimetres(d)+' cm';tone='warn';
-  }
-  else if(g.gate&&(aligning||d>.78||g.hint)){info=say('先驶过橙色圆环','Cross the amber ring');tone='warn'}
-  else if(g.seconds-g.gateTime<1.7)info=g.route.dir>0?say('已通过 · 车头驶入','Clear · Pull in'):say('已通过 · 倒车入位','Clear · Back in');
-  else if(g.route.headingsRequired&&fit.wrong&&aligning){info=g.route.dir>0?say('请车头驶入','Pull in nose first'):say('调头后倒入','Turn around and back in');tone='warn'}
+  else if(learning&&g.route.squeeze&&!g.distance&&g.seconds<3&&!g.hint)info=say('轻点踏板，小幅挪车','Tap the pedal to creep');
+  else if(g.route.headingsRequired&&fit.wrong&&aligning){info=fit.inside?say('车头朝向相反','Facing the wrong way'):g.route.dir>0?say('请车头驶入','Pull in nose first'):say('请车尾倒入','Back in');tone='warn'}
   else if(aligning&&fit.angle>(g.route.bay.maxAngle??8)*RAD){
     info=say('偏转 ','Off by ')+Math.round(fit.angle/RAD)+'° · '+say('需 ≤','Max ')+(g.route.bay.maxAngle??8)+'°';tone='warn';
   }
@@ -517,11 +503,11 @@ function renderDash(){
     const cm=centimetres(-min(fit.edgeX,fit.edgeZ));
     info=side+say((g.route.paint?'压线':'越界')+' '+cm+' cm',' over by '+cm+' cm');
     tone='warn';
-  }else if(g.route.uturn&&fit.wrong&&fit.dz<4.2)info=say('调头后倒入','Turn around and back in');
+  }else if(learning&&g.route.uturn&&fit.wrong&&fit.dz<4.2)info=say('调头后倒入','Turn around and back in');
   else if(d<.78){info=proximity();tone=d<.34?'bad':'warn'}
   else if(g.near.obj.type==='coupe'&&d<2.46){info=say('跑车 ×2','Sports car · 2× penalty');tone='warn'}
   else if(g.gear===-1&&fit.dx<.83&&fit.angle<(g.route.bay.maxAngle??8)*RAD&&abs(g.steer)>.16)info=say('回正','Straighten wheels');
-  else if(g.route.pullIn&&g.seconds<3)info=g.route.firstGear===-1?say('先倒出空间，再车头驶入','Back up, then pull in'):say('先摆正，车头朝内','Line up, then pull in');
+  else if(learning&&g.route.pullIn&&g.seconds<3)info=g.route.firstGear===-1?say('先倒出空间，再车头驶入','Back up, then pull in'):say('先摆正，车头朝内','Line up, then pull in');
   else if(g.route.lane&&g.car.z< -17)info='';
   else if(g.contest){
     const marked=g.contest.rivals.filter(o=>o.target?.bay===g.route.bay&&!o.parked).length;

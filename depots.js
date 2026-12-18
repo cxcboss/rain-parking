@@ -146,8 +146,7 @@ export function install(){
       return {x,z,width,length,a,kind,feature:kind==='island'?place.prop:undefined};
     });
     const limit=[54,64,82,110][group]+n*3;
-    const tip=firstGear!==dir?(firstGear>0?say('先前进摆正，再倒入','Pull forward before reversing'):say('先倒车腾出转弯空间','Back up for turning room')):base.tip;
-    Object.assign(slot,{name,firstGear,dir,tip,goal:dir>0?'驶入':'倒入',limit,freeShifts:2+Math.floor(n/7),
+    Object.assign(slot,{name,firstGear,dir,tip:base.tip,goal:dir>0?'驶入':'倒入',limit,freeShifts:2+Math.floor(n/7),
       bay:{x,z,a,half,halfL,maxAngle:n>=14?5:6},start:{x:sx,z:sz,a:sa,trailer},fixtures});
   }
   serviceRoutes(YARDS);

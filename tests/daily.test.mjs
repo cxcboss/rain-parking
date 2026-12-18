@@ -5,7 +5,7 @@ import {cars,vehicle,METRES} from '../vehicles.js';
 import {fleet,ROUTES} from '../levels.js';
 import {sequence} from './routes.mjs';
 
-test('the highlighted pedal matches the first manoeuvre in every daily stage',()=>{
+test('daily reference drives start in their recorded gear',()=>{
   ROUTES.forEach((r,i)=>assert.equal(r.firstGear,sequence(i).find(([drive])=>drive)[0],r.name));
 });
 

@@ -32,6 +32,12 @@ try{
     await tap(job);await tick(50);
     assert.equal(await id('number').textContent(),'TVBD'[Math.floor(i/20)]+String(i%20+1).padStart(2,'0'));
     assert.ok(!await id('garage').isVisible());
+    if([3,6,11,15,18,19,25,32,37,44,51,58,63,67,72,78].includes(i)){
+      assert.equal(await id('target').textContent(),await id('number').textContent());
+      await p.keyboard.press('f');await tick(480);
+      assert.equal(await id('beacon').textContent(),await id('number').textContent());
+      assert.ok(await id('beacon').isVisible());
+    }
     assert.equal(await id('street').evaluate(el=>el.getContext('webgl').getError()),0,job);
     if(i%20===19||i%20===0||i===63||i===78){
       await p.screenshot({path:dir+'/'+job+'.jpg',quality:90});

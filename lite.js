@@ -14,7 +14,7 @@ export class Plan{
   }
   draw(g,dt,t){
     const {w,h,s,c}=this,q=g.car,look=g.route.lane&&!g.hint?Math.min(.38,3/Math.max(1,g.route.bay.z-q.z)):.38;
-    const {parked,cones,fixtures}=g.route,{spec}=g,bay=g.target;
+    const {parked,cones,fixtures}=g.route,{spec}=g,bay=g.route.bay;
     const key=g.route.race||g.route;
     if(this.route!==key){this.route=key;this.road=pavement(g.route)}
     c.setTransform(s,0,0,s,0,0);c.fillStyle='#162936';c.fillRect(0,0,w,h);c.save();
@@ -42,10 +42,7 @@ export class Plan{
       rect(0,0,f.width,f.length,.02,f.kind==='island'?'#627d72':f.kind==='rail'?'#bdcdd2':f.kind==='stop'?(f.low?'#ccc4a8':'#ff9b30'):'#d13e32');
       c.restore();
     }
-    if(g.gate){
-      c.beginPath();c.arc(bay.x,bay.z,bay.half,0,Math.PI*2);c.strokeStyle='#ffb338';c.lineWidth=.16;c.stroke();
-      c.fillStyle='#ffae2633';c.fill();
-    }else if(g.hint>0){
+    if(g.hint>0){
       c.save();c.translate(bay.x,bay.z);c.rotate(bay.a);
       rect(0,0,bay.half*2,bay.halfL*2,.14,'#f8ad2966');
       c.strokeStyle='#ffbc48';c.lineWidth=.14;c.stroke();c.restore();
@@ -99,6 +96,13 @@ export class Plan{
       if(rider)c.translate(0,-.36);
       rect(0,0,.49,.42,.19,o.wait?'#fa9129':o.runs||o.role==='runner'?'#42d0bc':'#e25149');
       rect(0,-.03,.27,.27,.13,rider?'#fff1cd':'#261910');c.restore();
+    }
+    if(g.ball){
+      const {x,z,a,radius,spin}=g.ball;
+      c.save();c.translate(x,z);c.rotate(a);
+      c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fillStyle='#ff8624';c.fill();
+      c.clip();rect(-radius,Math.sin(spin)*radius-.014,2*radius,.028,0,'#482712');
+      rect(-.014,-radius,.028,2*radius,0,'#482712');c.restore();
     }
     if(q.trailer){
       const t=q.trailer;

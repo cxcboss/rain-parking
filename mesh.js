@@ -1,3 +1,4 @@
+import {ballRadius} from './ball.js';
 import {vehicle} from './vehicles.js';
 import {sculpt,hood,roofHeight} from './bodywork.js';
 import {bodyWidth,PI,TAU,abs,sin,cos,hypot,clip,mix} from './lot.js';
@@ -67,6 +68,22 @@ export class Mesh{
   }
 }
 const black=0x0e1720,chrome=0xc7d0d9;
+export function basketball(){
+  const m=new Mesh(),r=ballRadius;
+  const radial=(u,v)=>[cos(v)*sin(u),sin(v),cos(v)*cos(u)];
+  // Contrast panels, two raised seams and curved side channels make
+  // the direction of roll visible even in the bumper cameras.
+  for(let i=0;i<4;i++){
+    const panel=(u,v)=>radial((i+u)*PI/2,(v-.5)*PI);
+    m.surf(8,14,(u,v)=>mul(panel(u,v),r),i%2?0xf35d14:0xff9b22,M.MAT,panel);
+  }
+  const seam=f=>m.surf(36,1,(u,v)=>mul(f(u*TAU,(v-.5)*.073),r+.0013),
+    0x341f1b,M.MAT,(u,v,p)=>p);
+  seam((u,v)=>radial(u,v));
+  seam((u,v)=>[sin(v),sin(u)*cos(v),cos(u)*cos(v)]);
+  for(const side of [-1,1])seam((u,v)=>radial(u,side*(.67+.27*cos(2*u))+v));
+  return m;
+}
 export function coach(paint=0x13969a){
   return player({paint});
 }

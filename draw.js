@@ -6,7 +6,7 @@ import {loadGT,assembleGT} from './grandtour.js';
 import {atlas,plateTexture} from './signs.js';
 import {lenses,SIDE_HEIGHT} from './cabin.js';
 import * as shaders from './shaders.js';
-import {Mesh,rgb,bonnet,player,fitBody,fitWheel,touring,tyre,caliper,fixedCar,walker,gaitLength} from './mesh.js';
+import {Mesh,rgb,bonnet,player,fitBody,fitWheel,touring,tyre,caliper,fixedCar,walker,gaitLength,basketball} from './mesh.js';
 import {accessRoad,surroundings,overhead,furniture} from './district.js';
 import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
@@ -141,7 +141,7 @@ class Effects{
     this.quad([a[0]-x,y,a[1]-z],[a[0]+x,y,a[1]+z],[b[0]+x,y,b[1]+z],[b[0]-x,y,b[1]-z],c)
   }
   shadow(o,shift,opacity){
-    const w=o.type||o.role?o.width*.435:.215,l=o.type||o.role?o.length*.447:.211;
+    const w=o.type||o.role?o.width*.435:o.radius??.215,l=o.type||o.role?o.length*.447:o.radius??.211;
     const c=cos(o.a),s=sin(o.a),height=o.footway?.137:.018;
     const ring=this.ring,shape=outline[+!!o.type],ink=this.ink,centre=this.centre;
     ink[3]=opacity;
@@ -149,7 +149,7 @@ class Effects{
     for(let i=0;i<17;i++){
       const j=i*2;
       for(let k=0;k<2;k++){
-        const edge=k*.292,dx=shape[i][0]*(w+edge),dz=shape[i][1]*(l+edge);
+        const edge=k*(o.radius??.292),dx=shape[i][0]*(w+edge),dz=shape[i][1]*(l+edge);
         const x=o.x+dx*c-dz*s,z=o.z+dx*s+dz*c,t=shift*(1-(x-o.x)/(o.type?3:.49));
         const p=ring[j+k];p[0]=x-t;p[1]=height;p[2]=z+.58*t;
       }
@@ -174,17 +174,7 @@ class Effects{
         this.stroke(at(b,x,z),at(b,x-d*.53,z),.15,color);
       }
     }
-    if(g.gate){
-      const b=g.gate,ring=[1,.61,.08,1],glow=[1,.46,.03,reduce?.46:.46+.22*sin(time*4)];
-      let prev=at(b,b.half,0);
-      for(let i=1;i<=40;i++){
-        const a=i*Math.PI/20,next=at(b,cos(a)*b.half,sin(a)*b.half);
-        this.stroke(prev,next,g.hint?.44:.28,glow,.039);
-        this.stroke(prev,next,.104,ring,.044);
-        prev=next;
-      }
-      for(const d of [-1,1])for(const z of [-.35,.15])this.stroke(at(b,d*.52,z+.39),at(b,0,z),.12,ring,.046);
-    }else if(g.hint>0){
+    if(g.hint>0){
       const boost=reduce?1:.87+.13*cos(time*7);
       const w=bay.half,l=bay.halfL,amber=[1,.64,.095,boost];
       const points=[[-w,-l],[w,-l],[w,l],[-w,l]].map(([x,z])=>at(bay,x,z));
@@ -240,6 +230,7 @@ class Effects{
     // A patch can stay in the vertex buffer if it occupied the exact same
     // range last frame. Any change in hints, guide length or draw order moves
     // its offset and automatically invalidates that entry.
+    if(g.ball)this.shadow(g.ball,0,.56);
     this.serial++;this.dirty=this.n;
     const night=g.route.light==='night';
     for(const o of g.traffic){
@@ -402,6 +393,7 @@ export class Scene{
     if(this.route===key)return;
     const gl=this.gl;
     this.route=key;
+    if(route.ball&&!this.ball)this.ball=upload(gl,basketball());
     if(route.yard&&this.rig?.spec!==route.spec){
       if(this.rig)for(const m of [this.rig.cab,this.rig.van,...this.rig.wheels])this.dispose(m);
       this.rig=this.loadRig(route);
@@ -705,6 +697,10 @@ export class Scene{
     scalar(gl,p,'cut',cam.eye[1]>3?1:0);
     for(const batch of this.parked)this.visible(batch,cam,reflected);
     scalar(gl,p,'cut',0);
+    if(g.ball){
+      const {x,z,radius,a,spin}=g.ball;
+      this.mesh(this.ball,model(x,radius,z,a,spin));
+    }
     const y=reflected?-1.08:1.08;
     g.traffic.forEach((o,i)=>{
       if(o.type){
@@ -793,7 +789,7 @@ export class Scene{
         if(kind==='back'&&this.views.legacy)this.analogue(g,time);
         else this.paint(g,this.lens,time);
         if(kind==='bird'&&g.hint>0){
-          const [u,v]=this.lens.project(g.target.x,g.target.z);
+          const [u,v]=this.lens.project(g.route.bay.x,g.route.bay.z);
           this.birdPin=[x+u,y+v];
         }
       }

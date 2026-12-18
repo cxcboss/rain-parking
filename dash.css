@@ -1222,7 +1222,6 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
   #mainMenu :is(#play,#special){height:44px}
   #depot{padding:6px;gap:6px}
 }
-#locator.via{--bay:#ffbf55}
 #note::after{content:'';position:absolute;left:10%;bottom:1px;height:2px;width:80%;background:currentColor;transform-origin:left;transform:scaleX(var(--parked,0));border-radius:2px}
 
 /* Keep the warning banner clear of both tall mirrors. */

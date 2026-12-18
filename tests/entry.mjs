@@ -67,6 +67,11 @@ let {id,click,tick,key,hold,choose,pointer,event,window,behaviour}=await open();
 for(let i=0;i<100;i++){
   choose(i);
   assert.equal(id('number').textContent,String(i+1).padStart(2,'0'));
+  if(i===44)assert.equal(id('note').textContent,'车头朝向相反');
+  if(i>=29){
+    assert.equal(id('forward').dataset.variant,'secondary');
+    assert.equal(id('reverse').dataset.variant,'secondary');
+  }
   if(needsHorn(i))click('horn');
   for(const [drive,steer,ms,horn] of sequence(i)){
     if(horn)click('horn');

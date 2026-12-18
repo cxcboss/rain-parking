@@ -1,3 +1,4 @@
+import {looseBall,rollBall} from './ball.js';
 import {rightOfWay} from './crossings.js';
 import {say} from './language.js';
 // Scene units in a right-handed space. The pose is the rear axle centre.
@@ -511,7 +512,7 @@ export class Drive {
   reset(index=this.index,id=this.spec.id){
     this.spec=PLAYABLE[index].spec||vehicle(id);
     const route=parkingSpace(PLAYABLE[index],this.spec);
-    this.foldStop=false;this.passedGate=false;this.gateTime=-5;
+    this.foldStop=false;this.ball=route.ball?looseBall(route.ball):null;
     this.route=route.race?{...route}:route;
     this.traffic=route.actors.map(o=>actor(o,this.random));
     rightOfWay(this.traffic);this.contest=this.route.race?newContest(this):null;
@@ -546,8 +547,6 @@ export class Drive {
     const line=t=>side?at(q,edge,offset+t):at(q,offset+t,edge);
     return this.reading={near:this.near,side,edge,from:line(-.362),to:line(.362)};
   }
-  get gate(){return this.passedGate?null:this.route.gate}
-  get target(){return this.gate||this.route.bay}
   get ended(){return this.state==='short'||this.state==='lost'||this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
   locate(){
     if(this.ended)return;
@@ -570,6 +569,7 @@ export class Drive {
     const {dx,dz,angle,wrong}=this.fit;
     const extra=this.route.freeShifts!==undefined?max(0,this.shifts-this.route.freeShifts):max(0,this.shifts-Number(!!this.route.extraTurn)-Number(!!this.route.approach)-Number(!!this.route.pocket)-Number(!!this.route.approachMetres)-(this.route.uturn?3:Number(!!this.route.setup||this.route.goal==='侧方')));
     const items=[[say('碰擦','Scrapes & hits'),this.damage]];
+    if(this.ball?.hitAt!=null)items.push([say('撞到篮球','Hit the ball'),5]);
     if(this.state==='won'||this.state==='short'){
       const {over,edgeX,edgeZ}=this.fit;
       if(over>0){
@@ -624,6 +624,7 @@ export class Drive {
       if(!this.flash)this.contact=null;
       if(this.seconds>=this.limit){this.state='expired';this.speed=0;this.seconds=this.limit;break}
       if(this.traffic.length)moveTraffic(this,dt);
+      if(this.ball)rollBall(this,dt);
       if(this.contest){
         if(this.ended)break;
         const before=this.route.bay;
@@ -692,14 +693,9 @@ export class Drive {
           clearance(centre(dest,this.spec),this.steer,[this.blocked]).d>.055))this.blocked=null;
         this.car=centre(this.pose,this.spec);this.near=nearest;this.fit=inspect(this.car,this.steer,this.route.bay);
       }
-      const gate=this.gate;
-      if(gate&&hypot(gate.x-this.car.x,gate.z-this.car.z)<gate.half){
-        this.passedGate=true;this.gateTime=this.seconds;this.hint=0;
-      }
       // Remember the approach through the mouth even when a parallel park
       // ends with a short correction in the opposite gear.
       if(this.fit.edgeX<-.52||this.fit.edgeZ<-.66||this.fit.angle>24*RAD)this.entered=false;
-      else if(this.gate)this.entered=false;
       else if(this.route.yard){
         if(this.fit.wrong)this.entered=false;
         else if(ds*this.route.dir>0&&this.fit.inside)this.entered=true;

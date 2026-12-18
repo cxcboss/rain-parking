@@ -85,6 +85,11 @@ try{
   await page.keyboard.press('f');await id('beacon').waitFor();
   assert.equal(await id('beacon').textContent(),'C103');
   await shot('bay');
+  await id('levels').click();await id('browse').click();await id('jump41').click();
+  await id('stage45').click();await id('note').waitFor();
+  assert.equal(await id('note').textContent(),'车头朝向相反');
+  for(const key of ['forward','reverse'])assert.equal(await id(key).getAttribute('data-variant'),'secondary');
+  await shot('loading-doors');
   await id('levels').click();await id('browse').click();await id('jump61').click();
   await id('stage80').click();await id('camera').click();
   await page.keyboard.press('f');
@@ -92,8 +97,14 @@ try{
   await shot('summit');
   await id('levels').click();await id('browse').click();await id('jump81').click();
   await id('stage100').click();await page.keyboard.press('f');await id('beacon').waitFor();
-  assert.equal(await id('beacon').textContent(),'途经点');
-  await shot('last-ring');
+  assert.equal(await id('beacon').textContent(),'B200');
+  assert.equal(await id('goal').textContent(),'倒入');
+  await shot('last-bay');
+  await id('levels').click();await id('browse').click();await id('stage91').click();
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+650)));
+  await page.keyboard.down('w');await tick(1920);await page.keyboard.up('w');
+  assert.equal(await id('note').textContent(),'撞到篮球 −5');
+  await page.clock.resume();
   assert.deepEqual(errors,[]);
   console.log('PASS',checks.length,'assets, 100 daily stages, WebGL, garage and target hint',url.href);
 }finally{await browser.close()}

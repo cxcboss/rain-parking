@@ -204,7 +204,17 @@ export function pavement(route){
       c.lineWidth=.08;c.strokeStyle=white;c.strokeRect(o.x-2.6,o.z-1.26,5.2,2.52);
     }
   }
+  function zebra(path){
+    const d=Math.hypot(path.x-path.toX,path.z-path.toZ);
+    local(path,()=>{
+      for(let j=.33;j<d;j+=.76)rect(-.71,-j,1.42,.31,'#efe7cb80');
+    });
+  }
   if(route.course){
+    for(const o of route.actors)if(o.crosswalk)zebra(o);
+    if(route.repark)local(bay,()=>{
+      for(let x=-4.98;x<5;x+=.57)line(x,2.82,x+.31,3.17,.12,yellow);
+    });
     for(const car of route.parked)local(car,()=>{
       const w=car.width/2+.12,l=car.length/2+.09;
       for(const s of [-1,1])for(const d of [-1,1]){
@@ -224,21 +234,12 @@ export function pavement(route){
       }
     });
     const path=route.actors.find(p=>!p.patrol&&p.role==='foot');
-    if(path){
-      const d=Math.hypot(path.x-path.toX,path.z-path.toZ);
-      local(path,()=>{
-        for(let j=.33;j<d;j+=.76)rect(-.71,-j,1.42,.31,'#efe7cb80');
-      });
-    }
+    if(path)zebra(path);
     if(route.turnLock){
-      const d=Math.sign(bay.x),z=route.gate.z;
+      const z=route.junction;
       for(const side of [-1,1]){
         for(let j=z-7;j>place.front;j-=2.65)line(side*3.7,j,side*3.7,j-1.48,.12,white);
         line(side*4.3,z-8,side*10.7,z-8,.19,white);
-      }
-      for(let j=1;j<10;j++){
-        const t=j*PI/10;
-        local({x:-d*8*Math.cos(t),z:z-8+8*Math.sin(t),a:d*(PI-t)},()=>arrow(0,0,.9,yellow));
       }
     }
     local(bay,()=>{

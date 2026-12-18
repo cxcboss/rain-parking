@@ -118,13 +118,12 @@ test('vehicle exits, backs up and blocks the path before the player gets a turn'
       assert.ok(g.traffic[0].z< -8&&g.state==='won'&&!g.damage);
     }else assert.ok(o.z< -8);
     g.reset();g.honk();
-    const moves=sequence(i);
-    if(g.gate){
-      // Test rushing the original bay entrance before the neighbour exits.
-      const [x,z]=at(g.gate,0,CAR.arm);
-      g.pose={x,z,a:g.gate.a};g.refresh();
-    }
-    for(const [drive,steer,ms] of moves.slice(g.gate?-4:1))g.update(ms/1000,{drive,steer});
+    // Reversing into the occupied bay before the neighbour has left
+    // must make contact, regardless of where the approach started.
+    const b=g.route.bay,[x,z]=at(b,0,CAR.arm-5.1);
+    g.pose={x,z,a:b.a};g.refresh();
+    assert.ok(g.near.d>0);
+    g.update(2,{drive:-1});
     assert.equal(g.hit?.kind,'car');
   }
 });
@@ -151,10 +150,8 @@ test('finder is temporary, keeps the clock stopped and covers the target in both
       const cam=new Camera();
       for(const lens of [false,true]){
         if(lens)cam.lens(g,'bird',65,100);else cam.frame(g,w,h,.016);
-        for(const b of r.gate?[r.bay,r.gate]:[r.bay]){
-          const [x,y,d]=cam.project(b.x,b.z);
-          assert.ok(d>0&&x>0&&x<cam.w&&y>0&&y<cam.h,r.name);
-        }
+        const [x,y,d]=cam.project(r.bay.x,r.bay.z);
+        assert.ok(d>0&&x>0&&x<cam.w&&y>0&&y<cam.h,r.name);
       }
     }
     g.update(2);assert.equal(g.hint,0);assert.equal(g.seconds,0);
