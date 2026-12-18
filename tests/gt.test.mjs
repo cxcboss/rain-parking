@@ -28,8 +28,8 @@ test('Blender export has separate glass, paint, lighting, trim, steering and kit
   assert.deepEqual([...check(gt.glass)],[16]);
   const stock=assembleGT(gt,{kit:0,sticker:0});
   const kinds=check(stock.body);
-  for(const id of [6,7,8,11,15,17,18])assert.ok(kinds.has(id),String(id));
-  assert.ok(!kinds.has(19)&&!kinds.has(16));
+  for(const id of [6,7,8,11,15,16])assert.ok(kinds.has(id),String(id));
+  assert.ok(!kinds.has(19)&&!kinds.has(17)&&!kinds.has(18));
 });
 test('all GT configurations fit the parking solver and 16-bit WebGL, without mutating the stock meshes',()=>{
   const stock=assembleGT(gt,{kit:0,sticker:0});

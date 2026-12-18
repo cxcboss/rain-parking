@@ -199,14 +199,26 @@ export function player({paint,sticker,kit}){
   return fitBody(sculpt(new Mesh(),M,{color:paint,sticker,kit}),vehicle('gt'));
 }
 
-// Articulated walking cycle. Cache these poses and share them across all cameras.
+// One cycle covers two steps. During stance the foot travels back by
+// exactly the distance covered by the hips. Swing lifts the toe first,
+// with heel strike before the opposite leg leaves the ground.
+export const gaitLength=running=>running?1.82:1.19;
+export function footPose(t,running=false){
+  const stance=running?.373:.592,span=gaitLength(running)*stance;
+  if(t<stance)return [span*(t/stance-.5),0];
+  const u=(t-stance)/(1-stance),lift=sin(PI*u);
+  return [.5*span*cos(PI*u)+(running?.105:.022)*sin(TAU*u),
+    lift*(running?.257:.102)*(1+.32*cos(PI*u))];
+}
 export function walker(frame,variant,running=false){
-  const m=new Mesh(),phase=TAU*frame/12,point=frame>=12,step=frame<0||point?0:sin(phase);
+  const m=new Mesh(),phase=TAU*frame/12,point=frame>=12,moving=frame>0&&!point;
+  const step=moving?cos(phase-(running?.373:.592)*PI+PI/2):0;
   const coat=[0xda6637,0x237b7d,0xefa418,0xeae0cf,0x495583,0x992c39,0x6d8350][variant%7];
   const pants=[0x293044,0x786e5c,0x272f39,0x466188][variant%4];
   const skin=[0xe7ae81,0xd79b6c,0xf3c79e][variant%3],hair=variant===6?0x938f87:0x292325;
   const phone=frame<0,rider=variant===2,worker=variant===4,shopper=variant===0||variant===5;
-  const y=.878+.029*(1-Math.abs(step)),tilt=phone?.059:0;
+  const y=moving?(running?.863-.041*cos(2*phase-2.08):.877-.019*cos(2*phase-.63)):.902;
+  const tilt=phone?.059:running?.038:0;
   function ball(x,y,z,w,h,l,col){
     m.surf(10,7,(u,v)=>[x+w*cos(TAU*u)*sin(PI*v),y+h*cos(PI*v),z+l*sin(TAU*u)*sin(PI*v)],col,M.MAT,
       (u,v)=>[cos(TAU*u)*sin(PI*v),cos(PI*v),sin(TAU*u)*sin(PI*v)]);
@@ -260,20 +272,21 @@ export function walker(frame,variant,running=false){
     ball(s*.097,y+.641,-.117-tilt,.024,.056,.032,hair);
     ball(s*.114,y+.591,-.051-tilt,.023,.04,.032,skin);
     const swing=s*step;
-    const hip=[s*.1,y-.06,0],knee=[s*.106,.44,-.081-.154*swing],ankle=[s*.108,.102+.092*Math.max(0,-s*cos(phase))*Number(frame>=0&&!point),-.29*swing];
-    if(running){
-      const lift=Math.max(0,-s*cos(phase));
-      knee[1]+=.074*lift;knee[2]-=.11*swing;
-      ankle[1]+=.21*lift;ankle[2]=-.37*swing+.144*lift;
-    }
+    const [reach,lift]=moving?footPose((frame/12+(s<0?.5:0))%1,running):[0,0];
+    const hip=[s*.098,y-.06,0],ankle=[s*.104,.092+lift,reach];
+    const dy=hip[1]-ankle[1],r=hypot(dy,reach);
+    // Two-link solve in the sagittal plane. Select the forward knee.
+    const bend=Math.sqrt(Math.max(0,.401**2-r*r*.25))/r;
+    const knee=[s*.106,(hip[1]+ankle[1])*.5-reach*bend,reach*.5-dy*bend];
     m.tube(hip,knee,.105,pants,0,8,.08);m.tube(knee,ankle,.079,pants,0,8,.058);
     ball(...knee,.08,.081,.08,pants);
     ball(ankle[0],ankle[1]-.024,ankle[2]-.06,.079,.067,.14,0xf1e8de);
     ball(ankle[0],ankle[1]-.063,ankle[2]-.067,.083,.029,.143,0x343737);
     m.tube([ankle[0]-.055,ankle[1]+.013,ankle[2]-.109],[ankle[0]+.055,ankle[1]+.013,ankle[2]-.109],.012,coat,M.MAT,5);
-    const elbow=[(shopper?.246:.226)*s,y+.153,phone?-.107:.11*swing],hand=[(phone?.069:shopper?.264:.21)*s,y+(phone?.338:-.078),phone?-.317:.188*swing-.067];
+    const arm=moving?-reach/.35:0;
+    const elbow=[(shopper?.246:.226)*s,y+.153,phone?-.107:.114*arm],hand=[(phone?.069:shopper?.264:.21)*s,y+(phone?.338:-.078+.041*arm*arm),phone?-.317:.21*arm-.067];
     if(running){
-      elbow[2]=.234*swing;hand[1]=y+.184-.104*swing;hand[2]=elbow[2]-.236;
+      elbow[2]=.184*arm;hand[1]=y+.184-.104*arm;hand[2]=elbow[2]-.226;
     }
     if(point){
       const lift=(1+sin(phase))*.5;
@@ -330,12 +343,12 @@ export function walker(frame,variant,running=false){
   return m;
 }
 
-// The driver editions share the traffic silhouettes but have open windows,
-// separate glass, interiors, and the same editable materials as the GT.
+// Privacy glass shares the exterior draw call. The cabin view renders
+// its own dash, so there is no reason to build hidden seat geometry.
 export function touring(spec,custom){
-  const glass=new Mesh(),body=new Mesh();
-  sculpt(body,M,{...custom,type:spec.id,plate:0,color:custom.paint,speed:1,windows:glass});
+  const body=new Mesh();
+  sculpt(body,M,{...custom,type:spec.id,plate:0,color:custom.paint,speed:1,premium:true});
   const bonnet=hood(new Mesh(),M,custom.paint,custom.sticker,spec.id);
-  for(const mesh of [body,glass,bonnet])fitBody(mesh,spec);
-  return {body,glass,hood:bonnet};
+  for(const mesh of [body,bonnet])fitBody(mesh,spec);
+  return {body,hood:bonnet};
 }

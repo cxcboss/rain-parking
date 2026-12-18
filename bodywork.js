@@ -192,13 +192,12 @@ function gtTail(m,M,{top,side,roof,color,plate,kit,edge,deckRow,flanks,rows}){
   }
 }
 
-export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,windows}){
+export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,premium=false}){
   const hero=type==='gt',trail=type==='trail',mini=type==='mini'||type==='pocket',van=type==='van',mpv=type==='mpv',taxi=type==='taxi';
   const {cowl,header,back,tail,height,nose,belt,rear,taper,low,top,deck,side}=skin(type);
   const pickup=type==='pickup',rally=type==='rally',wagon=type==='wagon';
   const electric=type==='modely'||type==='pseven'||type==='dolphin';
   const tall=type==='cross'||trail||van||mpv||pickup||type==='suv';
-  const premium=!!windows;
   const enamel=hero||premium?M.BODY:M.PAINT;
   const lamp=hero||speed?M.HEAD:M.CHROME;
   const stop=speed?M.STOP:M.MAT;
@@ -309,11 +308,10 @@ export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,window
   const twoTone=type==='dolphin'||mini||trail||type==='suv'&&plate%2===1;
   const roofColor=twoTone?(mini?0xf5ebd3:ink):color;
   const midGlass=electric||hero||type==='coupe'||mpv||type==='suv'||wagon;
-  if(premium)salon(m,M,{cowl,back,belt,height,low,van,pickup});
   for(const [z1,z2,canopy] of [[cowl,header,true],[header,back,midGlass],[back,tail,!van]]){
     const len=z2-z1,div=hero?24:premium?22:12;
     if(premium&&canopy){
-      // Separate a continuous metal surround, bonded black frit and clear pane.
+      // Separate a continuous metal surround, bonded black frit and tinted pane.
       // The aperture is cut into the body so the seats show in every view.
       const start=z1+(z1===cowl?.064:.038),end=z2-(z2===tail?.109:.039);
       const frame=(u,v)=>roof(u,mix(start,end,v));
@@ -324,7 +322,7 @@ export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,window
         m.surf(2,div,(u,v)=>frame(d*(.853+.037*u),v),ink,M.TRIM,up);
         m.surf(28,2,(u,v)=>frame(.853*(2*u-1),d<0?.046*v:1-.046*v),ink,M.TRIM,up);
       }
-      windows.surf(28,div,(u,v)=>frame(.853*(2*u-1),.046+.908*v),glass,16,up);
+      m.surf(28,div,(u,v)=>frame(.853*(2*u-1),.046+.908*v),glass,16,up);
       continue;
     }
     m.surf(hero?20:14,div,(u,v)=>roof(u*2-1,z1+len*v),z1===header?roofColor:color,z1===header&&twoTone?M.PAINT:enamel,up);
@@ -362,7 +360,7 @@ export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,window
     }
     for(let j=1;j<cuts.length;j++){
       const lo=cuts[j-1]+.014,hi=cuts[j]-.014;
-      if(premium)windows.surf(22,12,(u,v)=>sideGlass(mix(lo,hi,u),.095+.797*v,0),glass,16,normal);
+      if(premium)m.surf(22,12,(u,v)=>sideGlass(mix(lo,hi,u),.095+.797*v,0),glass,16,normal);
       else m.surf(12,5,(u,v)=>sideGlass(mix(lo,hi,u),.10+.79*v,.015),glass,M.GLASS,normal);
     }
     m.surf(sample,1,(u,v)=>sideGlass(u,.064+.025*v,.012),bright,M.CHROME,normal);
@@ -638,51 +636,6 @@ export function sculpt(m,M,{type='gt',color,plate=0,kit=0,sticker=0,speed,window
   return m;
 }
 
-// Interior at the scale of the selected greenhouse. Rounded leather shells,
-// head restraints, visible contrast piping, instrument binnacle and wheel.
-function salon(m,M,{cowl,back,belt,height,low,van,pickup}){
-  const y=belt-.035;
-  const cushion=(x,h,z,w,r,l,kind,col=0x816352)=>{
-    const shape=t=>Math.sign(t)*abs(t)**.48;
-    m.surf(20,10,(u,v)=>{
-      const a=TAU*u,b=PI*v;
-      return [x+w*shape(cos(a)*sin(b)),h+r*shape(cos(b)),z+l*shape(sin(a)*sin(b))];
-    },col,kind,(u,v)=>[cos(TAU*u)*sin(PI*v),cos(PI*v),sin(TAU*u)*sin(PI*v)]);
-  };
-  m.block(0,y-.155,cowl+.24,1.58,.278,.52,ink,M.TRIM);
-  m.block(0,y+.012,cowl+.26,1.48,.042,.33,dark,M.RUBBER);
-  m.block(0,y+.071,cowl+.46,.395,.2,.039,dark,M.TRIM);
-  m.block(0,y+.071,cowl+.481,.37,.171,.012,0x294664,M.GLASS);
-  m.block(0,y-.296,.22,1.58,.21,2.48,dark,M.TRIM);
-  m.block(0,y-.153,-.09,.223,.14,1.19,ink,M.TRIM);
-  m.block(0,y-.062,-.31,.141,.028,.251,0x656871,M.CHROME);
-  const seat=(x,z,scale)=>{
-    const a=height-.37;
-    cushion(x,y-.182,z-.147,.262,.083,.256,17);
-    cushion(x,a-.155,z+.045,.253,.274,.105,17);
-    cushion(x,a+.105,z+.079,.153,.103,.091,17);
-    if(scale){
-      for(const s of [-1,1]){
-        m.tube([x+s*.084,a-.03,z+.074],[x+s*.084,a+.071,z+.074],.014,bright,M.CHROME);
-        cushion(x+.215*s,a-.163,z-.011,.064,.242,.09,17);
-        m.tube([x+.189*s,a-.317,z-.057],[x+.189*s,a+.011,z-.044],.005,0xd6c4ab,M.TRIM,5);
-      }
-    }
-  };
-  for(const s of [-1,1]){
-    seat(s*.36,.061,true);
-    if(!low&&!van&&!pickup)seat(s*.369,min(back+.1,.951),false);
-  }
-  const z=cowl+.605;
-  m.surf(30,8,(u,v)=>{
-    const r=.174+.019*cos(TAU*v);
-    return [-.366+r*cos(TAU*u),y+.034+r*sin(TAU*u),z-.045*sin(TAU*u)+.02*sin(TAU*v)];
-  },ink,18);
-  cushion(-.366,y+.036,z,.081,.061,.036,18);
-  m.block(-.366,y+.035,z,.32,.031,.022,ink,18);
-  m.block(0,height-.186,cowl+.727,.249,.063,.041,ink,M.TRIM);
-  m.block(0,height-.183,cowl+.751,.23,.049,.007,bright,M.CHROME);
-}
 function finishCoach(m,M,o){
   const {type,face,top,roof,deck,side,height,back,belt,rear,low,lamp,stop,premium,kit,color}=o;
   const paint=premium?M.BODY:M.PAINT,steel=0x71838c;
@@ -723,6 +676,10 @@ function finishCoach(m,M,o){
           m.surf(14,1,(u,v)=>ring(u,.76+.23*v,.023),ink,M.TRIM,n);
         }
       }
+      // Black ceramic edging and a thin polished sill along the belt line.
+      const length=(o.tail-o.cowl)*.76;
+      for(const j of [0,1])m.surf(28,1,(u,v)=>side(.016+j*.011+v*.012,o.cowl+.115+u*length,s,.008),
+        j?0x353c45:low?ink:0xafb6bb,j||low?M.TRIM:M.CHROME,normal);
       // Stepped light guides follow the corners rather than lying on a quad.
       const y=rear-(low?.165:.203);
       for(let j=0;j<8;j++)m.surf(2,1,(u,v)=>face(1,s*(.595+.021*j+.012*u+.01*v),y-.019+v*.021,.027),0xfe4742,stop,[0,0,1]);

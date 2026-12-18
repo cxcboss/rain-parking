@@ -1,5 +1,6 @@
 import {say} from './language.js';
-import {rig} from './rig.js';
+import {serviceRoutes} from './terminals.js';
+import {rig,parkedRig} from './rig.js';
 import {tractor,workFleet,rigLength,YARDS,groupSize} from './freight.js';
 
 function dock(n,name,dir,start,x,width,light,barriers){
@@ -12,7 +13,7 @@ function dock(n,name,dir,start,x,width,light,barriers){
     fixtures.push({kind:'pole',x:x+d*(bay.half+.42),z:z-side*2.66,width:.28,length:.28,a:0});
   }
   for(const [x,z,width,length] of barriers)fixtures.push({kind:'rail',x,z,width,length,a:0});
-  return {yard:true,spec:tractor,tip:dir>0?say('注意内轮差，整车驶入','Watch the inside wheels'):say('反打引导挂尾，再跟进回正','Countersteer, then follow the trailer'),number:String(n+96),mark:'D0'+(n+1),name,site:'lot',dir,firstGear:dir,light,
+  return {yard:true,spec:tractor,tip:dir>0?say('注意内轮差，整车驶入','Watch the inside wheels'):say('反打引导挂尾，再回正','Countersteer, then follow the trailer'),number:String(n+96),mark:'D0'+(n+1),name,site:'lot',dir,firstGear:dir,light,
     goal:dir>0?'驶入':'倒入',paint:1,limit:90+30*n,bay,
     place:{label:say('港区货场','Freight Yard'),title:'WEST DOCK',line:'FREIGHT ONLY',key:'parcel',
       prop:'cargo',accent:0x29668e,zone:'D',front:-33},
@@ -51,7 +52,7 @@ const jobs=[
   const bay={x,z,a,half,halfL,maxAngle:6};
   const label=[say('河西集市','West Market'),say('物流中心','Cargo Depot'),say('公交总站','Bus Terminal')][group];
   const prop=['stall','cargo','bus'][group],mark=['T','V','B'][group]+'0'+(n+1);
-  const tip=[say('单前轮转向 · 留意货斗','Watch the cargo bed'),say('整车入框 · 注意尾角','Keep all four corners inside'),say('留足内轮差和车尾外摆空间','Allow for rear swing')][group];
+  const tip=[say('转弯留意货斗','Watch the cargo bed'),say('留意货箱后角','Keep all four corners inside'),say('转弯留出内侧空间','Allow for rear swing')][group];
   const fixtures=[{kind:'island',feature:prop,x:gx,z:gz,width,length,a:0}];
   for(const side of [-1,1]){
     const u=side*(half+.29),v=-dir*halfL*.30;
@@ -137,7 +138,7 @@ export function install(){
     const {mark}=slot;
     const place={...base.place,line:group===3?'FREIGHT ONLY':mark};
     const number=slot.number;
-    Object.assign(slot,base,{number,mark,place,build:rig});
+    Object.assign(slot,base,{number,mark,place,build:rig,parkedRig});
     if(n<5)continue;
     const [name,firstGear,dir,[x,z,a,sx,sz,sa,trailer,half,halfL],objects]=routes[group*(groupSize-5)+n-5];
     const fixtures=objects.map(([x,z,width,length,a])=>{
@@ -149,4 +150,5 @@ export function install(){
     Object.assign(slot,{name,firstGear,dir,tip,goal:dir>0?'驶入':'倒入',limit,freeShifts:2+Math.floor(n/7),
       bay:{x,z,a,half,halfL,maxAngle:n>=14?5:6},start:{x:sx,z:sz,a:sa,trailer},fixtures});
   }
+  serviceRoutes(YARDS);
 }

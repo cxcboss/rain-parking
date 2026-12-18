@@ -14,7 +14,7 @@ export function crossing([role,x,z,toX,toZ],delay){
 export function rightOfWay(actors){
   const lanes=[];
   for(const o of actors){
-    if(!o.role)continue;
+    if(!o.role||o.patrol)continue;
     const dx=o.toX-o.x,dz=o.toZ-o.z,length=Math.hypot(dx,dz);
     const w=o.width/2+.19,l=length/2+o.length/2;
     const x=o.x+dx/2,z=o.z+dz/2,c=Math.cos(o.a),s=Math.sin(o.a);

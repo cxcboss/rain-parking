@@ -21,6 +21,9 @@ export function decodeGT(buffer){
     const m=parts[node.name]=new Mesh();
     for(const p of doc.meshes[node.mesh].primitives){
       const [kind,hex]=doc.materials[p.material].name.split('_');
+      // Leave the editable seat and steering channels in the source GLB,
+      // but avoid allocating or uploading them behind opaque privacy glass.
+      if(+kind===17||+kind===18)continue;
       const col=rgb(parseInt(hex,16)),pos=accessor(p.attributes.POSITION),n=accessor(p.attributes.NORMAL);
       const base=m.data.length/12;
       for(let i=0;i<pos.length;i+=3){
@@ -83,5 +86,7 @@ export function assembleGT(parts,custom){
     hood.tube([x+.218,.829,-.92],[x-.133,.825,-1.029],.0075,0x131922,M.RUBBER,6);
     hood.tube([x+.29,.827,-1.033],[x-.312,.829,-1.024],.008,0x101418,M.RUBBER,6);
   }
-  return {body:fitBody(m,CAR,1.35668),hood:fitBody(hood,CAR,1.35668)};
+  fitBody(m,CAR,1.35668);
+  m.join(parts.glass);
+  return {body:m,hood:fitBody(hood,CAR,1.35668)};
 }

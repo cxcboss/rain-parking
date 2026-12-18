@@ -216,6 +216,31 @@ export function pavement(route){
       for(let j=-bar.length/2+.13;j<bar.length/2-.1;j+=.5)line(-.28,j-.12,.28,j+.12,.085,yellow);
     });
   }else if(route.yard){
+    for(const p of route.parked)local(p,()=>{
+      const x=p.width*.5+.2,z=p.length*.5+.23;
+      for(const side of [-1,1]){
+        line(side*x,-z,side*x,z,.07,white);
+        line(side*x,-z,side*(x-.4),-z,.07,white);
+      }
+    });
+    const path=route.actors.find(p=>!p.patrol&&p.role==='foot');
+    if(path){
+      const d=Math.hypot(path.x-path.toX,path.z-path.toZ);
+      local(path,()=>{
+        for(let j=.33;j<d;j+=.76)rect(-.71,-j,1.42,.31,'#efe7cb80');
+      });
+    }
+    if(route.turnLock){
+      const d=Math.sign(bay.x),z=route.gate.z;
+      for(const side of [-1,1]){
+        for(let j=z-7;j>place.front;j-=2.65)line(side*3.7,j,side*3.7,j-1.48,.12,white);
+        line(side*4.3,z-8,side*10.7,z-8,.19,white);
+      }
+      for(let j=1;j<10;j++){
+        const t=j*PI/10;
+        local({x:-d*8*Math.cos(t),z:z-8+8*Math.sin(t),a:d*(PI-t)},()=>arrow(0,0,.9,yellow));
+      }
+    }
     local(bay,()=>{
       for(const side of [-1,1]){
         const x=side*(bay.half+.36);
@@ -419,7 +444,7 @@ export function pavement(route){
       }
     }
     for(const o of [...route.parked,...route.fixtures,...route.posts.map(([x,z])=>({x,z,width:.48,length:.48}))]){
-      const h=o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?o.height:o.kind==='pole'?.8:o.kind==='cart'?1.09:1.62;
+      const h=o.work?route.spec.height:o.upright?route.cover.height:o.type==='van'?2.06:o.type==='mini'?1.45:o.kind==='stop'?o.height:o.kind==='pole'?.8:o.kind==='cart'?1.09:1.62;
       c.fillStyle=o.type?(long?'#19173011':'#12253810'):(long?'#1917301b':'#1225381b');
       for(let k=1;k<=4;k++)local({...o,x:o.x+dx*h*k*.21,z:o.z+dz*h*k*.21},()=>{
         c.beginPath();c.roundRect(-o.width*.44,-o.length*.45,o.width*.88,o.length*.90,.21);c.fill();
@@ -437,6 +462,10 @@ export function pavement(route){
       }
     }
   }
+  if(route.cover)local(route.cover,()=>{
+    const {width:w,length:l}=route.cover;
+    for(const t of [.52,.32,.18,.07,0])rect(-(w+t)/2,-(l+t)/2,w+t,l+t,'#0c172411');
+  });
   function shadow(q,w,l){
     local(q,()=>{
       const layers=q.type?[[.56,.055],[.31,.105],[.08,.205],[-.16,.33]]:[[.58,.09],[.32,.19],[.08,.41],[-.16,.62]];

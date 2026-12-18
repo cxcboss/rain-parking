@@ -1224,3 +1224,9 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
 }
 #locator.via{--bay:#ffbf55}
 #note::after{content:'';position:absolute;left:10%;bottom:1px;height:2px;width:80%;background:currentColor;transform-origin:left;transform:scaleX(var(--parked,0));border-radius:2px}
+
+/* Keep the warning banner clear of both tall mirrors. */
+#game.touch.special.inside #note{left:50%;right:auto;transform:translateX(-50%);top:calc(14px + min(9.6cqh,5.7cqw) + 16px);max-width:34%;font-size:var(--caption)}
+@media (orientation:portrait){
+  #game.touch.special.inside #note{top:calc(var(--safe-t) + var(--lg) + var(--s1));max-width:49%}
+}

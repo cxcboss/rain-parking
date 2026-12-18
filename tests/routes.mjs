@@ -163,7 +163,7 @@ export function sequence(index){
   }
   if(detours[index+1]){
     const opening=detours[index+1].flatMap(([d,s,t])=>[[0,s,540],[d,s,t],[0,0,820]]);
-    const wait=delay+(index===77?400:0)-opening.reduce((sum,row)=>sum+row[2],0);
+    const wait=delay+(index===77?400:index===69?1300:index===48?3100:0)-opening.reduce((sum,row)=>sum+row[2],0);
     if(wait>0)moves.push([0,0,wait]);
     moves.push(...opening);
   }else if(delay)moves.push([0,0,delay]);

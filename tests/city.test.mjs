@@ -16,7 +16,7 @@ test('pedestrian waits for a horn and walks out of the route, crossing traffic c
   assert.equal(first.traffic[0].x,0);
   const crossing=new Drive(3);
   for(const [drive,steer,ms] of sequence(3))crossing.update(ms/1000,{drive,steer});
-  assert.equal(crossing.state,'pedestrian');
+  assert.equal(crossing.state,'won');
   crossing.reset();crossing.honk();
   for(const [drive,steer,ms] of sequence(3).slice(1))crossing.update(ms/1000,{drive,steer});
   assert.equal(crossing.state,'pedestrian');

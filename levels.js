@@ -64,7 +64,7 @@ const runUp={9:7.44,22:11.16,28:4.65,33:8.37,38:10.23,42:6.51,47:11.16,52:3.72,5
 const crossings={
   1:-4.8,2:4.6,5:-4.7,13:-3.3,24:3.2,25:4.16,
   39:-4.78,50:-4.32,
-  63:3.24,64:-4.82,67:4.81,70:4.4,75:-3.25,78:-4.45,79:-3.15,
+  63:3.24,64:-5.18,67:4.81,70:4.4,75:-3.25,78:-4.45,79:-3.15,
   7:4.95,10:-4.9,14:2.68,21:4.9,27:-4.9,29:-3.95,34:4.8,37:3.12,
   40:3.18,43:-4.55,45:-3.12,49:4.92,51:-3.12,53:-4.8,56:3.17,59:4.45};
 function throughLane(lane,i){
@@ -451,9 +451,16 @@ export const ROUTES=[
   const people=[...(r.actors||[])];
   if(i===24||i===63){
     // Cross ahead of the angled approach and keep the entry pocket open.
-    people[0]=walk(-3.61,-5.51,5.22,-5.51,false,1.49);
+    people[0]=i===63?walk(-3.61,-5.51,7.6,-6.5,false,1.53):walk(-3.61,-5.51,5.22,-5.51,false,1.49);
   }
   if(i===77)people[0]=walk(0,.1,3.43,-.92,true,1.47);
+  // After the exiting car, cross towards the west lifts. At the tea house
+  // the pair leave together along the outer edge of the blind bend.
+  if(i===48)people[1]=walk(-1.75,-1.4,-8.62,-1.42,false,1.54,4.3);
+  if(i===69){
+    people[0]=walk(-.62,-1.16,7.2,-1.64,false,1.33);
+    people[1]=walk(-1.44,-1.32,6.43,-.85,false,1.51,.42);
+  }
   if(i===60)people[1]=walk(4.1,-1.36,-4.8,-1.36,false,1.53,5.12);
   if(i===59||i===79||i===65){
     // The last neighbour noses out into the turning space. The driver will
@@ -469,7 +476,7 @@ export const ROUTES=[
   }
   if(i===25||i===59||i===79)people.push(walk(-3.78,-7.7,-3.78,-10.87,false,1.05,.3));
   if(!street&&!r.uturn){
-    const s=(i%2?1:-1)*([68,66,33,49,52].includes(i)?-1:1);
+    const s=(i%2?1:-1)*([68,66,33,49,52,63].includes(i)?-1:1);
     people.push({...walk(s*9.29,-6.34,s*9.29,-2.72,false,1.02+(i%4)*.11),roam:true});
   }
   // A second wave of passengers follows the first across the reversing line.

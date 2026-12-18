@@ -14,7 +14,7 @@ import {newContest,pursue,selectBay,signal} from './contest.js';
 import {tractor,boxVan,foldLimit} from './freight.js';
 import {PLAYABLE,parkingSpace} from './levels.js';
 import {driver,pass} from './traffic.js';
-import {planWalk} from './footpaths.js';
+import {planWalk,watchRoad} from './footpaths.js';
 export const SETTLE=.6;
 export const PASS_SCORE=60;
 export const EDGE_HOLD=1.65;
@@ -28,14 +28,14 @@ function layout(route){
     box(0,LOT.rear+.24,25,.48),box(0,(route.place.front??LOT.front)-.24,25,.48),
     ...[-1,1].map(d=>route.lane?box(d*(LOT.x+.23),(LOT.rear+route.place.front)/2,.46,LOT.rear-route.place.front)
       :box(d*(LOT.x+.23),-3.55,.46,20)),
-    ...route.parked.map(({x,z,a,width,length,type})=>({...box(x,z,width,length,a,'car'),type})),
+    ...route.parked.map(({x,z,a,width,length,type,work})=>({...box(x,z,width,length,a,'car'),type,work})),
     ...route.posts.map(([x,z])=>box(x,z,.58,.66,0,'post')),
     ...route.cones.map(([x,z])=>box(x,z,.392,.392,0,'cone')),
     ...(route.street||route.through||route.uturn||route.race?[]:planters).map(([x,z])=>box(x,z,1.24,3.9,0,'curb')),
     ...route.fixtures.map(({x,z,a,width,length,kind,low})=>({...box(x,z,width,length,a,kind),low}))
   ];
   for(const b of obstacles){
-    b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,b.kind==='car');
+    b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,b.kind==='car'&&!b.work);
   }
   return obstacles;
 }
@@ -124,7 +124,7 @@ export function clearance(q,turn,obstacles){
   let d=99,obj=null,hull,wheels,chocks;
   for(const b of obstacles){
     // Reject distant pairs by the circumradii before doing oriented SAT.
-    const r=b.hw+b.hl+3.5+max(0,d);
+    const r=b.hw+b.hl+max(3.5,spec.halfL+spec.half)+max(0,d);
     if(abs(q.x-b.x)>r||abs(q.z-b.z)>r)continue;
     let g=gap(q,b);
     if(b.low&&g<.62){
@@ -222,7 +222,7 @@ function actor(spec,random){
   }
   // A person's footprint follows the feet. Turning the head or shoulders
   // in a tight space must not wedge two neighbours together.
-  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.46,spec.type||spec.role?spec.a:0,spec.type?'car':spec.role==='cargo'||spec.role==='scooter'?spec.role:'person');
+  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.46,spec.type||spec.role&&!['foot','runner'].includes(spec.role)?spec.a:0,spec.type?'car':spec.role==='cargo'||spec.role==='scooter'?spec.role:'person');
   const o={...spec,b,sx:spec.x,sz:spec.z,distance:hypot(spec.toX-spec.x,spec.toZ-spec.z),
     path:0,walking:false,retreat:false,nextBeep:1.25,startYaw:spec.a};
   if(o.role){
@@ -235,7 +235,7 @@ function actor(spec,random){
   // just because the display refreshes more often.
   if(o.wait||o.push){
     const roll=random();
-    o.response=o.wait?(roll<.58?'step':'phone'):roll<.38?'back':roll<.69?'stop':'push';
+    o.response=o.wait?(roll<.82?'step':'phone'):roll<.38?'back':roll<.69?'stop':'push';
     o.notice=(o.wait?2.75:2.9)+random()*1.36;
     o.reaction=(o.wait?.09:.24)+random()*(o.wait?.14:.22);
   }
@@ -255,7 +255,21 @@ function actor(spec,random){
     o.stride=1.04+random()*.59;
     o.speed*=o.roam?.77+random()*.5:.943+random()*.171;
     if(!o.wait)o.delay*=.93+random()*.14;
-    o.goal={x:o.toX,z:o.toZ};o.waypoints=[o.goal];o.pause=o.blockedFor=0;
+  }
+  if(!o.type){
+    o.onFoot=!o.role||o.role==='foot'||o.role==='runner';
+    o.steps=0;
+    if(o.onFoot){
+      o.goal={x:o.toX,z:o.toZ};o.waypoints=[o.goal];o.pause=o.blockedFor=0;
+      // Derive individual gait and attention without disturbing seeded traffic.
+      const style=abs(sin(31.33*o.x+17.54*o.z+o.variant));
+      o.phase=style;o.lag=.36+.39*style;o.scan=style*.09;o.risk=0;
+      if(o.role)o.stride=o.speed;
+    }
+    if(!o.wait&&!o.local&&o.delay<=.3){
+      o.delay=0;o.walking=true;
+      if(o.role)o.pace=o.speed;
+    }
   }
   b.type=o.type;
   b.outline=worldShape(b.x,b.z,b.c,b.s,b.hw,b.hl,!!o.type);
@@ -350,6 +364,7 @@ function moveTraffic(g,dt,idle=false){
   let moved=false;
   const c=abs(cos(g.car.a)),s=abs(sin(g.car.a));
   const halfX=c*g.spec.half+s*g.spec.halfL,halfZ=s*g.spec.half+c*g.spec.halfL;
+  const clearanceToPlayer=b=>g.car.trailer?min(gap(g.car,b),gap(g.car.trailer,b)):gap(g.car,b);
   if(g.route.lane&&g.contest?.arrival===null){
     // Rivals are entering from the side streets. They reach the final aisle
     // when the player is one bend away, or earlier if the player lingers.
@@ -362,7 +377,8 @@ function moveTraffic(g,dt,idle=false){
     if(g.outside?.driver===o){moved=true;continue}
     if(o.local&&(g.contest.arrival===null||g.seconds<g.contest.arrival+o.delay+(o.rival?3.4:0)))continue;
     if(!idle&&o.response)react(g,o);
-    if(o.wait||o.yielding||g.seconds<o.delay||idle&&!o.roam&&!o.cycle)continue;
+    const clock=o.role||o.onFoot&&!o.response?g.ambient:g.seconds;
+    if(o.wait||o.yielding||clock<o.delay||idle&&o.type&&!o.cycle||idle&&o.response&&!o.roam)continue;
     const {b}=o;
     if(o.response==='push'&&!o.retreat&&gap(g.car,b)<4.5&&o.path===o.distance)impatient(g,o,dt);
     if(o.feint&&!o.retreat&&o.path===o.distance){
@@ -371,11 +387,11 @@ function moveTraffic(g,dt,idle=false){
     const goal=o.retreat?0:o.distance;
     if(o.type&&goal===o.path&&!o.cycle&&!o.rival)continue;
     let path,x,z,yaw,stream;
-    if(o.role){
-      if(o.path>=o.distance||!o.path&&o.blockers.some(p=>p.path<p.distance))continue;
+    if(o.role&&!o.patrol&&(o.path>=o.distance||!o.path&&o.blockers.some(p=>p.path<p.distance)))continue;
+    if(o.role&&!o.onFoot){
       const pace=o.role==='chair'?1.25:o.role==='runner'?4.8:2.85;
-      const stop=gap(g.car,b)<.48+o.pace*.16&&gap(g.car,{...b,x:o.x+b.s*.35,z:o.z-b.c*.35})<gap(g.car,b)&&
-        (g.car.x-o.x)*b.s-(g.car.z-o.z)*b.c>0;
+      const stop=clearanceToPlayer(b)<.48+o.pace*.16&&
+        clearanceToPlayer({...b,x:o.x+b.s*.35,z:o.z-b.c*.35})<clearanceToPlayer(b);
       const target=stop||g.seconds<o.yieldUntil?0:min(o.speed,Math.sqrt(2*pace*(o.distance-o.path)));
       o.pace=stepTo(o.pace,target,dt*(o.pace>target?pace*2:pace));
       if(o.pace<=0)continue;
@@ -387,14 +403,37 @@ function moveTraffic(g,dt,idle=false){
       if(abs(x)>26){x-=Math.sign(x)*52;o.speed=(o.runs?2.41:1)+g.random()*.69}
     }else if(!o.type){
       if(o.pause>0){o.pause-=dt;continue}
-      if(!o.waypoints.length||o.blockedFor>.48)planWalk(g,o,o.blockedFor>0);
+      if(!o.waypoints.length){
+        if(o.patrol){
+          if(hypot(o.goal.x-o.x,o.goal.z-o.z)<.17){
+            o.returning=!o.returning;
+            o.goal=o.returning?{x:o.sx,z:o.sz}:{x:o.toX,z:o.toZ};
+            o.pause=.43+o.phase*.84;
+          }
+          o.waypoints=[o.goal];
+        }else if(o.role)o.waypoints=[o.goal];
+        else planWalk(g,o,false);
+      }
       if(o.pause>0||!o.waypoints.length)continue;
+      watchRoad(g,o,dt);
+      if(!o.waypoints.length)continue;
       const next=o.waypoints[0],dx=next.x-o.x,dz=next.z-o.z,d=hypot(dx,dz);
-      if(d<.012){o.waypoints.shift();continue}
+      if(d<.012){
+        o.waypoints.shift();
+        if(o.role&&next===o.goal&&!o.patrol){o.path=o.distance;o.pace=0}
+        continue;
+      }
       const angle=Math.atan2(dx,-dz),turn=wrap(angle-o.a);
-      const step=min(d,dt*o.speed*max(.14,cos(turn)));
+      const accel=o.role==='runner'?4.8:2.85;
+      if(o.role){
+        const pace=g.seconds<o.yieldUntil?0:min(o.speed,Math.sqrt(2*accel*d));
+        o.pace=stepTo(o.pace,pace,dt*(o.pace>pace?accel*2:accel));
+      }
+      const step=min(d,dt*(o.pace??o.speed)*max(.045,cos(turn)));
+      if(step<=0)continue;
       x=o.x+step*dx/d;z=o.z+step*dz/d;
-      path=o.path+step;yaw=wrap(o.a+clip(turn,-dt*6,dt*6));
+      path=o.role&&!o.patrol?min(o.distance-.00001,o.path+step):o.path+step;
+      yaw=wrap(o.a+clip(turn,-dt*5,dt*5));
     }else if(o.rival){
       stream=pursue(g,o,dt);
       if(!stream)continue;
@@ -425,11 +464,11 @@ function moveTraffic(g,dt,idle=false){
       }
     }
     // Leave a margin for a stopped driver. Cars also yield to crossing people.
-    const facing=o.type||o.role?yaw:0;
+    const facing=o.type||o.role&&!o.onFoot?yaw:0;
     const next={...b,x,z,c:cos(facing),s:sin(facing)};
-    const margin=gap(g.car,next);
-    if(margin<(o.type?.17:.04)&&margin<gap(g.car,b)){
-      if(!o.type&&!o.role)o.blockedFor+=dt;
+    const margin=clearanceToPlayer(next);
+    if(margin<(o.type?.17:o.onFoot?.136:.065)&&margin<clearanceToPlayer(b)){
+      if(o.onFoot)o.blockedFor+=dt;
       if(o.type||o.role)o.pace=0;
       if(o.cycle)o.closeWait+=dt;
       if(o.type)impatient(g,o,dt);
@@ -437,12 +476,12 @@ function moveTraffic(g,dt,idle=false){
     }
     const probe={x,z,a:facing};
     if(g.obstacles.some(p=>{
-      if(p===b||(o.cycle||o.footway)&&p.kind==='wall'||abs(x-p.x)>=6||abs(z-p.z)>=6)return false;
+      if(p===b||(o.cycle||o.footway)&&p.kind==='wall'||abs(x-p.x)>p.hw+p.hl+b.hw+b.hl+.4||abs(z-p.z)>p.hw+p.hl+b.hw+b.hl+.4)return false;
       const d=gap(probe,p,b.hw,b.hl);
       if(o.type)return d<(o.cycle?.078:.015);
-      return d<(p.kind==='person'?.139:.042)&&d<gap({x:o.x,z:o.z,a:facing},p,b.hw,b.hl)-1e-9;
+      return d<(p.kind==='person'?.155:o.onFoot?.084:.042)&&d<gap({x:o.x,z:o.z,a:facing},p,b.hw,b.hl)-1e-9;
     })){
-      if(!o.type&&!o.role)o.blockedFor+=dt;
+      if(o.onFoot)o.blockedFor+=dt;
       if(o.type||o.role)o.pace=0;
       continue;
     }
@@ -452,7 +491,7 @@ function moveTraffic(g,dt,idle=false){
       o.pace=stream.pace;
       if(stream.lap)o.speed=o.cruise*(.83+g.random()*.34);
     }
-    if(!o.type)o.blockedFor=0;
+    if(!o.type){o.blockedFor=0;o.steps+=o.footway?dt*o.speed:hypot(x-o.x,z-o.z)}
     if(o.type){
       const da=wrap(yaw-o.a),mid=o.a+da*.5;
       const ds=stream?(o.rival?path-o.path:stream.pace*dt):(x-o.x)*sin(mid)-(z-o.z)*cos(mid);
@@ -482,7 +521,7 @@ export class Drive {
     this.obstacles=lots.get(route).concat(this.traffic.map(o=>o.b));this.limit=this.route.limit;
     this.damage=0;this.strikes=0;this.loss=0;this.flash=0;this.blocked=null;this.entered=false;
     this.index=index; this.pose=startPose(index,this.spec);this.contact=null;
-    this.seconds=0; this.speed=0; this.steer=0; this.gear=0; this.travel=0;this.distance=this.driverDistance=0;this.trailerTravel=0;
+    this.seconds=this.ambient=0; this.speed=0; this.steer=0; this.gear=0; this.travel=0;this.distance=this.driverDistance=0;this.trailerTravel=0;
     this.shifts=0; this.hold=0; this.state='ready'; this.hit=null; this.brake=false;this.cancelled=false;
     this.refresh();
   }
@@ -572,12 +611,13 @@ export class Drive {
     // Never leap over an obstacle after a delayed compositor frame.
     for(let left=duration;left>1e-7&&!this.ended;left-=1/120){
       const dt=min(left,1/120);
-      const target=clip(input.steer||0,-1,1)*spec.maxSteer;
+      const target=clip(input.steer||0,-1,1)*(this.route.turnLock||spec.maxSteer);
       const turn=stepTo(this.steer,target,dt*(input.direct?6:target===0?1.65:1.16));
       if(turn!==this.steer){
         const near=this.clear(this.car,turn);
         if(near.d>0){this.steer=turn;this.near=near;this.fit=inspect(this.car,turn,this.route.bay)}
       }
+      this.ambient+=dt;
       if(this.state==='ready'){moveTraffic(this,dt,true);continue}
       this.seconds+=dt;
       this.touchStop=max(0,this.touchStop-dt);this.flash=max(0,this.flash-dt);

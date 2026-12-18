@@ -47,7 +47,7 @@ test('all 18 garage cars can drive the 32 custom parking layouts without contact
 test('yielding in the middle of a manoeuvre lets a crossing clear safely',()=>{
   // These use identical pedals and steering, except for one additional
   // stop en route. No initial pause or horn is needed.
-  for(const [n,step,wait,role] of [[45,7,2,'foot'],[86,10,6,'runner'],[87,11,4,'chair'],[88,7,10,'scooter'],[95,18,8,'foot']]){
+  for(const [n,step,wait,role] of [[45,13,2,'foot'],[82,2,2,'foot'],[87,11,4,'chair'],[88,7,12,'scooter'],[97,26,2,'foot']]){
     for(const yielding of [false,true]){
       const g=new Drive(n-1,rnd(76131+n));
       for(const [i,[drive,steer,ms]] of manoeuvres(n-1).slice(1).entries()){

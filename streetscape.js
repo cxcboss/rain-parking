@@ -342,7 +342,7 @@ function streets(m,r){
   for(const s of [-1,1]){
     const z=s>0?5.98:(r.place.front??LOT.front)-.15,a=s>0?PI:0;
     const local=new Mesh();
-    if(!r.venue)promenade(local,r,s);
+    if(!r.venue&&!r.industrial)promenade(local,r,s);
     m.join(local,0,.128,z+s*1.72,a);
     // Road studs, numbered spaces, drainage and kerb ramp warning tiles.
     for(let j=-5;j<=5;j++){
@@ -358,7 +358,7 @@ function streets(m,r){
       }
     }
     horizon(m,r,s,random);
-    if(r.venue||r.place.prop==='quay'&&s===1)continue;
+    if(r.industrial||r.venue||r.place.prop==='quay'&&s===1)continue;
     const stores=new Mesh();
     for(let j=0;j<6;j++){
       if(j%2===0||!curb)awnings(stores,(j-2.5)*6,j,r.light==='night',curb);

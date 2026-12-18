@@ -36,7 +36,7 @@ void main(){
   P=p; N=(model*vec4(normal,0.)).xyz;
   // Only custom body panels use the live colour. Keep trim and mirrors intact.
   if(aKind.x==15.){C=bodyPaint;K.x=1.;}
-  if(aKind.x==16.){K.x=2.;K.z=2.;}
+  if(aKind.x==16.)K.x=2.;
   if(aKind.x==17.){C=seatTint*.60;K.x=0.;}
   if(aKind.x==18.){C=wheelTint;K.x=0.;}
   if(aKind.x==19.){C=decalTint;K.x=0.;}
@@ -78,10 +78,26 @@ uniform float useProbe;
 ${practical}
 uniform float showroom,finish,indoor,evening,night;
 uniform vec3 eye;
-uniform vec4 car;
+uniform vec4 car,tow;
 uniform vec2 bodyScale;
 uniform float pass,cut,brake,reverse,opacity;
+uniform vec4 bodySize,focus,awning;
 varying vec3 P,N,C,K;
+uniform vec4 focusSize;
+// Exact projected support of an oriented box. In the ground plane the
+// sightline from a roof to the road is a segment: test both box axes
+// plus the axis normal to the segment. Only the foreground fades.
+vec2 localFrame(vec2 p,vec4 body){
+  return vec2(dot(p,body.zw),dot(p,vec2(-body.w,body.z)));
+}
+float clearance(vec2 land,vec2 slope,vec4 body,vec3 size){
+  vec2 halfLine=localFrame(slope,body)*(.5*min(size.z,P.y));
+  vec2 centre=localFrame(land-body.xy,body)-halfLine;
+  vec2 dist=abs(centre)-abs(halfLine)-size.xy;
+  vec2 normal=vec2(-halfLine.y,halfLine.x)/max(.001,length(halfLine));
+  float side=abs(dot(centre,normal))-dot(size.xy,abs(normal));
+  return max(max(dist.x,dist.y),side);
+}
 vec2 bodyFrame(vec2 p) {vec2 d=p-car.xy;return vec2(dot(d,car.zw),dot(d,vec2(-car.w,car.z)))/bodyScale;}
 vec3 reflections(vec3 r,float blur){
   vec2 uv=vec2(atan(r.x,-r.z)*.15915494+.5,.5+asin(clamp(r.y,-1.,1.))*.3183099);
@@ -97,9 +113,17 @@ void main(){
     if(eye.y>3.45&&P.y>.36&&(
        (eye.z<frontLimit&&P.z<frontLimit+.37)||(eye.z>5.82&&P.z>5.46)||
        (indoor>.5&&abs(eye.x)>11.5&&P.x*sign(eye.x)>11.14)))discard;
-    vec2 land=eye.xz+(P.xz-eye.xz)*(eye.y/max(.05,eye.y-P.y));
-    vec2 f=abs(bodyFrame(land));
-    if(P.y>1.86 && f.x<1.08 && f.y<2.34)discard;
+    if(eye.y>P.y&&P.y>.31){
+      vec2 slope=(P.xz-eye.xz)/max(.05,eye.y-P.y);
+      vec2 land=P.xz+slope*P.y;
+      float edge=clearance(land,slope,car,bodySize.xyz);
+      if(bodySize.w>.5)edge=min(edge,clearance(land,slope,tow,vec3(1.11,4.6,3.33)));
+      if(P.y>1.66&&focusSize.x>0.)edge=min(edge,clearance(land,slope,focus,focusSize.xyz));
+      // Screen-door transition avoids alpha sorting and retains the base
+      // of every physical obstruction as a contact cue.
+      float grain=fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984)));
+      if(edge<.116+.47*grain)discard;
+    }
   }
   vec3 n=N*inversesqrt(max(dot(N,N),.000001)),vv=camera-P;
   if(K.x>13.5){
@@ -198,8 +222,11 @@ void main(){
       }
       col=col/(1.+max(col-.79,vec3(0.))*.83);
     }else if(kind<2.5){
-      col=C*.27+env*(.272+.23*rim)+lamp*(.18-.126*showroom);
-      col+=max(env-.54,vec3(0.))*.26;
+      // Carbon tint with a soft sky band and glancing-angle reflections.
+      float horizon=smoothstep(-.12,.14,r.y);
+      col=vec3(.013,.022,.032)+C*.052+env*(.105+.19*rim+.044*horizon);
+      col+=vec3(.014,.026,.036)*horizon+lamp*(.078-.043*showroom);
+      col+=max(env-.58,vec3(0.))*.18;
     }else col=C*(.31+.18*sky)+env*.63+lamp*.53;
   }else if(kind>3.5 && kind<4.5){
     col+=vec3(.038,.051,.066)*rim;
@@ -261,12 +288,13 @@ void main(){
       col*=.32+.68*shadow;
     }
   }
+  if(awning.z>0.&&P.y<awning.w){
+    vec2 roof=abs(localFrame(P.xz-awning.xy,focus));
+    float edge=max(roof.x-awning.z,roof.y-focusSize.w);
+    col*=1.-(.24-night*.12)*(1.-smoothstep(-.27,.36,edge));
+  }
   col*=.76+.24*smoothstep(.11,.16,P.y);
   float alpha=opacity;
-  if(K.z>1.5&&kind>1.5&&kind<2.5){
-    if(dot(n,v)>0.)alpha=.68+.30*rim;
-    else col=vec3(.051,.071,.095);
-  }
   gl_FragColor=vec4(mix(col,vec3(.102,.188,.277),fog),alpha);
 }`;
 export const roadVert=`
@@ -282,7 +310,7 @@ precision highp float;
 varying vec2 world;
 uniform sampler2D deck,ripple,mirror;
 uniform vec3 eye;
-uniform vec4 car;
+uniform vec4 car,tow;
 uniform vec2 bodyScale;
 uniform vec2 resolution;
 ${practical}
@@ -341,6 +369,15 @@ void main(){
   // floor material legible when the low sun overlaps the contact patch.
   float ao=exp(-dot(edge,edge)*5.1);
   float wheel=exp(-38.*sq(abs(loc.x)-.797)-14.*sq(abs(loc.y+.025)-1.32));
+  bool towing=dot(tow.zw,tow.zw)>.5;
+  vec2 tail=loc;
+  if(towing){
+    vec2 delta=world-tow.xy;
+    tail=vec2(dot(delta,tow.zw),dot(delta,vec2(-tow.w,tow.z)));
+    vec2 over=max(abs(tail)-vec2(.986,4.39),vec2(0.));
+    ao=max(ao,exp(-dot(over,over)*4.6));
+    wheel=max(wheel,exp(-39.*sq(abs(tail.x)-.907)-14.*sq(abs(tail.y-2.98)-.46)));
+  }
   if(home>.5){
     vec2 line=abs(fract((world+vec2(1.75,.31))/3.6)-.5);
     float lit=smoothstep(-2.,2.,world.x-.33*world.y);
@@ -386,7 +423,14 @@ void main(){
   if(preview<.5&&indoor<.5&&night<.5){
     vec2 shifted=bodyFrame(world+vec2(.52,-.30)*(1.+1.43*evening));
     vec2 ext=max(abs(shifted)-vec2(.68,1.67),vec2(0.));
-    road*=1.-.21*exp(-dot(ext,ext)*4.7);
+    float castShape=exp(-dot(ext,ext)*4.7);
+    if(towing){
+      vec2 v=vec2(.86,-.49)*(1.+1.43*evening);
+      vec2 shadow=tail+vec2(dot(v,tow.zw),dot(v,vec2(-tow.w,tow.z)));
+      vec2 spill=max(abs(shadow)-vec2(.99,4.36),vec2(0.));
+      castShape=max(castShape,exp(-dot(spill,spill)*4.7));
+    }
+    road*=1.-.21*castShape;
   }
   road*=1.-(.59-.09*night)*ao;
   road*=1.-.46*wheel;
@@ -396,11 +440,12 @@ void main(){
   float src=abs(loc.x)-.635;
   float cone=exp(-sq(src/(.33+max(f,0.)*.265)));
   road+=(.12+.86*night+.38*indoor)*frontGate*(.48+.42*cone)*(.47+.56*grain.z)*vec3(.34,.42,.51)*exp(-sq(loc.x/(1.26+max(f,0.)*.31)));
-  float b=loc.y-2.06;
+  if(towing)src=abs(tail.x)-.842;
+  float b=tail.y-(towing?4.54:2.06);
   float rearGate=smoothstep(-.14,.38,b)*(1.-smoothstep(.33,2.82,b));
   float tailLight=rearGate*exp(-sq(src/(.34+.204*max(0.,b))))*(.68+.61*tex.z);
   road+=tailLight*mix(vec3(.27,.021,.013),vec3(.72,.057,.037),brake);
-  road+=rearGate*exp(-sq(loc.x/1.24))*reverse*vec3(.156,.209,.234);
+  road+=rearGate*exp(-sq(tail.x/1.24))*reverse*vec3(.156,.209,.234);
 
   gl_FragColor=vec4(road,1.);
 }`;

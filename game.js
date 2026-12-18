@@ -1,4 +1,4 @@
-import {steeringWheel} from './interiors.js';
+import {steeringWheel,workTrim} from './interiors.js';
 import {YARDS} from './freight.js';
 import {career} from './career.js';
 import {vehicle} from './vehicles.js';
@@ -64,6 +64,7 @@ if(!host)display.connect(orientation('homeTools'),orientation('stageHead'));
 const stageKey=button('routeSlot','levels',say('暂停与选关','Pause and select level'),icon('pause')+'<span class="slot" id="number"></span><span id="goal"></span><span id="place"></span>','secondary',openStages,'goal');
 function stageLabel(){
   box.classList.toggle('special',!!g.route.yard);
+  if(scene)applyFinish(workTrim[g.spec.id]||workshop.config);
   locator.classList.toggle('via',!!g.gate);
   setText(el('number'),g.route.yard?g.route.mark:g.route.number);setText(el('target'),g.route.mark);setText(el('goal'),say(g.route.goal,goals[g.route.goal]));setText(el('place'),g.route.place.label+' · '+g.route.name);
 }
@@ -172,7 +173,7 @@ paintSound();
 const viewKey=button('views','camera',say('驾驶位','Driver'),icon('seat')+say('驾驶位','Driver'),'secondary',()=>{
   if(!prepared||!scene||scene.isLite)return;
   playSound();advance();
-  setView(g.route.yard?2-scene.cam.mode:(scene.cam.mode+1)%3);
+  setView((scene.cam.mode+1)%3);
 });
 const beacon=el('beacon');
 const findKey=button('views','locate',say('找车位','Find spot'),icon('locate')+say('找车位','Find spot'),'secondary',()=>{
@@ -193,12 +194,11 @@ if(touchDevice()){
 }
 const pad=pads(read,save);
 function setView(mode){
-  if(g.route.yard&&!atHome&&!shop.open&&mode===1)mode=2;
   const cam=scene.cam;cam.mode=mode;cam.aim=cam.look=0;cam.feed='auto';feed.textContent=say('自动','Auto');controls.inside=cam.inside;
   cam.initial=true;scene.force=true;
   el(cam.inside&&!touchDevice()?'steer':'controls').append(el('hornSlot'));
   box.classList.toggle('inside',cam.inside);cabin.canvas.hidden=!cam.inside;
-  const nextView=g.route.yard&&cam.mode===0?1:cam.mode;
+  const nextView=cam.mode;
   viewKey.innerHTML=icon(['seat','above','camera'][nextView])+[say('驾驶位','Driver'),say('俯视','Top'),say('跟车','Chase')][nextView];
   viewKey.setAttribute('aria-label',[say('驾驶位','Driver'),say('俯视','Top'),say('跟车','Chase')][nextView]);
 }
@@ -429,7 +429,7 @@ function renderDash(){
   }
   targetArrow();
   const setup=!g.gear&&g.route.firstGear===1;
-  controls.render(g.steer/g.spec.maxSteer,!g.gate&&!g.route.squeeze&&!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
+  controls.render(g.steer/(g.route.turnLock||g.spec.maxSteer),!g.gate&&!g.route.squeeze&&!setup&&g.route.dir<0&&g.gear<=0&&g.fit.dz>1.3&&g.fit.angle>.16?Math.sign(Math.sin(g.car.a-g.route.bay.a)):0);
   const forward=g.gear===1||setup;
   if(controls.nodes.forward.dataset.variant!==(forward?'primary':'secondary')){
     controls.nodes.forward.dataset.variant=forward?'primary':'secondary';
@@ -442,7 +442,7 @@ function renderDash(){
   let info='',tone='good';
   const d=g.near.d,fit=g.fit;
   if(g.ended)return;
-  const crossing=g.traffic.find(o=>o.walking&&crossingAlert[o.role]&&gap(g.car,o.b)<(o.role==='scooter'?3:2.2));
+  const crossing=g.traffic.find(o=>o.walking&&crossingAlert[o.role]&&Math.min(gap(g.car,o.b),g.car.trailer?gap(g.car.trailer,o.b):Infinity)<(o.role==='scooter'?3:2.2));
   const waiting=g.traffic.find(o=>o.wait&&o.response==='phone'&&gap(g.car,o.b)<6);
   // A driver queuing in the aisle no longer blocks the final alignment.
   const aligning=fit.dx<.95&&fit.dz<1.12;
@@ -454,6 +454,10 @@ function renderDash(){
     info=(english?(g.heavy?'Hit ':'Scraped ')+kind:kind+(g.heavy?'重碰':'轻擦'))+' −'+g.loss;tone='bad';
   }else if(g.route.yard&&!g.hold){
     if(g.foldStop){info=say('折角过大 · 回正前进','Straighten and pull forward');tone='bad'}
+    else if(crossing&&d<1.72){info=crossingAlert[crossing.role];tone='warn'}
+    else if(g.gate){info=g.route.tip;tone='warn'}
+    else if(g.route.turnLock&&g.gear>0&&fit.fold>25*RAD&&abs(g.car.a)>16*RAD)info=say('继续转弯 · 折角 ','Keep turning · ')+Math.round(fit.fold/RAD)+'°';
+    else if(g.route.turnLock&&g.gear>0&&fit.fold>13*RAD)info=say('回正方向，向前拉直','Unwind and pull straight');
     else if(fit.fold>38*RAD){info=say('折角 ','Fold ')+Math.round(fit.fold/RAD)+say('° · 前进拉直','° · Pull forward');tone='warn'}
     else if(fit.inside&&!g.entered)info=g.route.dir>0?say('前进至车位内','Pull in'):say('倒入车位','Back in');
     else if(fit.inside)info=say('松开踏板停稳','Release to stop');
@@ -461,7 +465,9 @@ function renderDash(){
     else if(fit.dx<1.55&&fit.dz<1.9){
       if(fit.fold>6*RAD||fit.angle>6*RAD)info=say('回正 · 偏转 ','Straighten · ')+Math.round(max(fit.angle,fit.fold||0)/RAD)+'°';
       else info=say('越界 ','Over ')+centimetres(fit.over)+' cm';
-    }else if(g.seconds<4)info=g.route.tip;
+    }else if(crossing){info=crossingAlert[crossing.role];tone='warn'}
+    else if(g.route.turnLock&&g.gear>=0&&fit.fold<9*RAD)info=say('对准库口，倒车靠台','Line up and reverse');
+    else if(g.seconds<4)info=g.route.tip;
     else if(g.car.trailer)info=say('牵引折角 ','Hitch ')+Math.round(fit.fold/RAD)+'°';
   }else if(g.touchStop>0)info=say('已抵住挡轮器','At wheel stop');
   else if(g.index===1&&waiting&&!g.hint){info=touchDevice()?say('点右侧喇叭提醒行人','Tap the horn'):say('按 H 提醒行人','Press H to honk');tone='warn'}

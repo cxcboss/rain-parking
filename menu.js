@@ -244,7 +244,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     el('roundState').textContent=g.spec.name+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+say(' 秒',' s');
     if(browse)list();else {el('depot').hidden=true;dialog.dataset.mode=''}
     if(pause&&!g.route.yard&&camera()>=0)el('roundState').textContent+=say(' · 驾驶位最高 +3 分',' · Driver up to +3');
-    if(pause){cameras[1].hidden=!!g.route.yard;active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
+    if(pause){active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
     resume.hidden=browse;
     if(name==='layout')describe();
     const label=pause?say('继续游戏','Resume'):say('保存设置','Save');

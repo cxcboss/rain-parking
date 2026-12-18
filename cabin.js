@@ -1,4 +1,4 @@
-import {interior} from './interiors.js';
+import {interior,workTrim} from './interiors.js';
 import {METRES} from './vehicles.js';
 import {say} from './language.js';
 import {clip} from './lot.js';
@@ -8,6 +8,7 @@ export const SIDE_HEIGHT=.51;
 // Display scale, centre mirror width, door mirror width, mount style.
 // The last two analogue units have only a reversing camera.
 const cabins={
+  tractor:[1.02,1.06,1,1],boxtruck:[.94,1,1,1],bus:[.99,1.08,1,1],trike:[.8,.91,1,1],
   pocket:[.76,.87,.93],cross:[.89,.97,1.08,1],sport:[.82,.91,.97,1],
   modely:[.97,1.01,1.09],pseven:[.93,.96,1.02],dolphin:[.87,.98,1.04],
   gt:[1,1,1],mini:[.79,.89,.96],coupe:[.81,.88,.93,1],sedan:[.78,.96,1,1],
@@ -18,12 +19,12 @@ const cabins={
 // CSS pixels. The compositor and WebGL use exactly the same cut-outs.
 export function lenses(w,h,look,reversing,workshop=false,id='gt',fixed=false){
   const [size,inner,outer,mount=0]=cabins[id]||cabins.gt;
-  const legacy=mount===2;
+  const legacy=mount===2,work=workTrim[id],tall=work&&id!=='trike';
   const portrait=fixed&&h>w;
   if(fixed)look=0;
   const wide=w/h>1.14,short=h<460,base=h*(wide?.623:portrait?.465:.504);
   const mw=portrait?w*.31:fixed?Math.min(w*.213,h*.41)*inner:Math.min(w*.365,Math.max(119,h*.32),290)*inner,mh=mw*(legacy?.302:.267);
-  const mx=w*.5-look*w*.29;
+  const mx=w*.5-(work?0:look*w*.29);
   // Reserve the left horn and the right PRD column on short phones.
   const center=wide?w*(w<545?.52:w<620?.542:.563):w*.5;
   const full=Math.min(h*(wide?.301:workshop?.175:portrait?.16:.208),w*(wide?.15:.378));
@@ -41,6 +42,14 @@ export function lenses(w,h,look,reversing,workshop=false,id='gt',fixed=false){
   if(!legacy)frames.push(['bird',bird],[video,feed]);
   else if(video==='back')frames.push(['back',[sx,sy,sw,sh]]);
   for(const side of [-1,1]){
+    if(work){
+      const ratio=tall?1.73:1.12;
+      const top=wide?Math.min(h*.29,short?67:112):Math.max(100,h*.202);
+      const width=Math.min(w*(wide?.106:.179),(base-top-12)/ratio,132);
+      const offset=wide?Math.min(w*(fixed?.178:.16),184):Math.max(10,w*.032);
+      frames.push([side<0?'left':'right',[side<0?offset:w-offset-width,top,width,width*ratio]]);
+      continue;
+    }
     if(fixed){
       const width=sideWidth;
       const offset=portrait?w*.029:Math.max(91,(w-mw-2*width)/2-Math.max(20,w*.056));
@@ -54,7 +63,7 @@ export function lenses(w,h,look,reversing,workshop=false,id='gt',fixed=false){
     const x=side<0?0:w-width;
     frames.push([side<0?'left':'right',[x-side*(w*.025+w*.143*facing),Math.min(base*(short?.62:.65),base-width*SIDE_HEIGHT-8),width,width*SIDE_HEIGHT]]);
   }
-  return {base,frames,sx,sy,sw,sh,wide,mount,legacy,video,fixed};
+  return {base,frames,sx,sy,sw,sh,wide,mount,legacy,video,fixed,work};
 }
 const ink='#101317',edge='#303338',chrome='#9da4ab';
 function path(c,color,...pts){
@@ -319,6 +328,8 @@ function moulding(c,scene,look){
 export class Cabin{
   constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d')}
   draw(scene,g,time){
+    if(scene.views.work)scene={w:scene.w,h:scene.h,views:scene.views,cam:scene.cam,
+      reduce:scene.reduce,custom:scene.views.work};
     const {w,h,views,custom}=scene,{frames,sh}=views,c=this.c;
     const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(1980000/(w*h)));
     const pw=Math.round(w*scale),ph=Math.round(h*scale);
@@ -332,6 +343,11 @@ export class Cabin{
     if(stable&&(this.speed!==speed||this.gear!==gear)){
       c.setTransform(pw/w,0,0,ph/h,0,0);gauges(c,scene,speed,gear);
     }
+    // Only the bezel needs repainting as the trailer swings. Keep the live
+    // bird's-eye video and the driver's forward view unobstructed.
+    const fold=g.car.trailer?Math.round(g.fit.fold*180/Math.PI):null;
+    if(stable&&fold!==null&&fold!==this.fold)this.hitch(views,fold,pw/w,ph/h);
+    this.fold=fold;
     this.gear=gear;this.speed=speed;
     if(stable&&(!custom.charm||scene.reduce))return;
     const len=clip(h*.104,36,84),x=mirror[0]+mirror[2]*.89,y=mirror[1]+mirror[3]+4;
@@ -345,6 +361,7 @@ export class Cabin{
       if(this.canvas.width!==pw||this.canvas.height!==ph){this.canvas.width=pw;this.canvas.height=ph}
       c.setTransform(pw/w,0,0,ph/h,0,0);c.clearRect(0,0,w,h);
       this.fascia(scene,look);gauges(c,scene,speed,gear);
+      if(fold!==null)this.hitch(views,fold,pw/w,ph/h);
       this.patch=null;
       if(custom.charm&&!scene.reduce&&look===(scene.cam.aim||0)){
         const canvas=this.tile??=document.createElement('canvas');
@@ -360,6 +377,15 @@ export class Cabin{
       pendant(c,x,y,len,custom.charm,ang);
     }
   }
+  hitch({sx,sy,sh},fold,x,y){
+    const c=this.c,w=sh*.65;
+    c.save();c.setTransform(x,0,0,y,0,0);
+    c.fillStyle='#12171e';c.fillRect(sx,sy-17,w,16);
+    c.font='bold 12px system-ui';c.textAlign='center';
+    c.fillStyle=fold>=52?'#ff866a':fold>=36?'#ffca76':'#a1f6df';
+    c.fillText(say('折角 ','Hitch ')+fold+'°',sx+w*.5,sy-5,w-2);
+    c.restore();
+  }
   fascia(scene,look){
     const {w,h,views,custom}=scene,{base,frames,sx,sy,sw,sh}=views,c=this.c;
     for(const s of [-1,1]){
@@ -373,6 +399,14 @@ export class Cabin{
     path(c,ink,0,0,w,0,w,h*.077,w*.84,h*.04,w*.16,h*.04,0,h*.077);
     moulding(c,scene,look);
     dashboard(c,scene);
+    if(views.work&&w-sx-sw>350){
+      const {accent}=interior(custom.model);
+      const info=({tractor:'4×2   ·   AIR',boxtruck:'4×2   ·   BOX',bus:'CITY   ·   EV',trike:'ECO   ·   3W'})[custom.model];
+      const x=sx+sw+(w-138-sx-sw)*.5;
+      rounded(c,x-sw*.15,base+h*.071,sw*.30,sh*.25,4,ink);
+      c.fillStyle=accent;c.font='bold '+Math.min(14,sh*.105)+'px monospace';c.textAlign='center';
+      c.fillText(info,x,base+h*.071+sh*.16);
+    }
     const [,mirror]=frames[0];
     c.fillStyle=ink;c.fillRect(mirror[0]+mirror[2]/2-7,0,14,mirror[1]+6);
     if(views.mount){
@@ -404,8 +438,14 @@ export class Cabin{
     }
     for(const [kind,[x,y,a,b]] of frames){
       const side=kind==='left'||kind==='right',center=kind==='mirror';
-      const r=side?b*(views.mount?.24:.37):center?Math.min(b*(views.legacy?.21:.36),16):4;
-      if(side&&!views.fixed){
+      const r=side?views.work?a*.125:b*(views.mount?.24:.37):center?Math.min(b*(views.legacy?.21:.36),16):4;
+      if(side&&views.work){
+        const anchor=kind==='left'?x-5:x+a+5;
+        for(const h of [.16,.81]){
+          c.fillStyle=ink;c.fillRect(kind==='left'?0:anchor,y+h*b,kind==='left'?anchor:w-anchor,6);
+          c.fillStyle='#586570';c.fillRect(kind==='left'?0:anchor,y+h*b,kind==='left'?anchor:w-anchor,1.6);
+        }
+      }else if(side&&!views.fixed){
         const u=kind==='left'?x+a*.72:x+a*.28;
         path(c,ink,u-8,y+b*.7,u+9,y+b*.7,u+23,base+6,u-24,base+6);
       }

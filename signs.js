@@ -1,3 +1,4 @@
+import {fleetPrint} from './livery.js';
 import {say} from './language.js';
 import {cars} from './vehicles.js';
 // A single glyph atlas for signs, number plates and decals. Each cell is 4:1.
@@ -32,7 +33,7 @@ export function atlas(route,plate,scale=1){
   if(plate)c.drawImage(plateTexture(plate),0,0);
   tile(48,text('早点铺','Sunny Deli'),'#8e4427');tile(49,text('便民超市','Mini Mart'),'#266650');
   tile(50,text('修车洗车','Auto Wash'),'#19497d');tile(51,text('兰州拉面','Noodle Bar'),'#ac3216');
-  tile(52,'L  I  N  G   G  T','#152328','#dde9ed',74);
+  tile(52,cars[0].name,'#152328','#dde9ed',74);
   tile(53,route.place.title,color,white,85);
   tile(54,route.place.line,'#1b2936','#ffdf9e',74);
   tile(55,text('就停五分钟','Back in 5'),'#fde4a1','#5f2418',91);
@@ -90,6 +91,7 @@ export function atlas(route,plate,scale=1){
   tile(45,'CITY  CLUB','#21344b','#ffe79e');
   tile(46,text('临时停车','Back in 5'),'#ffe1ac','#923314');
   printDistrict(c,route,tile,color);
+  fleetPrint(c,tile,route);
   return canvas;
 }
 export function sign(m,n,x,y,z,w,h,a=0){
@@ -119,9 +121,9 @@ function printDistrict(c,r,tile,accent){
     [textOf('1–6 厅  ↑','Screens 1–6 ↑'),ink,gold],[textOf('临时装卸区','Loading Only'),gold,ink],[textOf('严禁占道','Keep Clear'),red,pale],[textOf('车到请招手','Flag to Stop'),blue,pale],
     [textOf('沿江路  218','218 River Rd'),blue,pale],[textOf('候车区','Waiting Area'),blue,pale],[textOf('限停 3 分钟','3 Min Limit'),red,pale],[textOf('防洪通道','Flood Route'),blue,pale],
     [textOf('青山公园','Hill Park'),'#2a5940',pale],[textOf('门口请勿停车','No Parking'),red,pale],[textOf('小区慢行','Drive Slowly'),'#942117',pale],[textOf('梧桐路站','Maple St'),blue,pale],
-    ...cars.slice(0,12).map(v=>[v.name,ink,pale])
+
   ];
-  for(const [j,[title,bg,fg]] of tokens.entries())tile(64+j,title,bg,fg,j>=48?80:75);
+  for(const [j,[title,bg,fg]] of tokens.entries())tile(64+j,title,bg,fg,75);
   const services={plaza:65,food:96,cinema:100,fresh:82,aquarium:99,flats:81,repair:83,
     cargo:101,pipes:84,lift:74,tower:97,depot:88,garden:85,quay:87,market:92,block:110,station:111,store:86,express:106};
   tile(124,label,accent,pale,78);

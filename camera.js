@@ -11,13 +11,34 @@ export class Camera{
     this.rear=kind!=='bird'&&kind!=='front';
     const mirror=kind==='mirror',bird=kind==='bird';
     const {spec}=g;
-    const [x,z]=at(q,side*.937*spec.sx,(bird?0:side?-.69:mirror?.76:this.rear?2.166:-2.166)*spec.sz);
-    const a=q.a+(this.rear?Math.PI:0)-side*.22,s=sin(a),c=cos(a);
-    const angle=bird?Math.PI/2:side?.27:mirror?.119:.59,p=sin(angle),b=cos(angle);
-    this.eye=[x,bird?9.3:side?spec.eye-.157:mirror?spec.eye+.116:.82,z];
+    // The digital rear mirror and reversing camera follow the trailer,
+    // while both wing mirrors stay bolted to the tractor.
+    const work=!!spec.seat,tail=work&&this.rear&&!side?(q.trailer||q):q;
+    const [x,z]=work?at(tail,side*(spec.half+.135),bird?0:side?spec.seat[1]-.24:
+      this.rear?tail.spec.halfL+.025:-spec.halfL-.025):
+      at(q,side*.937*spec.sx,(bird?0:side?-.69:mirror?.76:this.rear?2.166:-2.166)*spec.sz);
+    const a=tail.a+(this.rear?Math.PI:0)-side*(work?.177:.22),s=sin(a),c=cos(a);
+    const angle=bird?Math.PI/2:side?(work?.39:.27):mirror?(work?.223:.119):work?.68:.59,p=sin(angle),b=cos(angle);
+    const rearHeight=q.trailer?2.71:spec.height*.81;
+    this.eye=[x,bird?9.3:work?(side?spec.eye:mirror?rearHeight:this.rear?rearHeight*.79:spec.eye*.58):
+      side?spec.eye-.157:mirror?spec.eye+.116:.82,z];
     this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
-    this.v=bird?.516:side?.385:mirror?.227:.745;this.u=this.v*w/h;
-    if(bird&&g.hint>0){
+    this.v=bird?.516:side?(work?spec.id==='trike'?.545:.691:.385):mirror?.227:.745;this.u=this.v*w/h;
+    if(bird&&work){
+      // Include the complete swept combination, even at full articulation.
+      let left=0,right=0,near=0,far=0;
+      const bodies=q.trailer?[q,q.trailer]:[q];
+      if(g.hint>0){bodies.push(g.route.bay);if(g.gate)bodies.push(g.gate)}
+      for(const body of bodies){
+        const size=body.spec||body;
+        const dx=body.x-q.x,dz=body.z-q.z,u=dx*c+dz*s,v=dz*c-dx*s;
+        const ca=abs(cos(body.a-a)),sa=abs(sin(body.a-a)),pad=body.spec?.5:.15;
+        const du=size.half*ca+size.halfL*sa+pad,dv=size.half*sa+size.halfL*ca+pad;
+        left=min(left,u-du);right=max(right,u+du);near=min(near,v-dv);far=max(far,v+dv);
+      }
+      const [cx,cz]=at(q,(left+right)/2,(near+far)/2);
+      this.eye=[cx,(q.trailer?3.32:spec.height)+max((right-left)*.57/this.u,(far-near)*.57/this.v,6),cz];
+    }else if(bird&&g.hint>0){
       // Expand the live overhead lens to include both bumpers and the goal,
       // even when it is behind a wall of cars in the driver's view.
       let left=0,right=0,near=0,far=0;
@@ -45,17 +66,17 @@ export class Camera{
       this.eye=[0,.678+max(0,g.spec.eye-1.18)*.58+distance*p,distance*b];
       this.projection();return;
     }
-    if(g.route.yard&&!this.preview&&!this.workshop){
+    if(g.route.yard&&!this.inside&&!this.preview&&!this.workshop){
       // Frame both bodies and the docking rails, even when folded.
-      const t=q.trailer||q,bay=g.route.bay;
+      const t=q.trailer||q,bay=g.target||g.route.bay;
       const a=this.top?0:t.a+wrap(q.a-t.a)*.26+(wide?.31:.14)+(this.jobOrbit||0),c=cos(a),s=sin(a);
       const tilt=(this.top?88:46)*RAD,p=sin(tilt),b=cos(tilt);
       this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
       this.offset=wide?.015:.123;this.v=.6;this.u=this.v*r;
-      const look=g.hint?.5:.34,target=[mix((q.x+t.x)/2,bay.x,look),.7,mix((q.z+t.z)/2,bay.z,look)];
+      const look=g.hint?.5:Math.min(.34,3.65/Math.max(1,hypot(bay.x-q.x,bay.z-q.z))),target=[mix((q.x+t.x)/2,bay.x,look),.7,mix((q.z+t.z)/2,bay.z,look)];
       let distance=q.trailer?(wide?13.6:16):Math.max(8.1,g.spec.length*1.48);
-      for(const body of [q,t,bay])for(const i of [-1,1])for(const j of [-1,1]){
-        const spec=body.spec||bay,[x,z]=at(body,i*spec.half,j*spec.halfL);
+      for(const body of g.hint&&g.gate?[q,t,bay,g.route.bay]:[q,t,bay])for(const i of [-1,1])for(const j of [-1,1]){
+        const spec=body.spec||body,[x,z]=at(body,i*spec.half,j*spec.halfL);
         for(const y of [0,body.spec?(q.spec.id==='trike'?1.6:3.28):0]){
           const v=sub([x,y,z],target);
           const up=dot(v,this.up),top=wide?.75:.71,bottom=wide?.72:.54;
@@ -85,10 +106,11 @@ export class Camera{
         this.v=.244;this.u=this.v*r;this.offset=0;
         this.eye=sub([q.x,.654+max(0,g.spec.eye-1.18)*.6,q.z],mul(this.front,max(6.66,2.85/this.u)*max(.91,g.spec.sz)/(this.zoom||1)));
       }else{
-        const [x,z]=at(q,(-.335+look*.106)*g.spec.sx,.095*g.spec.sz);
-        const a=q.a+look*1.17,s=sin(a),c=cos(a),p=.148,b=Math.sqrt(1-p*p);
+        const seat=g.spec.seat;
+        const [x,z]=seat?at(q,seat[0]+look*.106,seat[1]):at(q,(-.335+look*.106)*g.spec.sx,.095*g.spec.sz);
+        const a=q.a+look*1.17,s=sin(a),c=cos(a),p=seat?.224:.148,b=Math.sqrt(1-p*p);
         this.eye=[x,g.spec.eye,z];this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
-        this.u=clip(r*.662,.64,1.38);this.v=clip(this.u/r,.51,1.02);this.offset=.16;
+        this.u=clip(r*.662,.64,1.38);this.v=clip(this.u/r,.51,1.02);this.offset=seat?.115:.16;
       }
       this.initial=false;this.projection();return;
     }

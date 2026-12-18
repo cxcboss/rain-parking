@@ -6,7 +6,7 @@ import {loadGT,assembleGT} from './grandtour.js';
 import {atlas,plateTexture} from './signs.js';
 import {lenses,SIDE_HEIGHT} from './cabin.js';
 import * as shaders from './shaders.js';
-import {Mesh,rgb,bonnet,player,fitBody,fitWheel,touring,tyre,caliper,fixedCar,walker} from './mesh.js';
+import {Mesh,rgb,bonnet,player,fitBody,fitWheel,touring,tyre,caliper,fixedCar,walker,gaitLength} from './mesh.js';
 import {accessRoad,surroundings,overhead,furniture} from './district.js';
 import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
@@ -202,16 +202,22 @@ class Effects{
       this.stroke(from,to,.17,[...tint.slice(0,3),.28],.059);
       this.stroke(from,to,.063,tint,.06);
     }
-    if(g.index===0&&!g.ended){
+    if((g.index===0||g.route.yard&&g.gear===-1)&&!g.ended){
       const dir=g.gear||(g.route.setup?1:entry);
       const {spec}=g,z=-(dir*spec.halfL+spec.arm),w=spec.half;
       // Reuse the prediction on the rear display and when holding still.
-      const key=[spec.id,g.index,g.revision,q.x,q.z,q.a,g.steer,dir];
+      const key=[spec.id,g.index,g.revision,q.x,q.z,q.a,q.trailer?.a,g.steer,dir,Math.floor(g.ambient*6)];
       if(this.prediction&&key.every((k,i)=>k===this.prediction.key[i])){
         this.f.set(this.prediction.lines,this.n);this.n+=this.prediction.lines.length;
       }else{
         const offset=this.n;
-        const loc=(ds,s)=>at(arc(g.pose,ds*dir,g.steer,spec),s*w,z);
+        // Integrate from the kingpin, then sample the rear corners in
+        // trailer space. A bent semi backs in a different arc from its cab.
+        const trailer=q.trailer?.spec;
+        const loc=(d,s)=>{
+          const p=arc(g.pose,d*dir,g.steer,spec);
+          return trailer?at(centre(p,spec).trailer,s*trailer.half,trailer.halfL):at(p,s*w,z);
+        };
         for(let k=0;k<18;k++){
           const d=.149+k*.242,p=arc(g.pose,d*dir,g.steer,spec),gap=g.clear(centre(p,spec),g.steer).d;
           const fade=clip((4.27-d)/1.75,.28,1);
@@ -234,10 +240,6 @@ class Effects{
     // A patch can stay in the vertex buffer if it occupied the exact same
     // range last frame. Any change in hints, guide length or draw order moves
     // its offset and automatically invalidates that entry.
-    if(q.trailer){
-      const t=q.trailer;
-      this.shadow({...t,type:'box',width:2.29,length:9.65},0,.61);
-    }
     this.serial++;this.dirty=this.n;
     const night=g.route.light==='night';
     for(const o of g.traffic){
@@ -331,25 +333,22 @@ export class Scene{
     // atlas always follow the current draft.
     let built=this.custom;
     if(this.hero&&built.model!==custom.model){
-      const {hero,hood,glass,tyres,calipers,spec}=this;
+      const {hero,hood,tyres,calipers,spec}=this;
       const spare=this.spare;
-      this.spare={built,meshes:{hero,hood,glass,tyres,calipers,spec}};
+      this.spare={built,meshes:{hero,hood,tyres,calipers,spec}};
       if(spare?.built.model===custom.model){
         Object.assign(this,spare.meshes);built=spare.built;
       }else{
         if(spare){
           const m=spare.meshes;
-          for(const part of [m.hero,m.hood,m.glass,...m.tyres,...m.calipers])this.dispose(part);
+          for(const part of [m.hero,m.hood,...m.tyres,...m.calipers])this.dispose(part);
         }
-        this.hero=this.hood=this.glass=this.tyres=this.calipers=null;
+        this.hero=this.hood=this.tyres=this.calipers=null;
       }
     }
     if(!this.hero||built.model!==custom.model||built.kit!==custom.kit||built.sticker!==custom.sticker){
       this.spec=vehicle(custom.model);
       const gt=this.spec.id==='gt'?this.gt&&assembleGT(this.gt,custom):touring(this.spec,custom);
-      this.dispose(this.glass);
-      const glass=gt&&(gt.glass||this.gt.glass);
-      this.glass=glass&&mountedCar(gl,glass,this.spec);
       this.dispose(this.hero);this.hero=mountedCar(gl,gt?gt.body:player(custom),this.spec);
       this.dispose(this.hood);this.hood=upload(gl,gt?gt.hood:fitBody(bonnet(custom.paint,custom.sticker),this.spec));
     }
@@ -420,7 +419,7 @@ export class Scene{
       batch=new Mesh();ranges=[];
     };
     for(const [j,o] of route.parked.entries()){
-      const body=fixedCar(o);
+      const body=o.work?route.parkedRig(route.spec,o.color):fixedCar(o);
       if(route.site==='lift'&&j<3)this.pool.set(o.plate,upload(gl,body));
       if(batch.data.length+body.data.length>65535*12)flush();
       const start=batch.index.length;
@@ -429,12 +428,17 @@ export class Scene{
       }
       batch.join(body,o.x,0,o.z,o.a);
       const c=abs(cos(o.a)),s=abs(sin(o.a));
-      ranges.push({x:o.x,z:o.z,w:(o.width*c+o.length*s)*.5+.02,l:(o.length*c+o.width*s)*.5+.02,start,end:batch.index.length});
+      ranges.push({x:o.x,z:o.z,y:o.work?1.69:1.08,h:o.work?1.73:1.08,w:(o.width*c+o.length*s)*.5+.02,l:(o.length*c+o.width*s)*.5+.02,start,end:batch.index.length});
     }
     flush();
     for(const o of traffic)if(o.type)this.pool.set(o.plate,upload(gl,fixedCar(o)));
-    for(const m of [this.props,this.deck,this.roof,this.fittings,this.approach])this.dispose(m);
+    for(const m of [this.props,this.deck,this.roof,this.fittings,this.approach,this.awning])this.dispose(m);
     const scenery=m=>spatial(gl,m,(this.multi?96:336)*3);
+    this.awning=null;
+    if(route.cover){
+      const roof=new Mesh();route.cover.build(roof,route);
+      this.awning=upload(gl,roof);
+    }
     this.approach=route.lane?scenery(accessRoad(route)):null;
     this.fittings=scenery(streetscape(route));
     this.props=scenery(furniture(route));this.deck=scenery(surroundings(route));this.roof=scenery(overhead(route));
@@ -513,11 +517,22 @@ export class Scene{
     scalar(gl,p,'reverse',g.gear===-1?1:0);scalar(gl,p,'brake',g.brake?1:0);
     if(p.last.frame!==this.frames){
       gl.uniform4f(p.car,q.x,q.z,cos(q.a),sin(q.a));
+      const t=q.trailer;
+      if(t)gl.uniform4f(p.tow,t.x,t.z,cos(t.a),sin(t.a));
+      else gl.uniform4f(p.tow,0,0,0,0);
+      if(p.bodySize){
+        const b=g.route.bay,roof=g.route.cover;
+        gl.uniform4f(p.bodySize,g.spec.half,g.spec.halfL,g.spec.height||1.6,t?1:0);
+        gl.uniform4f(p.focus,b.x,b.z,cos(b.a),sin(b.a));
+        gl.uniform4f(p.focusSize,b.half,b.halfL,.18,roof?roof.length/2:0);
+        if(roof&&!cam.preview)gl.uniform4f(p.awning,roof.x,roof.z,roof.width/2,roof.height-.29);
+        else gl.uniform4f(p.awning,0,0,0,0);
+      }
       p.last.frame=this.frames;
     }
-    if(p.last.spec!==this.spec){
-      gl.uniform2f(p.bodyScale,this.spec.sx,this.spec.sz);
-      p.last.spec=this.spec;
+    if(p.last.spec!==g.spec){
+      gl.uniform2f(p.bodyScale,g.spec.sx,g.spec.sz);
+      p.last.spec=g.spec;
     }
     // Lighting and surface constants are shared by the windshield, every
     // mirror, front/rear camera and the overhead lens. The studio differs.
@@ -568,6 +583,7 @@ export class Scene{
       scalar(gl,p,'cut',0);scalar(gl,p,'finish',0);scalar(gl,p,'useProbe',0);
       for(const batch of this.parked)this.visible(batch,cam,false);
       this.mesh(this.props);this.mesh(this.deck);this.mesh(this.fittings);if(this.approach)this.mesh(this.approach);
+      if(this.awning)this.mesh(this.awning);
       if(this.roof.n)this.mesh(this.roof);
       this.endMesh();
       gl.copyTexSubImage2D(first+i,0,0,0,0,0,size,size);
@@ -604,7 +620,10 @@ export class Scene{
     const {spec}=route,gl=this.gl,p=this.solid;
     this.portraits??=new Map();
     let pixels=this.portraits.get(spec);
-    const w=480,h=232,ctx=canvas.getContext('2d');
+    // Supersample the one-off preview so the print, hubs and roof lines
+    // remain readable when CSS scales the card down on narrow screens.
+    const factor=this.maxSurface>=960?2:1;
+    const w=480*factor,h=232*factor,ctx=canvas.getContext('2d');
     if(!ctx||gl.isContextLost())return;
     if(!pixels){
       const rig=this.loadRig(route),cam=new Camera(),a=spec===tractor?-2.16:-2.29;
@@ -660,10 +679,13 @@ export class Scene{
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.common(p,g,cam);
     scalar(gl,p,'useProbe',Number(!cam.preview));
-    scalar(gl,p,'showroom',Number(!!cam.preview));scalar(gl,p,'pass',reflected?-1:1);scalar(gl,p,'cut',0);scalar(gl,p,'finish',this.custom.finish||0);
+    scalar(gl,p,'showroom',Number(!!cam.preview));scalar(gl,p,'pass',reflected?-1:1);scalar(gl,p,'cut',0);scalar(gl,p,'finish',g.route.yard?0:this.custom.finish||0);
     const special=g.route.yard&&!cam.preview&&!cam.workshop;
-    if(special)this.drawRig(g,this.rig);
-    else if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
+    if(special){
+      // The windshield and bumper lenses sit on the body. Only the
+      // two side mirrors and the overhead view can see our own rig.
+      if(!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind)))this.drawRig(g,this.rig);
+    }else if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
     if(!special&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,model(q.x,0,q.z,q.a),cam.kind);
       const {front,arm,track,rearTrack,wheelScale}=this.spec;
@@ -676,15 +698,13 @@ export class Scene{
       }
     }
     if(cam.home)this.mesh(this.showroom);
-    if(this.glass&&!special&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
-      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-      this.mesh(this.glass,model(q.x,0,q.z,q.a),cam.kind);
-      gl.disable(gl.BLEND);
-    }
     if(cam.preview){this.endMesh();return}
-    // Occlusion cuts apply only to structures. Keep vehicles and people intact.
+    // A parked vehicle can block a low chase camera too. Pedestrians
+    // remain fully visible, including when they step close to the rig.
     scalar(gl,p,'finish',0);
+    scalar(gl,p,'cut',cam.eye[1]>3?1:0);
     for(const batch of this.parked)this.visible(batch,cam,reflected);
+    scalar(gl,p,'cut',0);
     const y=reflected?-1.08:1.08;
     g.traffic.forEach((o,i)=>{
       if(o.type){
@@ -700,7 +720,9 @@ export class Scene{
       }
       const wheels=o.role&&o.role!=='foot'&&o.role!=='runner',run=o.walking&&(o.runs||o.role==='runner');
       if(!cam.sees(o.x,o.z,wheels?1.2:.55,wheels?1.2:.55,y))return;
-      const frame=wheels?Math.floor(o.path*5)%8:o.gesture??(o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*(run?5:8))%12:0);
+      const distance=o.steps??o.path;
+      const phase=(distance/gaitLength(run)+(o.phase||0))%1;
+      const frame=wheels?Math.floor(distance*5)%8:o.gesture??(o.wait&&o.response==='phone'?-1:o.walking?(Math.floor(phase*24)+.5)/2:0);
       const v=run?4:o.variant,key=wheels?o.role+frame:run?320+frame:v*32+frame;
       if(!this.people.has(key)){
         // Uploading an element buffer changes the active VAO's binding.
@@ -713,6 +735,7 @@ export class Scene{
     this.visible(this.props,cam,reflected);this.visible(this.deck,cam,reflected);
     this.visible(this.fittings,cam,reflected);
     if(this.approach)this.visible(this.approach,cam,reflected);
+    if(this.awning&&cam.eye[1]<=g.route.cover.height)this.mesh(this.awning);
     if(cam.eye[1]<3.4&&this.roof.n){
       this.visible(this.roof,cam,reflected);
       if(g.route.site==='lift')for(const [j,o] of g.route.parked.slice(0,3).entries()){
@@ -754,7 +777,7 @@ export class Scene{
     if(cam.preview||g.route.site==='mall')this.geometry(g,true);
     if(cam.inside){
       this.birdPin=null;
-      this.views=lenses(this.w,this.h,cam.look||0,cam.feed==='auto'?g.gear<0:cam.feed==='back',cam.workshop,this.spec.id,this.touch);
+      this.views=lenses(this.w,this.h,cam.look||0,cam.feed==='auto'?g.gear<0:cam.feed==='back',cam.workshop,g.spec.id,this.touch);
       // Only the windshield is visible above the opaque dash. All live video
       // cut-outs get their own full resolution passes immediately afterwards.
       this.lower=max(0,Math.floor(this.H*(1-this.views.base/this.h))-3);
@@ -824,6 +847,16 @@ export class Scene{
     const extended=cam.preview||g.route.street||g.route.lane;
     gl.bindBuffer(gl.ARRAY_BUFFER,extended?g.route.lane&&!cam.preview?this.driveBase:this.studioBase:this.base);attrib(gl,p.xz,2,2,0);
     gl.drawArrays(gl.TRIANGLES,0,extended?6:this.verts);freeAttrs(gl,1);
+    if(!cam.preview&&this.awning&&cam.eye[1]>g.route.cover.height){
+      // Draw the whole overhead sheet after the ground. Its colour fades
+      // evenly, while solid posts and the shadow remain on the road.
+      const solid=this.solid;
+      gl.useProgram(solid.prog);scalar(gl,solid,'cut',0);
+      scalar(gl,solid,'opacity',cam.top||cam.kind==='bird'?.058:.123);
+      gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      this.mesh(this.awning);this.endMesh();
+      gl.disable(gl.BLEND);gl.depthMask(true);scalar(gl,solid,'opacity',1);
+    }
     if(cam.preview||cam.inset&&!['front','back','bird'].includes(cam.kind))return;
     const fx=this.effect;
     gl.useProgram(fx.prog);gl.uniformMatrix4fv(fx.vp,false,cam.matrix);

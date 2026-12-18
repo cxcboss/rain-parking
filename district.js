@@ -49,11 +49,13 @@ function pier(x,z,i,route){
 // Every solid below uses the same position, angle and footprint as the solver.
 export function furniture(route){
   const m=new Mesh();
-  if(!route.place.indoor)for(const side of [-1,1])sidewalk(m,route,side,side===1?5.98:(route.place.front??LOT.front)-.15);
+  if(route.cover)route.cover.build(m,route,true);
+  if(!route.place.indoor&&!route.industrial)for(const side of [-1,1])sidewalk(m,route,side,side===1?5.98:(route.place.front??LOT.front)-.15);
   for(const [x,z] of route.cones)barricade(m,x,z);
   for(const o of route.fixtures){
     const {width:w,length:l,kind}=o;
     const b=new Mesh(),long=l>w,len=long?l:w,depth=long?w:l;
+    if(o.upright)continue;
     if(o.feature){island(m,o,route);continue}
     if(kind==='cart'){trolley(b);m.join(b,o.x,0,o.z,o.a);continue}
     if(kind==='pole'){
@@ -153,6 +155,7 @@ function outdoors(m,r){
       for(let k=-2;k<=2;k++)m.block(0,.123,z+s*(.647+.069*k),74,.01,.048,0xc39b55);
       for(let j=-11;j<=11;j++)m.block(j,.121,z+1.71*s,.013,.002,3.093,0x756c63);
     }
+    if(r.industrial){r.industrial(m,r,z,s);continue}
     if(r.venue){
       m.join(panorama(r,s),0,0,z+s*3.17,s>0?PI:0);
       if(!curb&&!r.through)m.block(11.68*s,.17,-3.5,.36,.34,19.5,trim);

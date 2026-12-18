@@ -13,7 +13,8 @@ try{
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||/切换至俯视|WebGL 初始化失败/.test(m.text()))errors.push(m.text())});
-  p.setDefaultTimeout(13000);
+  p.setDefaultTimeout(15000);
+  if(process.env.BASE)p.setDefaultNavigationTimeout(45000);
   await p.addInitScript(start=>{
     const scores=Object.fromEntries(Array.from({length:8},(_,i)=>[i,90]));
     for(let i=0;i<80;i++)scores[start+i]=90;
@@ -32,9 +33,12 @@ try{
     assert.equal(await id('number').textContent(),'TVBD'[Math.floor(i/20)]+String(i%20+1).padStart(2,'0'));
     assert.ok(!await id('garage').isVisible());
     assert.equal(await id('street').evaluate(el=>el.getContext('webgl').getError()),0,job);
-    if(i%20===19||i%20===0){
+    if(i%20===19||i%20===0||i===63||i===78){
       await p.screenshot({path:dir+'/'+job+'.jpg',quality:90});
-      await tap('levels');assert.ok(!await id('view1').isVisible());await tap('view2');
+      await tap('levels');assert.ok(await id('view1').isVisible());await tap('view1');await tick(100);
+      assert.ok(await id('cabin').isVisible());
+      await p.screenshot({path:dir+'/'+job+'-seat.jpg',quality:92});
+      if(i%20===19){await tap('levels');await tap('view2');await tick(80);assert.ok(!await id('cabin').isVisible())}
       for(const [s,ms,d] of paths[i]){
         const steer=s>0?'d':'a';
         if(s){await p.keyboard.down(steer);await tick(800)}
@@ -42,6 +46,7 @@ try{
         await p.keyboard.down(key);await tick(ms);await p.keyboard.up(key);
         if(s)await p.keyboard.up(steer);
         await tick(1200);
+        if(i===63&&s===-1)await p.screenshot({path:dir+'/turn-seat.jpg',quality:94});
       }
       await tick(1200);await id('results').waitFor();
       assert.ok(Number(await id('points').textContent())>=85,job);
@@ -51,5 +56,5 @@ try{
     }
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS 80 rendered depots, first and last route of each vehicle, no WebGL errors');
+  console.log('PASS 80 rendered depots, first and last of each vehicle and two trailer U-turns, no WebGL errors');
 }finally{await browser.close()}

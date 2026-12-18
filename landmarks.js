@@ -150,7 +150,28 @@ export function island(m,o,route){
     for(let i=0;i<n;i++)cycle(prop,w*((i+.5)/n-.5),front-1.08,[0xf8c126,0x129d9f,0x2a8cdc][i%3]);
     prop.block(0,1.11,-front+.2,w,2.22,.18,0x5c6b67);
     sign(prop,60,0,1.74,-front+.305,w*.92,.41);
-  }else if(feature==='stall')stall(prop,w,l,+route.number+(o.z>0?1:0));
+  }else if(feature==='stall')stall(prop,w,l,o.variant??(+route.number+(o.z>0?1:0)));
+  else if(feature==='bus'){
+    const d=Math.min(2.4,l),back=-d*.5+.16;
+    // Glazed shelter, timetable, seats and a two-sided destination board.
+    prop.block(0,2.59,0,w,.156,d,0x167275,M.TRIM);
+    for(let i=0;i<7;i++)prop.block(w*(i-3)*.14,2.676,0,.044,.03,d,metal);
+    for(const s of [-1,1]){
+      prop.block(s*w*.427,1.28,back,.12,2.56,.151,metal,M.TRIM);
+      prop.block(s*w*.427,1.28,d*.32,.082,2.56,.084,metal,M.TRIM);
+      sign(prop,117,0,2.363,s*(d/2-.031),w*.78,.34,s>0?0:Math.PI);
+      prop.block(0,2.365,s*(d/2-.091),w*.8,.378,.09,black);
+    }
+    prop.block(0,1.411,back,w*.823,1.882,.083,0x416975,M.GLASS);
+    sign(prop,104,0,1.495,back+.066,w*.72,.87);
+    sign(prop,114,0,1.451,back-.068,w*.72,.922,Math.PI);
+    const seats=Math.max(1,Math.floor(w/.77));
+    for(let j=0;j<seats;j++){
+      const x=w*((j+.5)/seats-.5)*.81;
+      prop.block(x,.452,.019,.517,.122,.48,0xe08e47);
+      prop.block(x,.231,.019,.119,.447,.196,metal);
+    }
+  }
   else if(feature==='cargo'||feature==='repair')packed(prop,w,l,feature==='repair');
   else if(feature==='quay'){
     for(let j=-1;j<=1;j++){

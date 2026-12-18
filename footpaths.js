@@ -5,6 +5,11 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 
 function destination(g,o){
   const random=g.random,side=sign(o.toX)||sign(o.x)||1;
+  if(g.route.through&&abs(o.x)>6.5&&!o.verge){
+    // Walk along the near kerb instead of repeatedly re-entering a through lane.
+    const x=side*(abs(o.x)>8.45?7.89+random()*.45:9.03+random()*.61);
+    return {x,z:o.z< -4?-6.85-random()*.28:-1.09-random()*.6};
+  }
   if(o.verge)return {x:side*(abs(o.x)>8.5?7.49+random()*.44:9.3+random()*.63),z:o.sz-random()*.39};
   if(o.crossing){
     const sign=o.x>0?1:-1;
@@ -61,7 +66,7 @@ function detour(g,o,goal,blocks){
     for(const n of [k+1,k-1,k+N,k-N]){
       if(n<0||n>=prev.length||prev[n]!==-1||abs(n%N-k%N)>1)continue;
       const b=point(n);
-      if(abs(b.x)>10.19||b.z<(g.route.lane?g.route.place.front+.5:-12.3)||b.z>5.3||!clear(a,b,blocks))continue;
+      if(abs(b.x)>(g.route.yard?11.04:10.19)||b.z<(g.route.lane?g.route.place.front+.5:-12.3)||b.z>5.3||!clear(a,b,blocks))continue;
       prev[n]=k;queue[tail++]=n;
     }
   }
@@ -76,14 +81,13 @@ function detour(g,o,goal,blocks){
 }
 
 export function planWalk(g,o,blocked){
-  const q=g.car;
-  const blocks=g.obstacles.filter(p=>p!==o.b);
-  blocks.push({x:q.x,z:q.z,hw:1.19,hl:2.45,c:cos(q.a),s:sin(q.a)});
+  o.exploring=true;o.bypassing=false;
+  const blocks=obstacles(g,o);
   const goal=blocked&&distance(o,o.goal)>1.1?o.goal:destination(g,o);
   // Avoid a detour back across the active manoeuvre just to get around a
   // briefly blocked footpath. The next leg can use the cleared space again.
   if(o.x*goal.x>0){
-    const keep=min(abs(o.x)-.54,abs(goal.x)-.54,g.route.uturn?3.02:6.83);
+    const keep=min(abs(o.x)-.54,abs(goal.x)-.54,g.route.uturn?3.02:g.route.through?7.28:6.83);
     if(keep>.3)blocks.push({x:0,z:-4,hw:keep,hl:11,c:1,s:0});
   }
   o.goal=goal;
@@ -92,4 +96,68 @@ export function planWalk(g,o,blocked){
   o.speed=o.stride*(.83+g.random()*.38);
   // A short glance at a destination, never a permanent stop at the end.
   o.pause=o.waypoints.length?(blocked?0:g.random()*.32):.55;
+}
+
+// Plan against the real cab and trailer at the time of the decision. Leave
+// slightly more space at the end moving towards the pedestrian.
+function vehicleBox(q,speed){
+  const s=sin(q.a),c=cos(q.a),advance=speed*.3;
+  return {x:q.x+s*advance,z:q.z-c*advance,c,s,hw:q.spec.half+.055,hl:q.spec.halfL+.065+abs(advance)};
+}
+function obstacles(g,o){
+  const blocks=g.obstacles.filter(p=>p!==o.b);
+  blocks.push(vehicleBox(g.car,g.speed));
+  if(g.car.trailer)blocks.push(vehicleBox(g.car.trailer,g.speed));
+  return blocks;
+}
+
+// Try both ends before running a local search. Test every connecting
+// segment against people, columns, parked vehicles and the other body.
+function around(o,goal,blocks,bodies){
+  let best=null,cost=Infinity;
+  for(const p of bodies)for(const d of [-1,1]){
+    const edge=s=>({x:p.x+s*p.c*(p.hw+.52)-d*p.s*(p.hl+.54),z:p.z+s*p.s*(p.hw+.52)+d*p.c*(p.hl+.54)});
+    const a=edge(-1),b=edge(1);
+    for(const steps of [[a],[b],[a,b],[b,a]]){
+      let prev=o,price=0;
+      for(const v of [...steps,goal]){
+        if(!clear(prev,v,blocks)){price=Infinity;break}
+        price+=distance(prev,v);prev=v;
+      }
+      if(price<cost){best=[...steps,goal];cost=price}
+    }
+  }
+  return best;
+}
+
+// Changes of direction cost time. A nearby moving car does not cause
+// an instant dodge, and moving into a pedestrian can still cause a hit.
+export function watchRoad(g,o,dt){
+  o.scan-=dt;
+  if(o.scan>0||!o.waypoints.length)return;
+  const step=.103;
+  o.scan=step;
+  const aim=o.waypoints[0],len=distance(o,aim),ratio=min(1,(.87+o.speed*.94)/max(.001,len));
+  const probe={x:o.x+(aim.x-o.x)*ratio,z:o.z+(aim.z-o.z)*ratio};
+  const bodies=[vehicleBox(g.car,g.speed)];
+  if(g.car.trailer)bodies.push(vehicleBox(g.car.trailer,g.speed));
+  const blocked=o.blockedFor>.32;
+  if(!blocked&&clear(o,probe,bodies)){
+    o.risk=0;
+    if(o.bypassing&&o.waypoints.length>1&&clear(o,o.goal,obstacles(g,o))){
+      o.waypoints=[o.goal];o.bypassing=false;
+    }
+    return;
+  }
+  o.risk+=step;
+  if(o.risk<o.lag&&o.blockedFor<o.lag)return;
+  if(o.roam||o.exploring){planWalk(g,o,true);o.risk=0;return}
+  const blocks=obstacles(g,o),goal=o.goal;
+  const path=clear(o,goal,blocks)?[goal]:around(o,goal,blocks,bodies)||detour(g,o,goal,blocks);
+  if(path.length){
+    const end=path.at(-1);
+    if(end!==goal&&clear(end,goal,blocks))path.push(goal);
+    o.waypoints=path;o.bypassing=true;
+  }
+  o.risk=0;o.blockedFor=0;o.scan=.23;
 }

@@ -1,6 +1,10 @@
 // Factory materials, illumination, instrument layout, rim, spokes, hub,
-// switch position and passenger vent. Work vehicles use external views.
+// switch position and passenger vent. Commercial cabs have independent dash finishes.
 const designs={
+  tractor:['#5b5651','#24292e','#51ebd8','four','round',4,'shield',82,'bolt'],
+  boxtruck:['#455262','#24292d','#78ceff','twin','round',4,'square',79,'square'],
+  bus:    ['#365452','#202629','#7cf4ca','wide','round',3,'circle',79,'slats'],
+  trike:  ['#26584c','#252a2e','#ffd274','pod','round',2,'circle',86,'jet'],
   sedan: ['#948071','#212327','#9bd6ff','twin','round',3,'shield',82,'slats'],
   mini:  ['#ffc58b','#493c34','#ffe493','pod','round',2,'circle',92,'jet'],
   gt:    ['#985f41','#191f24','#ff9e53','strip','flat',3,'circle',81,'blade'],
@@ -24,6 +28,10 @@ export function interior(id){
   const [trim,wheel,accent,cluster,shape,spokes,hub,y,vent]=designs[id]||designs.sedan;
   return {trim,wheel,accent,cluster,shape,spokes,hub,y,vent};
 }
+export const workTrim=Object.fromEntries(['tractor','boxtruck','bus','trike'].map(model=>{
+  const {trim,wheel}=interior(model);
+  return [model,{model,trim,wheel,wrap:0,light:0,charm:0,inlay:0}];
+}));
 const rims={
   round:'M90 14a76 76 0 1 1 0 152a76 76 0 1 1 0-152Z',
   flat:'M90 14a76 76 0 0 1 55 128Q134 155 120 155H60Q46 155 35 142A76 76 0 0 1 90 14Z',

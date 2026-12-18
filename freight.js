@@ -6,6 +6,7 @@ import {vehicle} from './vehicles.js';
 export const tractor={
   ...vehicle('pickup'),id:'tractor',name:say('港区短挂','Port tractor'),square:true,
   width:2.16,length:4.7,half:1.08,halfL:2.35,front:1.56,arm:1.48,base:3.04,
+  seat:[-.46,-1.54],eye:2.025,height:3.13,
   track:.87,rearTrack:.88,maxSteer:.65,tyreWidth:1.25,wheelScale:1.23,
   sx:2.16/1.886,sz:4.7/4.402,accel:.94,forward:2.24,reverse:1.19,braking:.87
 };
@@ -17,6 +18,8 @@ export const foldLimit=58*Math.PI/180;
 
 function special(id,name,width,length,base,arm,lock,forward,reverse,accel,scale){
   return {...vehicle('pickup'),id,name,square:true,width,length,half:width/2,halfL:length/2,
+    seat:({trike:[0,-.706],boxtruck:[-.392,-1.89],bus:[-.557,-3.69]})[id],
+    eye:({trike:1.231,boxtruck:1.724,bus:1.843})[id],height:({trike:1.61,boxtruck:2.86,bus:2.75})[id],
     sx:width/1.886,sz:length/4.402,base,arm,front:base-arm,track:id==='trike'?0:width/2-.21,
     rearTrack:width/2-.2,maxSteer:lock,forward,reverse,accel,braking:.96,wheelScale:scale,tyreWidth:scale};
 }
