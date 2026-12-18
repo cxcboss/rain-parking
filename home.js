@@ -4,9 +4,11 @@ import {button,icon,el} from './controls.js';
 
 // The title screen shares the running car, save slots and settings. Only
 // explicit navigation changes the active level. Visiting the garage is safe.
-export function homeMenu({launch,levels,garage,volume,rotate}){
-  const play=button('mainMenu','play',say('开始游戏','Play'),icon('play')+'<span id="playLabel"></span>','primary',launch);
-  const pick=button('mainMenu','pick',say('选择关卡','Levels'),icon('levels')+say('选择关卡','Levels'),'secondary',levels);
+export function homeMenu({launch,levels,special,garage,volume,rotate}){
+  const mode=say('小车闯关','Campaign'),jobs=say('特殊关卡','Special');
+  const play=button('mainMenu','play',mode,icon('play')+mode+'<small id="playLabel"></small>','primary',launch);
+  const work=button('mainMenu','special',jobs,icon('truck')+jobs+'<small id="jobCount"></small>','secondary',special);
+  const pick=button('mainMenu','pick',say('小车选关','Levels'),icon('levels')+say('小车选关','Levels'),'secondary',levels);
   const car=button('mainMenu','customize',say('我的车库','Garage'),icon('shop')+say('我的车库','Garage'),'secondary',garage);
   const audio=button('homeTools','music',say('静音','Mute'),icon('sound'),'ghost',volume);
   const screen=host?null:button('homeTools','expand',say('全屏','Fullscreen'),icon('expand'),'ghost',async()=>{
@@ -32,11 +34,13 @@ export function homeMenu({launch,levels,garage,volume,rotate}){
     drag.x=point(e).clientX;
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
-  const menu=[play,pick,car];
+  const menu=[play,work,pick,car];
   return {
-    show(route,count,plate,muted,started,total){
+    show(route,count,plate,muted,started,total,completed){
       const label=started?say('继续游戏','Resume'):count?say('继续挑战','Continue'):say('开始游戏','Play');
-      el('playLabel').textContent=label;play.setAttribute('aria-label',label);
+      el('playLabel').textContent=label;play.setAttribute('aria-label',mode+' · '+label);
+      el('jobCount').textContent=completed;
+      work.setAttribute('aria-label',jobs+' · '+completed);
       el('wins').textContent=count;el('total').textContent='/ '+total;
       el('homeNumber').textContent=level(route.number);
       el('homePlace').textContent=route.place.label;
@@ -55,7 +59,7 @@ export function homeMenu({launch,levels,garage,volume,rotate}){
         if(document.activeElement?.matches?.('#home button'))return;
         play.click();
       }else{
-        const key={KeyL:pick,KeyG:car,KeyM:audio,KeyF:screen}[e.code];
+        const key={KeyJ:work,KeyL:pick,KeyG:car,KeyM:audio,KeyF:screen}[e.code];
         if(!key||key.hidden)return;
         key.click();
       }

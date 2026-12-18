@@ -2,10 +2,11 @@ import {say} from './language.js';
 import {point,rect} from './display.js';
 import {abs,clip,max} from './lot.js';
 export const el=id=>document.getElementById(id);
-const shortcuts={play:'Enter',rush:'B',pick:'L',customize:'G',music:'M',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
+const shortcuts={play:'Enter',special:'J',rush:'B',pick:'L',customize:'G',music:'M',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
   feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',
   listen:'H',repeat:'R',left:'A',right:'D',cancelShop:'Esc',backMenu:'Esc',before:'←',after:'→'};
 const icons={
+  truck:'<path d="M2 6h12v11H8m-4 0H2V6zM14 9h4l4 5v3h-2m-4 0h-2"/><circle cx="6" cy="17" r="2.3"/><circle cx="18" cy="17" r="2.3"/><path d="M15 13h6"/>',
   rotate:'<rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-38 12 12)"/><path d="M13 2h2a7 7 0 0 1 7 7m-3-2 3 2 1-3M11 22H9a7 7 0 0 1-7-7m3 2-3-2-1 3"/>',
   settings:'<path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
   undo:'<path d="M4 5v6h6M4 11l3-3c4-4 13-2 13 5 0 4-3 7-8 7"/>',

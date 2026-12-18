@@ -51,8 +51,31 @@ try{
   await page.waitForTimeout(1350);await press('Enter');await id('controls').waitFor();
   assert.equal(await id('cabin').isVisible(),true);
   assert.equal(await id('seconds').textContent(),seconds);
+  await press('Escape');await click('homeLink');
+  const saved=await id('seconds').textContent();
+  await press('j');await id('job81').waitFor();
+  assert.equal(await page.locator('.stage:visible, #sites:visible').count(),0);
+  for(const [i,n] of [81,101,121,141].entries()){
+    await click('fleet'+i);
+    assert.equal(await page.locator('.job:visible').count(),20);
+    assert.equal(await page.locator('.job:visible:enabled').count(),1);
+    assert.ok(await id('job'+n).isEnabled());
+    assert.ok(await id('fleetArt').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(n=>n)));
+  }
+  await click('job141');await id('controls').waitFor();
+  assert.equal(await id('number').textContent(),'D01');
+  await page.mouse.move(640,330);await page.mouse.down();await page.mouse.move(805,330,{steps:4});await page.mouse.up();
+  await press('h');await page.waitForTimeout(1250);await press('Escape');await click('homeLink');
+  const jobTime=await id('seconds').textContent();
+  assert.equal(await id('homeNumber').textContent(),'第 01 关');
+  await click('play');assert.equal(await id('seconds').textContent(),saved);
+  assert.ok(await id('cabin').isVisible());
+  await press('Escape');await click('homeLink');await click('special');
+  assert.match(await id('job141').textContent(),/继续/);
+  await click('job141');assert.equal(await id('seconds').textContent(),jobTime);
+  assert.equal(await id('number').textContent(),'D01');
   await page.reload();await id('home').waitFor();
   assert.equal(await id('homePlate').textContent(),'粤B·96528');
   assert.deepEqual(errors,[]);
-  console.log('PASS title, 10 viewports, shortcuts, garage, resume, reload');
+  console.log('PASS title, 10 viewports, shortcuts, garage, daily and special resume, reload');
 }finally{await browser.close()}

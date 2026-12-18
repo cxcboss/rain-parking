@@ -26,7 +26,7 @@ try{
   await p.goto(process.env.BASE||'http://127.0.0.1:8719/');
   await p.waitForSelector('#game[aria-busy=false]');
   await p.locator('#play').click();
-  assert.equal(await p.locator('.stage').count(),80);
+  assert.equal(await p.locator('.stage').count(),100);
   for(const [k,label] of Object.entries({wheel:'A D',forward:'W',reverse:'S',brake:'Space',horn:'H',locate:'F',camera:'C',garage:'G',volume:'M',restart:'R',levels:'Esc'})){
     assert.equal(await id(k).evaluate(el=>getComputedStyle(el,'::after').content),JSON.stringify(label));
   }

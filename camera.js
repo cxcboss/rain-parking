@@ -20,9 +20,14 @@ export class Camera{
     if(bird&&g.hint>0){
       // Expand the live overhead lens to include both bumpers and the goal,
       // even when it is behind a wall of cars in the driver's view.
-      const b=g.route.bay,dx=b.x-q.x,dz=b.z-q.z;
-      const required=max((abs(dx*c+dz*s)*.5+3.12)/this.u,(abs(dz*c-dx*s)*.5+3.12)/this.v);
-      this.eye=[(q.x+b.x)*.5,max(this.eye[1],required),(q.z+b.z)*.5];
+      let left=0,right=0,near=0,far=0;
+      for(const b of g.gate?[g.gate,g.route.bay]:[g.route.bay]){
+        const dx=b.x-q.x,dz=b.z-q.z,u=dx*c+dz*s,v=dz*c-dx*s;
+        left=min(left,u);right=max(right,u);near=min(near,v);far=max(far,v);
+      }
+      const [cx,cz]=at(q,(left+right)/2,(near+far)/2);
+      const required=max(((right-left)*.5+3.12)/this.u,((far-near)*.5+3.12)/this.v);
+      this.eye=[cx,max(this.eye[1],required),cz];
     }
     this.offset=0;this.projection();
   }
@@ -43,8 +48,8 @@ export class Camera{
     if(g.route.yard&&!this.preview&&!this.workshop){
       // Frame both bodies and the docking rails, even when folded.
       const t=q.trailer||q,bay=g.route.bay;
-      const a=this.top?0:t.a+wrap(q.a-t.a)*.26,c=cos(a),s=sin(a);
-      const tilt=(this.top?88:54)*RAD,p=sin(tilt),b=cos(tilt);
+      const a=this.top?0:t.a+wrap(q.a-t.a)*.26+(wide?.31:.14)+(this.jobOrbit||0),c=cos(a),s=sin(a);
+      const tilt=(this.top?88:46)*RAD,p=sin(tilt),b=cos(tilt);
       this.right=[c,0,s];this.up=[s*p,b,-c*p];this.front=[s*b,-p,-c*b];
       this.offset=wide?.015:.123;this.v=.6;this.u=this.v*r;
       const look=g.hint?.5:.34,target=[mix((q.x+t.x)/2,bay.x,look),.7,mix((q.z+t.z)/2,bay.z,look)];
@@ -60,12 +65,12 @@ export class Camera{
       }
       this.eye=sub(target,mul(this.front,distance));this.initial=false;this.projection();return;
     }
-    const BAY=g.route.bay,dx=BAY.x-q.x,dz=BAY.z-q.z;
+    const BAY=g.target||g.route.bay,dx=BAY.x-q.x,dz=BAY.z-q.z;
     const range=hypot(dx,dz);
     // Do not bob the chase camera every time someone passes a stationary car.
-    const near=g.near.obj?.kind==='person'||g.near.obj?.kind==='car'&&g.route.street?
+    const near=g.near.obj?.role||g.near.obj?.kind==='person'||g.near.obj?.kind==='car'&&g.route.street?
       0:1-clip((g.near.d-.15)/1.05);
-    const reverse=g.route.dir===-1;
+    const reverse=(g.gate?g.route.firstGear:g.route.dir)===-1;
     const bearing=wrap(Math.atan2(dx,-dz)-q.a-(reverse?Math.PI:0));
     const t=clip((range-.9)/3.5);
     const keep=clip((Math.PI-abs(bearing))/(Math.PI-1.3));
@@ -136,6 +141,10 @@ export class Camera{
       ensure([pp[0],.15,pp[1]],.88,.88,wide?.87:.56,wide?.8:.72,1);
       if(attn>.01||locating){
         const [bx,bz]=at(BAY,BAY.half*x,BAY.halfL*z);
+        if(locating&&g.gate){
+          const b=g.route.bay,[ux,uz]=at(b,b.half*x,b.halfL*z);
+          ensure([ux,0,uz],.85,.85,.75,.6,1);
+        }
         if(locating)ensure([bx,0,bz],.82,.82,wide?.79:.57,wide?.65:.62,1);
         else ensure([bx,0,bz],.98,.98,wide?.94:.62,.79,attn*(wide?.74:.76));
       }

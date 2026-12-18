@@ -33,9 +33,13 @@ try{
   assert.deepEqual([...expected.values()].sort(),late.sort(),'initial payload');
   await page.locator('#customize').click();await page.locator('#model-gt').click();
   await page.locator('#cancelShop').click();await page.locator('#pick').click();
-  await page.locator('#site-yard').click();await page.locator('#job81').waitFor();
+  assert.equal(await page.locator('#site-yard').count(),0);
+  await page.locator('#backMenu').click();await page.locator('#special').click();await page.locator('#job81').waitFor();
   await page.locator('#fleet3').click();await page.locator('#job141').waitFor();
-  await page.locator('#site-all').click();await page.locator('#backMenu').click();
+  assert.ok(await page.locator('#job141').isEnabled());
+  assert.ok(await page.locator('#job142').isDisabled());
+  assert.ok(await page.locator('#fleetArt').isVisible());
+  await page.locator('#backMenu').click();
   for(let n=0;n<100&&expected.size;n++)await page.waitForTimeout(100);
   assert.deepEqual([...expected.values()],[],'missing versioned resources');
   assert.deepEqual((await Promise.all(checks)).filter(Boolean),[],'stale assets');
@@ -59,7 +63,7 @@ try{
   await id('finish').click();
   assert.equal(await page.locator('#rush,#raceTab,#race15').count(),0);
   await id('pick').click();
-  assert.equal(await page.locator('.stage').count(),80);
+  assert.equal(await page.locator('.stage').count(),100);
   assert.equal(await page.locator('.stage:enabled').count(),1);
   assert.ok(await id('stage02').isDisabled()&&await id('stage80').isDisabled());
   await id('site-daily').click();assert.equal(await page.locator('.stage:visible:enabled').count(),0);
@@ -73,8 +77,8 @@ try{
   await page.clock.resume();
   // Isolated browser fixture for late-game assets, never supplied to public players.
   await page.evaluate(()=>{
-    const scores=Object.fromEntries(Array.from({length:79},(_,i)=>[i,75]));
-    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({converted:true,scores}));
+    const scores=Object.fromEntries(Array.from({length:99},(_,i)=>[i,75]));
+    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({converted:true,dailyCount:100,scores}));
   });
   await page.reload();await id('pick').click();
   await id('stage03').click();await id('controls').waitFor();
@@ -86,6 +90,10 @@ try{
   await page.keyboard.press('f');
   await page.waitForFunction(()=>!document.querySelector('#beacon').hidden&&document.querySelector('#beacon').textContent==='C180');
   await shot('summit');
+  await id('levels').click();await id('browse').click();await id('jump81').click();
+  await id('stage100').click();await page.keyboard.press('f');await id('beacon').waitFor();
+  assert.equal(await id('beacon').textContent(),'途经点');
+  await shot('last-ring');
   assert.deepEqual(errors,[]);
-  console.log('PASS',checks.length,'assets, 80 daily stages, WebGL, garage and target hint',url.href);
+  console.log('PASS',checks.length,'assets, 100 daily stages, WebGL, garage and target hint',url.href);
 }finally{await browser.close()}

@@ -1,3 +1,5 @@
+import {localTraffic} from './crossings.js';
+import {courses,fitCourse} from './courses.js';
 import {YARDS} from './freight.js';
 import {pullIn,approachLayout} from './approaches.js';
 import {say} from './language.js';
@@ -519,6 +521,9 @@ export const ROUTES=[
     start:{x:sx-Math.sign(angle)*approachMetres,z:sz,a:heading*rad},cones,approachMetres,through:lane&&-Math.abs(lane)};
 });
 
+courses(ROUTES);
+localTraffic(ROUTES);
+
 // Later districts demand a straighter finish. The angled challenges
 // require facing the arrow even in the first district.
 for(const [i,route] of ROUTES.entries()){
@@ -538,13 +543,14 @@ export const PLAYABLE=[...STAGES,...YARDS];
 const variants=new WeakMap();
 export function parkingSpace(route,spec){
   if(route.race||route.yard||Number(route.number)<=2)return route;
-  const b=route.bay;
-  const width=Math.max(0,1.94-spec.width*METRES);
-  const length=Math.max(0,4.97-spec.length*METRES);
-  if(!width&&!length)return route;
   if(!variants.has(route))variants.set(route,new Map());
   const cache=variants.get(route);
   if(cache.has(spec.id))return cache.get(spec.id);
+  if(route.course)route=fitCourse(route,spec);
+  const b=route.bay;
+  const width=Math.max(0,1.94-spec.width*METRES);
+  const length=Math.max(0,4.97-spec.length*METRES);
+  if(!width&&!length){cache.set(spec.id,route);return route}
   const half=Math.max(2.04/(2*METRES),b.half-width*.35/METRES);
   const halfL=Math.max((route.street?4.85:4.48)/(2*METRES),b.halfL-length*(route.street?.32:.37)/METRES);
   const bay={...b,half,halfL};

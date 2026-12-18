@@ -52,13 +52,13 @@ async function check(locale,platform,mobile){
   await clean();
   await click('levels');await clean();
   assert.ok(await id('menuTitle').evaluate(b=>b.scrollWidth<=b.clientWidth+1));
-  await click('browse');assert.equal(await f.locator('.stage').count(),80);
+  await click('browse');assert.equal(await f.locator('.stage').count(),100);
   await clean();assert.equal(await f.locator('.stage:enabled').count(),1);
   await click('jump61');assert.ok(await id('stage80').isDisabled());
   await click('site-daily');await clean();assert.equal(await f.locator('.stage:enabled:visible').count(),0);
-  await click('site-yard');await id('job81').waitFor();await clean();
-  assert.ok(await id('job81').isDisabled());await click('fleet3');await id('job141').waitFor();await clean();
-  await click('site-all');await click('stage01');await frame();
+  await click('backMenu');await click('homeLink');await click('special');await id('job81').waitFor();await clean();
+  assert.ok(await id('job81').isEnabled());await click('fleet3');await id('job141').waitFor();await clean();
+  await click('backMenu');await click('pick');await click('stage01');await frame();
   await click('levels');await clean();await click('homeLink');await click('customize');
   for(const key of ['looks','exterior','tabplate','interior']){await click(key);await clean()}
   await click('finish');

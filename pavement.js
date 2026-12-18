@@ -25,7 +25,7 @@ export function pavement(route){
     c.closePath();c.fill();c.restore();
   }
   rect(-13,-14,26,26,mall?'#959fa0':old?'#96928a':lift?'#797f81':asphalt);
-  if(mall&&!route.uturn){
+  if(mall&&!route.uturn&&!route.course){
     rect(-12,-.52,24,6.5,place.floor);rect(-12,-13,24,5.62,place.floor);
     for(const z of [-7.19,-.77])line(-12,z,12,z,.11,yellow);
 
@@ -204,7 +204,18 @@ export function pavement(route){
       c.lineWidth=.08;c.strokeStyle=white;c.strokeRect(o.x-2.6,o.z-1.26,5.2,2.52);
     }
   }
-  if(route.yard){
+  if(route.course){
+    for(const car of route.parked)local(car,()=>{
+      const w=car.width/2+.12,l=car.length/2+.09;
+      for(const s of [-1,1])for(const d of [-1,1]){
+        line(s*w,d*l,s*w,d*(l-.76),.065,white);
+        line(s*w,d*l,s*(w-.45),d*l,.065,white);
+      }
+    });
+    for(const bar of route.fixtures)if(bar.kind==='rail')local(bar,()=>{
+      for(let j=-bar.length/2+.13;j<bar.length/2-.1;j+=.5)line(-.28,j-.12,.28,j+.12,.085,yellow);
+    });
+  }else if(route.yard){
     local(bay,()=>{
       for(const side of [-1,1]){
         const x=side*(bay.half+.36);
@@ -262,7 +273,7 @@ export function pavement(route){
   const signedAngle=bay.a>PI/2?bay.a-PI:bay.a;
   // Work in the stall's cross-section. An oblique row has a longer pitch
   // along X than its perpendicular width. Kerbside stalls advance by length.
-  if(!route.race&&!route.yard)for(const s of [-1,1]){
+  if(!route.race&&!route.yard&&!route.course)for(const s of [-1,1]){
     const cross=curb?1:Math.cos(signedAngle);
     let start=curb?bay.halfL:bay.half;
     const centres=route.parked.filter(o=>o.z>0&&s*(o.x-bay.x)>0)

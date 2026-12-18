@@ -49,7 +49,7 @@ export class Bystanders{
     if(!hit&&t<this.cooldown)return;
     let who=null,best=7.5;
     for(const p of g.traffic){
-      if(p.type||p.driver)continue;
+      if(p.type||p.driver||p.role&&p.role!=='foot')continue;
       const dx=g.car.x-p.x,dz=g.car.z-p.z;
       const d=Math.hypot(dx,dz);
       if(d>best||d>4&&!hit&&t-this.honk>.85&&dx*Math.sin(p.a)-dz*Math.cos(p.a)<-.25*d||occluded(g,p))continue;

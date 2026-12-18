@@ -6,7 +6,8 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {sequence} from '../tests/routes.mjs';
 import {paths} from '../tests/special.mjs';
-import {STAGES} from '../levels.js';
+import {ROUTES,STAGES} from '../levels.js';
+import {YARDS} from '../freight.js';
 import {mkdirSync} from 'node:fs';
 
 const browser=await chromium.launch({channel:'chrome'});
@@ -16,8 +17,8 @@ const cuts=[
   // level, camera, in point (ms), frame count
   [15,0,1060,111],
   [35,1,10900,118],
-  [143,2,5900,96],
-  [122,0,1420,79],
+  ['D03',2,5900,96],
+  ['B02',0,1420,79],
   [3,0,1800,127]
 ];
 async function record(width,height,format){
@@ -26,14 +27,14 @@ async function record(width,height,format){
   p.on('pageerror',err=>errors.push(err.message));
   p.setDefaultTimeout(12000);
   await p.route('https://sdk.crazygames.com/**',r=>r.abort());
-  await p.addInitScript(n=>{
+  await p.addInitScript(([n,dailyCount,jobs])=>{
     const scores={};
-    for(let i=0;i<80;i++)scores[i]=85;
-    for(let i=0;i<80;i++)scores[n+i]=85;
-    localStorage.setItem('willitpark.cg.v1.career.v1',JSON.stringify({converted:true,scores}));
+    for(let i=0;i<dailyCount;i++)scores[i]=85;
+    for(let i=0;i<jobs;i++)scores[n+i]=85;
+    localStorage.setItem('willitpark.cg.v1.career.v1',JSON.stringify({converted:true,dailyCount,scores}));
     localStorage.setItem('willitpark.cg.v1.vehicle','gt');
     localStorage.setItem('willitpark.cg.v1.layout','wheel');
-  },STAGES.length);
+  },[STAGES.length,ROUTES.length,YARDS.length]);
   await p.clock.install();
   await p.goto('http://127.0.0.1:8719/crazygames/dist/');
   await p.waitForSelector('[aria-busy=false]');
@@ -51,18 +52,18 @@ async function record(width,height,format){
     const first=await tab.screenshot({type:'jpeg',quality:98});
     await tab.close();
     for(let n=0;n<9;n++)await write(first);
-    await click('pick');
     for(const [stage,view,start,frames] of cuts){
-      if(stage>80){
-        await click('site-yard');await p.locator('#job81').waitFor({state:'attached'});
-        await click('fleet'+Math.floor((stage-81)/20));await click('job'+stage);
+      const slot=YARDS.findIndex(r=>r.mark===stage),job=YARDS[slot];
+      if(job){
+        await click('special');await p.locator('.job:visible').first().waitFor();
+        await click('fleet'+job.group);await click('job'+job.number);
       }else{
-        await click('site-all');await click('stage'+String(stage).padStart(2,'0'));
+        await click('pick');await click('stage'+String(stage).padStart(2,'0'));
       }
       await p.clock.fastForward(60);await click('levels');await click('view'+view);
       await p.clock.fastForward(100);
-      assert.equal(Number(await p.locator('#number').textContent()),stage);
-      const actions=stage<=80?sequence(stage-1):paths[stage-81].flatMap(([s,ms,d=-1])=>[...(s?[[0,s,800]]:[]),[d,s,ms],[0,0,1200]]);
+      assert.equal(await p.locator('#number').textContent(),String(stage).padStart(2,'0'));
+      const actions=!job?sequence(stage-1):paths[slot].flatMap(([s,ms,d=-1])=>[...(s?[[0,s,800]]:[]),[d,s,ms],[0,0,1200]]);
       let t=0,frame=0;
       const held=new Set();
       for(const [d,s,ms,horn] of actions){
@@ -90,7 +91,7 @@ async function record(width,height,format){
       const result=await p.locator('#results').isVisible();
       console.log(format,stage,frame,result?await p.locator('#headline').textContent():'driving');
       if(stage!==3){
-        if(result)await click('choose');else{await click('levels');await click('browse')}
+        if(result)await click('backResult');else{await click('levels');await click('homeLink')}
       }
     }
     assert.deepEqual(errors,[]);

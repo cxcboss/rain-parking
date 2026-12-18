@@ -1,6 +1,6 @@
 # Will It Park? · CrazyGames
 
-中文游戏名《泊车日常》。平台版与 GitHub Pages 共用 80 关日常泊车、4 组各 20 关特种挑战、18 款日常车和 4 款专用车。新存档只开第 1 关，基础分达到 60 分逐关解锁，特种入口另需本期通过 2、4、6、8 个不同的日常关。旧版成绩、今日三停和车辆规则见[主说明](../README.md)。通用逻辑改根目录，平台初始化改 `crazygames/boot.js`，生成物不手改。
+中文游戏名《泊车日常》。平台版与 GitHub Pages 共用 100 关小车闯关、4 组各 20 关特殊关卡、18 款日常车和 4 款专用车。首页分设小车和特殊关卡入口。新存档开放小车第 1 关与每种专用车的首关，基础分达到 60 分后在各自组内逐关解锁。旧版成绩、今日三停和车辆规则见[主说明](../README.md)。通用逻辑改根目录，平台初始化改 `crazygames/boot.js`，生成物不手改。
 
 ## 构建和验证
 
@@ -25,7 +25,7 @@ Basic Launch 期间用现有条目的新版本入口进行更新，素材和游�
 
 ## 宣传物料
 
-`release/` 与 `dist/` 为本地忽略目录。三张封面分别为 landscape.jpg、portrait.jpg 和 square.jpg，生成提示词保存在 prompts.txt。先准备封面，再用 `node crazygames/preview.mjs` 从平台包按键回放录制横竖视频，需要 FFmpeg 和 Chrome，会重新生成 release 下同名 MP4。两段均为 18 秒无声视频，封面开场，依次展示第 15、35、143、122、3 关。预览录制使用本地英文回退环境，不向平台发送测试事件。
+`release/` 与 `dist/` 为本地忽略目录。三张封面分别为 landscape.jpg、portrait.jpg 和 square.jpg，生成提示词保存在 prompts.txt。先准备封面，再用 `node crazygames/preview.mjs` 从平台包按键回放录制横竖视频，需要 FFmpeg 和 Chrome，会重新生成 release 下同名 MP4。两段均为 18 秒无声视频，封面开场，依次展示小车第 15、35 关，半挂 D03、巴士 B02 和小车第 3 关。预览录制使用本地英文回退环境，不向平台发送测试事件。
 
 - [基础发行要求](https://docs.crazygames.com/requirements/intro/)
 - [玩法与窗口尺寸](https://docs.crazygames.com/requirements/gameplay/)

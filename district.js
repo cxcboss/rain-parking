@@ -143,7 +143,7 @@ function building(m,x,z,a,j,retail,night){
 function outdoors(m,r){
   const random=rnd(300),curb=r.site==='curb';
   // Sidewalk, shopfronts and apartment windows beyond the kerb.
-  m.block(0,-.2,-3.5,61,.29,51,0x85857d,M.CONCRETE);
+  m.block(0,-.2,r.lane?-14:-3.5,61,.29,r.lane?68:51,0x85857d,M.CONCRETE);
   for(const s of [-1,1]){
     const z=s===1?5.98:(r.place.front??LOT.front)-.15;
 

@@ -59,7 +59,7 @@ test('flush edges, 1–24 cm overhangs, two-edge deductions and the passing scor
 
 test('garage traffic keeps crossing after the player clears the driving lane',()=>{
   const busy=ROUTES.filter(r=>r.through);
-  assert.equal(busy.length,31);
+  assert.equal(busy.length,24);
   for(const r of busy){
     const g=new Drive(ROUTES.indexOf(r),rnd(333)),b=r.bay;
     g.pose={x:b.x,z:b.z+CAR.arm,a:0};g.refresh();

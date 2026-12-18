@@ -7,20 +7,20 @@
 <meta name="color-scheme" content="dark">
 <title>泊车日常</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./web/dash.css?v=47cabe6389d0">
+<link rel="stylesheet" href="./web/dash.css?v=18101027e1cd">
 
 <link rel="preload" href="./ripple.webp" as="image">
 <script type="importmap">{
   "imports": {
-    "./web/game.js": "./web/game.js?v=47cabe6389d0",
-    "./web/depots.js": "./web/depots.js?v=47cabe6389d0",
-    "./web/chunk.js": "./web/chunk.js?v=47cabe6389d0",
-    "./camera.js": "./web/game.js?v=47cabe6389d0",
-    "./draw.js": "./web/game.js?v=47cabe6389d0"
+    "./web/game.js": "./web/game.js?v=18101027e1cd",
+    "./web/depots.js": "./web/depots.js?v=18101027e1cd",
+    "./web/chunk.js": "./web/chunk.js?v=18101027e1cd",
+    "./camera.js": "./web/game.js?v=18101027e1cd",
+    "./draw.js": "./web/game.js?v=18101027e1cd"
   }
 }</script>
-<link rel="modulepreload" href="./web/game.js?v=47cabe6389d0">
-<link rel="modulepreload" href="./web/chunk.js?v=47cabe6389d0">
+<link rel="modulepreload" href="./web/game.js?v=18101027e1cd">
+<link rel="modulepreload" href="./web/chunk.js?v=18101027e1cd">
 </head>
 <body>
 <main id="game" class="atHome" aria-label="泊车日常" data-en-label="Will It Park?" aria-busy="true">
@@ -30,7 +30,7 @@
     <header class="homeTop">
       <div class="progress">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6c0 4-2.5 7-6 7s-6-3-6-7V3Zm0 2H2v2c0 4 2 6 5 6m11-8h4v2c0 4-2 6-5 6m-5 3v4m-5 1h10"/></svg>
-        <span data-en="Lifetime">累计通关</span><b id="wins">0</b><span id="total">/ 80</span><b id="wallet"></b>
+        <span data-en="Campaign">小车通关</span><b id="wins">0</b><span id="total">/ 100</span><b id="wallet"></b>
       </div>
       <nav id="homeTools" aria-label="游戏设置" data-en-label="Game settings"></nav>
     </header>
@@ -160,6 +160,10 @@
   </div>
   <nav id="sites" aria-label="按场景筛选" data-en-label="Filter levels by location"></nav>
   <nav id="ranges" aria-label="跳转关号" data-en-label="Jump to levels"></nav>
+  <section id="depot" hidden>
+    <canvas id="fleetArt" hidden aria-hidden="true"></canvas>
+    <div><strong id="depotName"></strong><span id="depotTip"></span></div>
+  </section>
   <div id="stageGrid"></div>
   <div id="menuBottom"></div>
 </dialog>
@@ -184,7 +188,7 @@
   <div id="choices"></div>
   <footer id="shopBottom"><div id="careerInfo" hidden></div><div id="swapNotice" role="status" hidden data-en="Switching cars restarts this level">换车会重开本关</div><div id="shopActions"><span id="balance"></span></div></footer>
 </dialog>
-<script type="module" src="./web/game.js?v=47cabe6389d0"></script>
+<script type="module" src="./web/game.js?v=18101027e1cd"></script>
 </body>
 </html>
 

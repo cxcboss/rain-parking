@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Drive,CAR,bodyWidth,gap} from '../lot.js';
+import {Drive,CAR,bodyWidth,gap,at} from '../lot.js';
 import {Camera} from '../camera.js';
 import {player,walker} from '../mesh.js';
 import {surroundings,overhead,furniture} from '../district.js';
@@ -66,8 +66,8 @@ test('all vehicle accessories stay in bounds and district meshes fit WebGL1 inde
   for(let i=-1;i<12;i++)assert.ok(walker(i,2).data.every(Number.isFinite));
 });
 
-test('all 80 routes settle on release without a separate parking gear',()=>{
-  assert.equal(ROUTES.length,80);
+test('all 100 routes settle on release without a separate parking gear',()=>{
+  assert.equal(ROUTES.length,100);
   for(const [i,r] of ROUTES.entries()){
     const g=new Drive(i);
     if(needsHorn(i))g.honk();
@@ -108,9 +108,23 @@ test('vehicle exits, backs up and blocks the path before the player gets a turn'
     assert.ok(Math.hypot(o.x-g.route.bay.x,o.z-g.route.bay.z)<.1);
     g.update(1.25,{brake:true});assert.ok(o.walking);
     assert.equal(o.reversing,i!==20);
-    g.update(10,{brake:true});assert.ok(o.z< -8);
+    g.update(10,{brake:true});
+    if(i===38){
+      // The new diagonal start occupies the exit. The neighbour must wait
+      // for the player to clear it, then resume without a collision.
+      assert.ok(o.z> -4&&!o.walking&&gap(g.car,o.b)>0);
+      g.reset();g.honk();
+      for(const [drive,steer,ms] of sequence(i))g.update(ms/1000,{drive,steer});
+      assert.ok(g.traffic[0].z< -8&&g.state==='won'&&!g.damage);
+    }else assert.ok(o.z< -8);
     g.reset();g.honk();
-    for(const [drive,steer,ms] of sequence(i).slice(1))g.update(ms/1000,{drive,steer});
+    const moves=sequence(i);
+    if(g.gate){
+      // Test rushing the original bay entrance before the neighbour exits.
+      const [x,z]=at(g.gate,0,CAR.arm);
+      g.pose={x,z,a:g.gate.a};g.refresh();
+    }
+    for(const [drive,steer,ms] of moves.slice(g.gate?-4:1))g.update(ms/1000,{drive,steer});
     assert.equal(g.hit?.kind,'car');
   }
 });
@@ -137,8 +151,10 @@ test('finder is temporary, keeps the clock stopped and covers the target in both
       const cam=new Camera();
       for(const lens of [false,true]){
         if(lens)cam.lens(g,'bird',65,100);else cam.frame(g,w,h,.016);
-        const [x,y,d]=cam.project(r.bay.x,r.bay.z);
-        assert.ok(d>0&&x>0&&x<cam.w&&y>0&&y<cam.h,r.name);
+        for(const b of r.gate?[r.bay,r.gate]:[r.bay]){
+          const [x,y,d]=cam.project(b.x,b.z);
+          assert.ok(d>0&&x>0&&x<cam.w&&y>0&&y<cam.h,r.name);
+        }
       }
     }
     g.update(2);assert.equal(g.hint,0);assert.equal(g.seconds,0);

@@ -34,7 +34,7 @@ try{
    measure(cab.c,'lineTo',()=>lines++);
    const fence=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
    const retries=[];
-   for(const i of all?STAGES.keys():[0,2,9,21,36,37,50,59,60,70,74,79,80,90,94]){
+   for(const i of all?STAGES.keys():[0,2,9,21,36,37,50,59,60,70,74,79,80,90,94,99,100,110,114]){
      const g=new Drive(i,rnd(632));
      sc.size(1280,720);
      for(const mode of [0,1,2]){

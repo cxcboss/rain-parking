@@ -40,11 +40,16 @@ export function career(read,save,now=()=>new Date()){
   function reload(){
     let v;
     try{v=JSON.parse(read('career.v1','{}'))}catch{}
+    // Before the extension, depot scores followed 80 daily and 15 race slots.
+    if(v&&typeof v==='object'&&!v.dailyCount){
+      for(const key of ['scores','paid'])v[key]=Object.fromEntries(
+        Object.entries(v[key]||{}).map(([i,n])=>[+i>=95?+i+20:i,n]));
+    }
     const scores={};
     for(const [i,n] of Object.entries(v?.scores||{})){
       if(Number.isInteger(n)&&n>=PASS_SCORE&&n<=(PLAYABLE[i]?.yard?100:103)&&PLAYABLE[i]&&!PLAYABLE[i].race)scores[i]=n;
     }
-    data={converted:v?.converted===true,lessons:(v?.lessons|0)&3,scores,paid:v?.paid&&typeof v.paid==='object'?v.paid:{},owned:Array.isArray(v?.owned)?v.owned:[],coins:Number.isSafeInteger(v?.coins)?Math.max(0,v.coins):0,
+    data={dailyCount:ROUTES.length,converted:v?.converted===true,lessons:(v?.lessons|0)&3,scores,paid:v?.paid&&typeof v.paid==='object'?v.paid:{},owned:Array.isArray(v?.owned)?v.owned:[],coins:Number.isSafeInteger(v?.coins)?Math.max(0,v.coins):0,
       day:v?.day,bonuses:Array.isArray(v?.bonuses)?v.bonuses:[]};
     const readBest=key=>{
       const n=Number(read(key,'0'));
@@ -90,17 +95,17 @@ export function career(read,save,now=()=>new Date()){
   function freightLock(i){
     if(!PLAYABLE[i]?.yard)return say('未开放','Locked');
     const slot=i-STAGES.length;
-    const first=i-slot%groupSize,needed=2*(1+Math.floor(slot/groupSize));
-    const wins=Math.min(cleared,counts().clear);
-    if(wins<needed)return say('本期日常 ','This season ')+wins+'/'+needed;
+    const first=i-slot%groupSize;
     for(let k=first;k<i;k++)if(!data.scores[k])
-      return say('先通过第 '+PLAYABLE[k].number+' 关','Clear level '+PLAYABLE[k].number);
+      return say('先过 '+PLAYABLE[k].mark,'Clear '+PLAYABLE[k].mark);
     return '';
   }
   function canPlay(i){
     return Number.isInteger(i)&&i>=0&&(i<ROUTES.length?i<=cleared:!freightLock(i));
   }
   function resume(i){
+    // Resume the extension for a player saved at the old finale.
+    if(i===79&&cleared===80)return cleared;
     return ROUTES[i]&&canPlay(i)?i:Math.min(cleared,ROUTES.length-1);
   }
   function price(k,v){
@@ -140,7 +145,6 @@ export function career(read,save,now=()=>new Date()){
     }
     const after=counts();
     const unlocked=Object.keys(rules).filter(id=>lock(id,prior)&&!lock(id,after)).map(id=>vehicle(id).name);
-    if([2,4,6,8].includes(after.clear)&&prior.clear<after.clear)unlocked.push(PLAYABLE[STAGES.length+groupSize*(after.clear/2-1)].spec.name);
     if(!old&&PLAYABLE[i].yard&&(i-STAGES.length)%groupSize!==groupSize-1)unlocked.push(PLAYABLE[i+1].name);
     return {first:!old,key:before!==3&&data.lessons===3,earned,bonus,unlocked,gold:old<90&&score>=90&&!!ROUTES[i]};
   }

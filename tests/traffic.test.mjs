@@ -100,10 +100,10 @@ test('passing in the opposite lane respects the far kerb',()=>{
   }
 });
 test('walkers continue past their first destination and route around parked vehicles and one another',()=>{
-  for(const i of [0,1,2,7,10,17,19,25,31,38,43,52,57,59]){
+  for(const i of [0,1,2,7,10,17,19,25,30,38,43,51,57,59]){
     const g=new Drive(i,rnd(i+4205));
     g.honk();
-    const people=g.traffic.filter(o=>!o.type);
+    const people=g.traffic.filter(o=>!o.type&&!o.role);
     assert.ok(people.length);
     g.update(12,{brake:true});
     for(let k=0;k<3;k++){

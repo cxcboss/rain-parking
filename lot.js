@@ -1,3 +1,4 @@
+import {rightOfWay} from './crossings.js';
 import {say} from './language.js';
 // Scene units in a right-handed space. The pose is the rear axle centre.
 // Heading zero points towards -Z; a right turn has positive front-wheel angle.
@@ -16,7 +17,7 @@ import {driver,pass} from './traffic.js';
 import {planWalk} from './footpaths.js';
 export const SETTLE=.6;
 export const PASS_SCORE=60;
-const EDGE_HOLD=1.65;
+export const EDGE_HOLD=1.65;
 export const LINE_WIDTH=.09/METRES;
 export const LOT={x:11.5,rear:5.82,front:-12.85};
 
@@ -60,7 +61,7 @@ export function arc(p,ds,steer,spec=CAR){
   return dest;
 }
 export function startPose(index,spec=CAR){
-  const {x,z,a,trailer}=PLAYABLE[index].start;
+  const {x,z,a,trailer}=parkingSpace(PLAYABLE[index],spec).start;
   if(spec===tractor)return {x:x-sin(a)*spec.arm,z:z+cos(a)*spec.arm,a,trailer};
   return {x:x-sin(a)*spec.arm,z:z+cos(a)*spec.arm,a};
 }
@@ -221,9 +222,15 @@ function actor(spec,random){
   }
   // A person's footprint follows the feet. Turning the head or shoulders
   // in a tight space must not wedge two neighbours together.
-  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.46,spec.type?spec.a:0,spec.type?'car':'person');
+  const b=box(spec.x,spec.z,spec.width||.46,spec.length||.46,spec.type||spec.role?spec.a:0,spec.type?'car':spec.role==='cargo'||spec.role==='scooter'?spec.role:'person');
   const o={...spec,b,sx:spec.x,sz:spec.z,distance:hypot(spec.toX-spec.x,spec.toZ-spec.z),
     path:0,walking:false,retreat:false,nextBeep:1.25,startYaw:spec.a};
+  if(o.role){
+    // Cross the aisle on a predictable heading. Acceleration, approach
+    // distance and response to a horn differ for riders and pedestrians.
+    o.variant=o.role==='runner'?4:Math.floor(random()*7);
+    o.speed*=.93+.14*random();o.pace=0;o.yieldUntil=0;b.role=o.role;
+  }
   // Roll once per encounter. The same person never changes their mind
   // just because the display refreshes more often.
   if(o.wait||o.push){
@@ -243,7 +250,7 @@ function actor(spec,random){
     o.delay*=.78+random()*.44;
     o.nextBeep=1+random()*1.04;
   }
-  if(!o.type){
+  if(!o.type&&!o.role){
     o.variant=Math.floor(random()*7);
     o.stride=1.04+random()*.59;
     o.speed*=o.roam?.77+random()*.5:.943+random()*.171;
@@ -364,10 +371,20 @@ function moveTraffic(g,dt,idle=false){
     const goal=o.retreat?0:o.distance;
     if(o.type&&goal===o.path&&!o.cycle&&!o.rival)continue;
     let path,x,z,yaw,stream;
-    if(o.footway){
+    if(o.role){
+      if(o.path>=o.distance||!o.path&&o.blockers.some(p=>p.path<p.distance))continue;
+      const pace=o.role==='chair'?1.25:o.role==='runner'?4.8:2.85;
+      const stop=gap(g.car,b)<.48+o.pace*.16&&gap(g.car,{...b,x:o.x+b.s*.35,z:o.z-b.c*.35})<gap(g.car,b)&&
+        (g.car.x-o.x)*b.s-(g.car.z-o.z)*b.c>0;
+      const target=stop||g.seconds<o.yieldUntil?0:min(o.speed,Math.sqrt(2*pace*(o.distance-o.path)));
+      o.pace=stepTo(o.pace,target,dt*(o.pace>target?pace*2:pace));
+      if(o.pace<=0)continue;
+      path=min(o.distance,o.path+dt*o.pace);
+      x=mix(o.sx,o.toX,path/o.distance);z=mix(o.sz,o.toZ,path/o.distance);yaw=o.startYaw;
+    }else if(o.footway){
       const stride=dt*o.speed;
       x=o.x+Math.sign(o.toX)*stride;z=o.z;yaw=o.a;path=o.path+stride;
-      if(abs(x)>26){x-=Math.sign(x)*52;o.speed=1+g.random()*.69}
+      if(abs(x)>26){x-=Math.sign(x)*52;o.speed=(o.runs?2.41:1)+g.random()*.69}
     }else if(!o.type){
       if(o.pause>0){o.pause-=dt;continue}
       if(!o.waypoints.length||o.blockedFor>.48)planWalk(g,o,o.blockedFor>0);
@@ -408,12 +425,12 @@ function moveTraffic(g,dt,idle=false){
       }
     }
     // Leave a margin for a stopped driver. Cars also yield to crossing people.
-    const facing=o.type?yaw:0;
+    const facing=o.type||o.role?yaw:0;
     const next={...b,x,z,c:cos(facing),s:sin(facing)};
     const margin=gap(g.car,next);
     if(margin<(o.type?.17:.04)&&margin<gap(g.car,b)){
-      if(!o.type)o.blockedFor+=dt;
-      if(o.type)o.pace=0;
+      if(!o.type&&!o.role)o.blockedFor+=dt;
+      if(o.type||o.role)o.pace=0;
       if(o.cycle)o.closeWait+=dt;
       if(o.type)impatient(g,o,dt);
       continue;
@@ -423,10 +440,10 @@ function moveTraffic(g,dt,idle=false){
       if(p===b||(o.cycle||o.footway)&&p.kind==='wall'||abs(x-p.x)>=6||abs(z-p.z)>=6)return false;
       const d=gap(probe,p,b.hw,b.hl);
       if(o.type)return d<(o.cycle?.078:.015);
-      return d<(p.kind==='person'?.139:.042)&&d<gap({x:o.x,z:o.z,a:0},p,b.hw,b.hl)-1e-9;
+      return d<(p.kind==='person'?.139:.042)&&d<gap({x:o.x,z:o.z,a:facing},p,b.hw,b.hl)-1e-9;
     })){
-      if(!o.type)o.blockedFor+=dt;
-      if(o.type)o.pace=0;
+      if(!o.type&&!o.role)o.blockedFor+=dt;
+      if(o.type||o.role)o.pace=0;
       continue;
     }
     if(stream){
@@ -455,10 +472,10 @@ export class Drive {
   reset(index=this.index,id=this.spec.id){
     this.spec=PLAYABLE[index].spec||vehicle(id);
     const route=parkingSpace(PLAYABLE[index],this.spec);
-    this.foldStop=false;
+    this.foldStop=false;this.passedGate=false;this.gateTime=-5;
     this.route=route.race?{...route}:route;
     this.traffic=route.actors.map(o=>actor(o,this.random));
-    this.contest=this.route.race?newContest(this):null;
+    rightOfWay(this.traffic);this.contest=this.route.race?newContest(this):null;
     this.outside=this.complaint=null;this.doorTime=0;
     this.touchStop=0;this.hint=0;this.revision=0;this.beepCount=0;this.beepTime=-10;this.honkTime=-10;
     if(!lots.has(route))lots.set(route,layout(route));
@@ -473,6 +490,25 @@ export class Drive {
   refresh(){
     this.car=centre(this.pose,this.spec); this.near=this.clear(this.car,this.steer); this.fit=inspect(this.car,this.steer,this.route.bay);
   }
+  // One closest point drives both the distance readout and bumper light.
+  // A new clearance object invalidates the cache, including on wheel turn.
+  get sensor(){
+    if(this.near===this.reading?.near)return this.reading;
+    const {trailer,obj,d}=this.near;
+    if(!obj||d>.8)return null;
+    const q=trailer?this.car.trailer:this.car;
+    const [px,pz]=contact(q,trailer?0:this.steer,obj);
+    const dx=px-q.x,dz=pz-q.z,c=cos(q.a),s=sin(q.a);
+    const x=dx*c+dz*s,z=dz*c-dx*s;
+    const {half,halfL}=q.spec;
+    const side=abs(x)/half>abs(z)/halfL;
+    const offset=side?clip(z,-halfL+.38,halfL-.38):clip(x,-half+.38,half-.38);
+    const edge=side?Math.sign(x)*(half+.066):Math.sign(z)*(halfL+.066);
+    const line=t=>side?at(q,edge,offset+t):at(q,offset+t,edge);
+    return this.reading={near:this.near,side,edge,from:line(-.362),to:line(.362)};
+  }
+  get gate(){return this.passedGate?null:this.route.gate}
+  get target(){return this.gate||this.route.bay}
   get ended(){return this.state==='short'||this.state==='lost'||this.state==='won'||this.state==='impact'||this.state==='expired'||this.state==='pedestrian'}
   locate(){
     if(this.ended)return;
@@ -486,6 +522,7 @@ export class Drive {
     if(this.state==='ready')this.state='driving';
     for(const o of this.traffic){
       if(gap(this.car,o.b)>6)continue;
+      if(o.role&&o.role!=='chair'&&o.path<o.distance*.35)o.yieldUntil=this.seconds+1.5;
       if(o.wait||o.push&&!o.retreat){o.yielding=false;giveWay(o,this.seconds,false)}
     }
     return true;
@@ -505,7 +542,7 @@ export class Drive {
       const depthLoss=this.blocked?.low?0:Math.round(18*dz);
       items.push([say('车头反向','Wrong way'),wrong?40:0],[say('横向偏移','Off center'),Math.round(32*dx)],[say('前后偏移','Too far in or out'),depthLoss],
         [say('车身偏斜','At an angle'),Math.round(1.45*angle/RAD)],[say('多次换挡','Extra shifts'),Math.round(2.4*extra)],
-        [say('耗时','Time penalty'),Math.round(.42*max(0,this.seconds-max(10,this.limit*.21)))]);
+        [say('耗时','Time penalty'),Math.round(.42*max(0,this.seconds-max(10,this.limit*(this.route.course?.53:.21))))]);
     }else items.push([this.state==='lost'?say('车位被抢','Spot taken'):this.state==='pedestrian'?say('未避让行人','Hit a pedestrian'):this.state==='impact'?say('损伤超限','Too much damage'):say('超时','Time’s up'),100]);
     let remaining=100;
     return items.map(([name,cost])=>{
@@ -562,9 +599,12 @@ export class Drive {
       // The long approaches have a rolling acceleration range. The last few
       // metres blend back to the same precise parking control as a daily stage.
       const approach=this.contest&&dir>0?clip((-this.car.z-1.7)/13):0;
-      const top=dir<0?spec.reverse:spec.forward*(1+2.92*approach);
+      // In tight aisles, feed in less torque at high lock. A short press
+      // moves a few centimetres. Straightening restores normal approach speed.
+      const crawl=this.route.course?.8-.38*clip((abs(this.steer)/spec.maxSteer-.32)/.28):1;
+      const top=crawl*(dir<0?spec.reverse:spec.forward*(1+2.92*approach));
       const goal=this.brake?0:input.drive*top;
-      const accel=input.brake?6.7*spec.braking:opposite?4.15*spec.braking:!dir?3.1*spec.braking:abs(goal)<abs(this.speed)?2.2:spec.accel;
+      const accel=input.brake?6.7*spec.braking:opposite?4.15*spec.braking:!dir?3.1*spec.braking:abs(goal)<abs(this.speed)?2.2:spec.accel*crawl;
       const slow=this.contest&&this.speed>goal&&this.speed>spec.forward?Math.max(accel,4.1*spec.braking):accel;
       const newV=stepTo(this.speed,goal,slow*dt), ds=(this.speed+newV)*dt*.5;
       this.speed=newV;
@@ -612,14 +652,20 @@ export class Drive {
           clearance(centre(dest,this.spec),this.steer,[this.blocked]).d>.055))this.blocked=null;
         this.car=centre(this.pose,this.spec);this.near=nearest;this.fit=inspect(this.car,this.steer,this.route.bay);
       }
+      const gate=this.gate;
+      if(gate&&hypot(gate.x-this.car.x,gate.z-this.car.z)<gate.half){
+        this.passedGate=true;this.gateTime=this.seconds;this.hint=0;
+      }
       // Remember the approach through the mouth even when a parallel park
       // ends with a short correction in the opposite gear.
       if(this.fit.edgeX<-.52||this.fit.edgeZ<-.66||this.fit.angle>24*RAD)this.entered=false;
+      else if(this.gate)this.entered=false;
       else if(this.route.yard){
         if(this.fit.wrong)this.entered=false;
         else if(ds*this.route.dir>0&&this.fit.inside)this.entered=true;
       }
       else if(this.route.headingsRequired&&this.fit.wrong)this.entered=false;
+      else if(this.route.course){if(ds*this.route.dir>0)this.entered=true}
       else if(this.route.uturn){
         if(this.fit.wrong)this.entered=false;
         else if(ds<0)this.entered=true;

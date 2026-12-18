@@ -62,16 +62,16 @@ try{
   await tap('customize');await tap('model-sedan');await tap('interior');await tap('tabcharm');await tap('choice5');
   assert.doesNotMatch(await read('finish'),/购买/);await tap('cancelShop');
   await tap('pick');await tap('site-daily');assert.equal(await p.locator('.stage:visible').count(),3);
-  await tap('site-yard');await id('job81').waitFor();assert.ok(await id('job82').isDisabled());
+  assert.equal(await id('site-yard').count(),0);await tap('backMenu');await tap('special');await id('job81').waitFor();assert.ok(await id('job82').isDisabled());
   assert.ok(loaded.some(path=>path.endsWith('depots.js')));
-  await tap('fleet3');assert.ok(await id('job141').isDisabled());await tap('fleet0');
+  await tap('fleet3');assert.ok(await id('job141').isEnabled());assert.ok(await id('job142').isDisabled());await tap('fleet0');
   await tap('job81');await tick(100);
   for(const [s,ms] of paths[0]){
     if(s){await p.keyboard.down('d');await tick(800)}
     await press('s',ms);if(s)await p.keyboard.up('d');await tick(1200);
   }
   await tick(1000);assert.ok(await id('results').isVisible());
-  await tap('next');await tick(200);assert.equal(await read('number'),'82');
+  await tap('next');await tick(200);assert.equal(await read('number'),'T02');
   await tap('levels');await tap('homeLink');await p.clock.resume();
   await p.reload();await id('play').waitFor();assert.match(await read('homeModel'),/MINI/);
   assert.equal(await read('wallet'),'77');

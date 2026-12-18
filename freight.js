@@ -28,6 +28,14 @@ export const workFleet=[
 
 
 export const groupSize=20;
-export const YARDS=[...workFleet,tractor].flatMap((spec,g)=>Array.from({length:groupSize},(_,n)=>({
-  yard:true,spec,number:String(81+g*groupSize+n)
+// The old numbers remain stable for replays and saves. Players see a local
+// number and a bay prefix within each independent series instead.
+export const series=[
+  [say('三轮','Trike'),say('货运三轮','Cargo trike'),'T',workFleet[0]],
+  [say('货车','Truck'),say('厢式货车','Box truck'),'V',workFleet[1]],
+  [say('巴士','Bus'),say('城市巴士','City bus'),'B',workFleet[2]],
+  [say('半挂','Semi'),say('港区短挂','Port tractor'),'D',tractor]
+];
+export const YARDS=series.map(row=>row[3]).flatMap((spec,g)=>Array.from({length:groupSize},(_,n)=>({
+  yard:true,spec,group:g,mark:series[g][2]+String(n+1).padStart(2,'0'),number:String(81+g*groupSize+n)
 })));

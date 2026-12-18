@@ -91,8 +91,8 @@ test('four independent job tracks, no skips, all 80 real vehicle paths fit, fini
   assert.equal(paths.length,YARDS.length);
   for(let i=0;i<8;i++){
     const next=STAGES.length+Math.floor(i/2)*groupSize;
-    assert.ok(p.freightLock(next));
-    assert.equal(p.record(next,90),null);
+    assert.equal(p.freightLock(next),'');
+    assert.equal(p.record(next+1,90),null);
     p.record(i,92);
     if(i%2)assert.equal(p.freightLock(next),'');
   }
@@ -124,7 +124,7 @@ test('four independent job tracks, no skips, all 80 real vehicle paths fit, fini
 
 test('60 is inclusive, locked replays cannot score, and partial saves cannot jump gaps',()=>{
   const {open}=profile(),p=open();
-  for(const i of [1,79,80,94,-1,1.5,undefined,NaN,STAGES.length+80]){
+  for(const i of [1,79,80,94,99,100,114,-1,1.5,undefined,NaN,STAGES.length+80]){
     assert.equal(p.canPlay(i),false);
     assert.equal(p.record(i,100),null);
   }
@@ -149,13 +149,13 @@ test('60 is inclusive, locked replays cannot score, and partial saves cannot jum
   assert.equal(q.canPlay(4),false);
 });
 
-test('every special group requires its own complete chain and its main campaign gate',()=>{
+test('every special group has its own chain independent of daily scores',()=>{
   const scores={0:80,1:90,3:81,4:68,[STAGES.length+1]:90};
-  const {open}=profile({'career.v1':JSON.stringify({scores,converted:true})});
+  const {open}=profile({'career.v1':JSON.stringify({scores,dailyCount:100,converted:true})});
   const p=open(),first=STAGES.length;
   assert.equal(p.canPlay(first),true);
   assert.equal(p.canPlay(first+2),false);
-  assert.equal(p.canPlay(first+20),false);
+  assert.equal(p.canPlay(first+20),true);
   assert.equal(p.record(first,61,1),null);
   assert.equal(p.record(first,59),null);
   assert.ok(p.record(first,60));
@@ -163,4 +163,19 @@ test('every special group requires its own complete chain and its main campaign 
   assert.ok(p.record(2,60));
   assert.equal(open().canPlay(first+20),true);
   assert.equal(open().canPlay(first+21),false);
+});
+
+test('an existing 80-level clear starts at 81 and keeps the depot scores separate',()=>{
+  const scores=Object.fromEntries(Array.from({length:80},(_,i)=>[i,90]));
+  scores[95]=85;scores[155]=92;
+  const {open}=profile({'career.v1':JSON.stringify({scores,paid:{95:22},converted:true})});
+  const p=open();
+  assert.equal(p.resume(79),80);
+  assert.equal(p.best(95),0);
+  assert.equal(p.best(STAGES.length),85);
+  assert.equal(p.best(STAGES.length+60),92);
+  assert.equal(p.record(STAGES.length,85).earned,0);
+  assert.ok(open().canPlay(STAGES.length+1));
+  assert.ok(!open().canPlay(81));
+  assert.equal(open().best(95),0);
 });

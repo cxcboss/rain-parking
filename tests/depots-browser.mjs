@@ -17,7 +17,7 @@ try{
   await p.addInitScript(start=>{
     const scores=Object.fromEntries(Array.from({length:8},(_,i)=>[i,90]));
     for(let i=0;i<80;i++)scores[start+i]=90;
-    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({scores,converted:true}));
+    localStorage.setItem('citypark.v2.career.v1',JSON.stringify({scores,dailyCount:100,converted:true}));
   },STAGES.length);
   await p.clock.install();
   await p.goto((process.env.BASE||'http://127.0.0.1:8719/').split('#')[0]+'#freight');
@@ -29,7 +29,7 @@ try{
     if(i%20===0)await tap('fleet'+Math.floor(i/20));
     const job='job'+(81+i);
     await tap(job);await tick(50);
-    assert.equal(await id('number').textContent(),String(81+i));
+    assert.equal(await id('number').textContent(),'TVBD'[Math.floor(i/20)]+String(i%20+1).padStart(2,'0'));
     assert.ok(!await id('garage').isVisible());
     assert.equal(await id('street').evaluate(el=>el.getContext('webgl').getError()),0,job);
     if(i%20===19||i%20===0){

@@ -40,7 +40,7 @@ try{
   assert.ok(!await id('stages').isVisible());
   await tap('levels');await tap('homeLink');await focus('play');
   await tap('pick');await view('browse');
-  assert.equal(await id('completed').textContent(),'2 / 80');
+  assert.equal(await id('completed').textContent(),'2 / 100');
   assert.match(await id('stage01').getAttribute('aria-label'),/最佳 97 分/);
   assert.match(await id('stage80').getAttribute('aria-label'),/最佳 93 分/);
   await tap('jump61');
@@ -87,7 +87,8 @@ try{
   await tap('choose');await p.keyboard.press('Escape');await focus('choose');
   await back('backResult');await focus('play');
   await p.reload();await id('play').waitFor();
-  assert.equal(await id('homeNumber').textContent(),'第 80 关');
+  // The 79 saved wins plus the historical stage 80 score carry into the new district.
+  assert.equal(await id('homeNumber').textContent(),'第 81 关');
   assert.deepEqual(errors,[]);
   console.log('PASS',apple?'webkit':'chrome','default buttons, ranges, nested dialogs, focus, clock and save migration');
 }finally{await browser.close()}

@@ -73,7 +73,8 @@ try{
   await p.setViewportSize({width:320,height:568});await tick(150);
   await tap('homeToolsRotate');await tick(150);
   assert.ok(await p.locator('html.cw').count());
-  await tap('play');await tap('horn');await p.clock.fastForward(24000);
+  assert.equal(await read('homeNumber'),'第 02 关');
+  await tap('pick');await tap('stage01');await tap('horn');await p.clock.fastForward(24000);
   assert.equal(await park(3150),65);
   assert.equal(await p.locator('#losses [role=listitem]').count(),3);
   await check('rotated');

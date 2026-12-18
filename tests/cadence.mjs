@@ -11,8 +11,8 @@ try{
   p.on('pageerror',e=>errors.push(e.message));
   // Profile late stages with a saved campaign, without altering the renderer.
   await p.addInitScript(prefix=>{
-    const scores=Object.fromEntries(Array.from({length:79},(_,i)=>[i,75]));
-    localStorage.setItem(prefix+'career.v1',JSON.stringify({converted:true,scores}));
+    const scores=Object.fromEntries(Array.from({length:99},(_,i)=>[i,75]));
+    localStorage.setItem(prefix+'career.v1',JSON.stringify({converted:true,dailyCount:100,scores}));
   },base.includes('/crazygames/')?'willitpark.cg.v1.':'citypark.v2.');
   await p.goto(base);
   await p.waitForSelector('#game[aria-busy=false]');
@@ -36,7 +36,7 @@ try{
   const rows=[];
   let view=0;
   const views=[[1,0],[1,1],[3,1],[22,0],[22,1],[60,0],[60,1]];
-  if(process.env.EXTRA)views.push([28,1],[46,0],[71,0],[75,1]);
+  if(process.env.EXTRA)views.push([28,1],[46,0],[71,0],[75,1],[82,0],[95,1],[100,0]);
   for(const [stage,mode] of views){
     await p.locator('#levels').click();await p.locator('#browse').click();
 

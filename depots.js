@@ -134,7 +134,7 @@ export function install(){
   for(const [i,slot] of YARDS.entries()){
     const group=Math.floor(i/groupSize),n=i%groupSize;
     const base=starters[group*5+n%5];
-    const mark='TVBD'[group]+String(n+1).padStart(2,'0');
+    const {mark}=slot;
     const place={...base.place,line:group===3?'FREIGHT ONLY':mark};
     const number=slot.number;
     Object.assign(slot,base,{number,mark,place,build:rig});

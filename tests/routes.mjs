@@ -1,3 +1,4 @@
+import {manoeuvres} from './courses.mjs';
 // [pedal, steering, hold in milliseconds], release the controls between moves.
 // Positive steering turns the front wheels right. Use only real player inputs.
 import {ROUTES} from '../levels.js';
@@ -127,7 +128,17 @@ const arrivals={
 71:[[-1,0,2500],[-1,1,1780],[1,-1,1490],[-1,1,1390],[1,-1,1680],[1,0,2860]],
 77:[[-1,0,1720],[-1,-1,2390],[1,1,2250],[-1,-1,1960],[1,1,1480],[1,0,2820]]
 };
+const detours={
+  39:[[1,-1,2350],[-1,1,1170]],
+  49:[[-1,-1,1850],[1,1,2070]],
+  54:[[1,-1,2450],[-1,1,1470]],
+  61:[[1,-1,2250],[-1,1,1070]],
+  64:[[-1,-1,2350],[1,1,1470]],
+  70:[[-1,-1,2170]],
+  78:[[-1,1,1970]]
+};
 export function sequence(index){
+  if(ROUTES[index].course)return manoeuvres(index);
   if(arrivals[index+1]){
     const moves=[];
     for(const [drive,steer,ms] of arrivals[index+1]){
@@ -150,7 +161,12 @@ export function sequence(index){
       moves.push([1,0,run],[0,0,gap-run,true]);
     }else moves.push([0,0,4900],[0,0,gap-4900,true]);
   }
-  if(delay)moves.push([0,0,delay]);
+  if(detours[index+1]){
+    const opening=detours[index+1].flatMap(([d,s,t])=>[[0,s,540],[d,s,t],[0,0,820]]);
+    const wait=delay+(index===77?400:0)-opening.reduce((sum,row)=>sum+row[2],0);
+    if(wait>0)moves.push([0,0,wait]);
+    moves.push(...opening);
+  }else if(delay)moves.push([0,0,delay]);
   if(index===3)moves.push([0,0,4100]);
   if(index===1)moves.push([0,0,1800]);
   if(turnIns[index+1]){

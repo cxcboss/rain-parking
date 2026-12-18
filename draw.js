@@ -1,3 +1,5 @@
+import {tractor,midHitch} from './freight.js';
+import {rider} from './riders.js';
 import {touchDevice} from './display.js';
 import {streetscape} from './streetscape.js';
 import {loadGT,assembleGT} from './grandtour.js';
@@ -139,7 +141,7 @@ class Effects{
     this.quad([a[0]-x,y,a[1]-z],[a[0]+x,y,a[1]+z],[b[0]+x,y,b[1]+z],[b[0]-x,y,b[1]-z],c)
   }
   shadow(o,shift,opacity){
-    const w=o.type?o.width*.435:.215,l=o.type?o.length*.447:.211;
+    const w=o.type||o.role?o.width*.435:.215,l=o.type||o.role?o.length*.447:.211;
     const c=cos(o.a),s=sin(o.a),height=o.footway?.137:.018;
     const ring=this.ring,shape=outline[+!!o.type],ink=this.ink,centre=this.centre;
     ink[3]=opacity;
@@ -172,7 +174,17 @@ class Effects{
         this.stroke(at(b,x,z),at(b,x-d*.53,z),.15,color);
       }
     }
-    if(g.hint>0){
+    if(g.gate){
+      const b=g.gate,ring=[1,.61,.08,1],glow=[1,.46,.03,reduce?.46:.46+.22*sin(time*4)];
+      let prev=at(b,b.half,0);
+      for(let i=1;i<=40;i++){
+        const a=i*Math.PI/20,next=at(b,cos(a)*b.half,sin(a)*b.half);
+        this.stroke(prev,next,g.hint?.44:.28,glow,.039);
+        this.stroke(prev,next,.104,ring,.044);
+        prev=next;
+      }
+      for(const d of [-1,1])for(const z of [-.35,.15])this.stroke(at(b,d*.52,z+.39),at(b,0,z),.12,ring,.046);
+    }else if(g.hint>0){
       const boost=reduce?1:.87+.13*cos(time*7);
       const w=bay.half,l=bay.halfL,amber=[1,.64,.095,boost];
       const points=[[-w,-l],[w,-l],[w,l],[-w,l]].map(([x,z])=>at(bay,x,z));
@@ -183,6 +195,12 @@ class Effects{
       const x=side*bay.half,z=end*bay.halfL;
       this.stroke(at(bay,x,z),at(bay,x,z-.58*end),LINE_WIDTH,bright);
       this.stroke(at(bay,x,z),at(bay,x-.47*side,z),LINE_WIDTH,bright);
+    }
+    if(!g.ended&&!g.hold&&g.near.d<.66){
+      const {from,to}=g.sensor;
+      const tint=g.near.d<.23?[1,.14,.06,1]:[1,.64,.09,.97];
+      this.stroke(from,to,.17,[...tint.slice(0,3),.28],.059);
+      this.stroke(from,to,.063,tint,.06);
     }
     if(g.index===0&&!g.ended){
       const dir=g.gear||(g.route.setup?1:entry);
@@ -387,8 +405,7 @@ export class Scene{
     this.route=key;
     if(route.yard&&this.rig?.spec!==route.spec){
       if(this.rig)for(const m of [this.rig.cab,this.rig.van,...this.rig.wheels])this.dispose(m);
-      const {cab,van,wheels}=route.build(route.spec);
-      this.rig={spec:route.spec,cab:upload(gl,cab),van:van&&upload(gl,van),wheels:wheels.map(w=>upload(gl,w))};
+      this.rig=this.loadRig(route);
     }
     for(const mesh of this.pool.values())this.dispose(mesh);
     this.pool.clear();
@@ -559,6 +576,79 @@ export class Scene{
     gl.texParameteri(cube,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     this.probed=this.route;
   }
+  loadRig(route){
+    const {cab,van,wheels}=route.build(route.spec),gl=this.gl;
+    return {spec:route.spec,cab:upload(gl,cab),van:van&&upload(gl,van),wheels:wheels.map(w=>upload(gl,w))};
+  }
+  drawRig(g,rig){
+    const q=g.car;
+    const t=q.trailer,radius=.346*q.spec.wheelScale;
+    this.mesh(rig.cab,model(q.x,0,q.z,q.a));
+    if(t)this.mesh(rig.van,model(t.x,0,t.z,t.a));
+    for(const [i,s] of [[0,-1],[1,1]]){
+      for(const zz of [-q.spec.front,q.spec.arm]){
+        if(!q.spec.track&&s===1&&zz<0)continue;
+        const [x,z]=at(q,s*(zz<0?q.spec.track:q.spec.rearTrack),zz);
+        const a=q.a+(zz<0?wheelAngle(g.steer,s,q.spec):0);
+        this.mesh(rig.wheels[i],model(x,radius,z,a,-g.travel/radius));
+      }
+      if(t)for(const dz of [-.46,.46]){
+        const [x,z]=at(t,s*.907,t.spec.base-t.spec.hitch+dz);
+        this.mesh(rig.wheels[i],model(x,.426,z,t.a,-g.trailerTravel/.425));
+      }
+    }
+  }
+  // The depot uses the actual driving meshes. Capture each vehicle once
+  // without touching the live camera, selected car or reflection texture.
+  portrait(route,canvas){
+    const {spec}=route,gl=this.gl,p=this.solid;
+    this.portraits??=new Map();
+    let pixels=this.portraits.get(spec);
+    const w=480,h=232,ctx=canvas.getContext('2d');
+    if(!ctx||gl.isContextLost())return;
+    if(!pixels){
+      const rig=this.loadRig(route),cam=new Camera(),a=spec===tractor?-2.16:-2.29;
+      const centreY=({trike:.8,bus:1.36,boxtruck:1.4,tractor:1.64})[spec.id];
+      const travel=spec===tractor?midHitch:-spec.arm;
+      const car=centre({x:sin(a)*travel,z:-cos(a)*travel,a,trailer:a},spec);
+      const g={car,route,spec,gear:0,travel:0,trailerTravel:0,steer:0};
+      const tilt=.245,b=cos(tilt),t=sin(tilt);
+      cam.preview=true;cam.right=[1,0,0];cam.up=[0,b,-t];cam.front=[0,-t,-b];
+      cam.offset=0;cam.u=.268;cam.v=cam.u*h/w;
+      let distance=0;
+      for(const q of [car,car.trailer].filter(Boolean)){
+        for(const i of [-1,1])for(const j of [-1,1])for(const y of [-centreY,centreY]){
+          const [x,z]=at(q,i*q.spec.half,j*q.spec.halfL);
+          distance=max(distance,max(abs(x)/cam.u,abs(b*y-t*z)/cam.v)*1.035+t*y+b*z);
+        }
+      }
+      cam.eye=[0,centreY+distance*t,distance*b];cam.projection();
+      const fb=gl.createFramebuffer(),buffers=[];
+      try{
+        gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+        for(const [type,slot] of [[gl.RGBA4,gl.COLOR_ATTACHMENT0],[gl.DEPTH_COMPONENT16,gl.DEPTH_ATTACHMENT]]){
+          const r=gl.createRenderbuffer();buffers.push(r);
+          gl.bindRenderbuffer(gl.RENDERBUFFER,r);gl.renderbufferStorage(gl.RENDERBUFFER,type,w,h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER,slot,gl.RENDERBUFFER,r);
+        }
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return;
+        gl.viewport(0,0,w,h);gl.scissor(0,0,w,h);gl.clearColor(0,0,0,0);
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        p.last.frame=-1;this.common(p,g,cam);
+        for(const [key,value] of Object.entries({pass:1,showroom:1,useProbe:0,cut:0,finish:0}))scalar(gl,p,key,value);
+        this.drawRig(g,rig);this.endMesh();
+        pixels=ctx.createImageData(w,h);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.data.buffer));
+        this.portraits.set(spec,pixels);
+      }finally{
+        p.last.frame=-1;p.last.stage=null;
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);
+        for(const r of buffers)gl.deleteRenderbuffer(r);
+        for(const m of [rig.cab,rig.van,...rig.wheels])this.dispose(m);
+      }
+    }
+    canvas.width=w;canvas.height=h;ctx.putImageData(pixels,0,0);canvas.hidden=false;
+  }
   geometry(g,reflected,cam=this.cam){
     const gl=this.gl,q=g.car,p=this.solid;
     gl.bindFramebuffer(gl.FRAMEBUFFER,reflected?this.fb:null);
@@ -572,23 +662,8 @@ export class Scene{
     scalar(gl,p,'useProbe',Number(!cam.preview));
     scalar(gl,p,'showroom',Number(!!cam.preview));scalar(gl,p,'pass',reflected?-1:1);scalar(gl,p,'cut',0);scalar(gl,p,'finish',this.custom.finish||0);
     const special=g.route.yard&&!cam.preview&&!cam.workshop;
-    if(special){
-      const t=q.trailer,radius=.346*q.spec.wheelScale;
-      this.mesh(this.rig.cab,model(q.x,0,q.z,q.a));
-      if(t)this.mesh(this.rig.van,model(t.x,0,t.z,t.a));
-      for(const [i,s] of [[0,-1],[1,1]]){
-        for(const zz of [-q.spec.front,q.spec.arm]){
-          if(!q.spec.track&&s===1&&zz<0)continue;
-          const [x,z]=at(q,s*(zz<0?q.spec.track:q.spec.rearTrack),zz);
-          const a=q.a+(zz<0?wheelAngle(g.steer,s,q.spec):0);
-          this.mesh(this.rig.wheels[i],model(x,radius,z,a,-g.travel/radius));
-        }
-        if(t)for(const dz of [-.46,.46]){
-          const [x,z]=at(t,s*.907,t.spec.base-t.spec.hitch+dz);
-          this.mesh(this.rig.wheels[i],model(x,.426,z,t.a,-g.trailerTravel/.425));
-        }
-      }
-    }else if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
+    if(special)this.drawRig(g,this.rig);
+    else if(cam.inside&&!reflected)this.mesh(this.hood,model(q.x,0,q.z,q.a));
     if(!special&&!cam.inside&&(!cam.inset||['bird','left','right'].includes(cam.kind))){
       this.mesh(this.hero,model(q.x,0,q.z,q.a),cam.kind);
       const {front,arm,track,rearTrack,wheelScale}=this.spec;
@@ -623,11 +698,13 @@ export class Scene{
         this.mesh(this.pool.get(o.plate),model(o.x,0,o.z,o.a));
         return;
       }
-      if(!cam.sees(o.x,o.z,.55,.55,y))return;
-      const frame=o.gesture??(o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*8)%12:0),v=o.variant,key=v*32+frame;
+      const wheels=o.role&&o.role!=='foot'&&o.role!=='runner',run=o.walking&&(o.runs||o.role==='runner');
+      if(!cam.sees(o.x,o.z,wheels?1.2:.55,wheels?1.2:.55,y))return;
+      const frame=wheels?Math.floor(o.path*5)%8:o.gesture??(o.wait&&o.response==='phone'?-1:o.walking?Math.floor(o.path*(run?5:8))%12:0);
+      const v=run?4:o.variant,key=wheels?o.role+frame:run?320+frame:v*32+frame;
       if(!this.people.has(key)){
         // Uploading an element buffer changes the active VAO's binding.
-        this.endMesh();this.people.set(key,upload(gl,walker(frame,v)));
+        this.endMesh();this.people.set(key,upload(gl,wheels?rider(o.role,frame):walker(frame,v,run)));
       }
       this.mesh(this.people.get(key),model(o.x,o.footway?.122:0,o.z,o.a));
     });
@@ -693,7 +770,7 @@ export class Scene{
         if(kind==='back'&&this.views.legacy)this.analogue(g,time);
         else this.paint(g,this.lens,time);
         if(kind==='bird'&&g.hint>0){
-          const [u,v]=this.lens.project(g.route.bay.x,g.route.bay.z);
+          const [u,v]=this.lens.project(g.target.x,g.target.z);
           this.birdPin=[x+u,y+v];
         }
       }

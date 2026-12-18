@@ -200,7 +200,7 @@ export function player({paint,sticker,kit}){
 }
 
 // Articulated walking cycle. Cache these poses and share them across all cameras.
-export function walker(frame,variant){
+export function walker(frame,variant,running=false){
   const m=new Mesh(),phase=TAU*frame/12,point=frame>=12,step=frame<0||point?0:sin(phase);
   const coat=[0xda6637,0x237b7d,0xefa418,0xeae0cf,0x495583,0x992c39,0x6d8350][variant%7];
   const pants=[0x293044,0x786e5c,0x272f39,0x466188][variant%4];
@@ -261,12 +261,20 @@ export function walker(frame,variant){
     ball(s*.114,y+.591,-.051-tilt,.023,.04,.032,skin);
     const swing=s*step;
     const hip=[s*.1,y-.06,0],knee=[s*.106,.44,-.081-.154*swing],ankle=[s*.108,.102+.092*Math.max(0,-s*cos(phase))*Number(frame>=0&&!point),-.29*swing];
+    if(running){
+      const lift=Math.max(0,-s*cos(phase));
+      knee[1]+=.074*lift;knee[2]-=.11*swing;
+      ankle[1]+=.21*lift;ankle[2]=-.37*swing+.144*lift;
+    }
     m.tube(hip,knee,.105,pants,0,8,.08);m.tube(knee,ankle,.079,pants,0,8,.058);
     ball(...knee,.08,.081,.08,pants);
     ball(ankle[0],ankle[1]-.024,ankle[2]-.06,.079,.067,.14,0xf1e8de);
     ball(ankle[0],ankle[1]-.063,ankle[2]-.067,.083,.029,.143,0x343737);
     m.tube([ankle[0]-.055,ankle[1]+.013,ankle[2]-.109],[ankle[0]+.055,ankle[1]+.013,ankle[2]-.109],.012,coat,M.MAT,5);
     const elbow=[(shopper?.246:.226)*s,y+.153,phone?-.107:.11*swing],hand=[(phone?.069:shopper?.264:.21)*s,y+(phone?.338:-.078),phone?-.317:.188*swing-.067];
+    if(running){
+      elbow[2]=.234*swing;hand[1]=y+.184-.104*swing;hand[2]=elbow[2]-.236;
+    }
     if(point){
       const lift=(1+sin(phase))*.5;
       if(s>0){

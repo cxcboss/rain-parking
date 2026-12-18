@@ -64,7 +64,7 @@ async function open(){
   return {id,click,tick,key,hold,choose,pointer,event,window,behaviour:value=>{response=value}};
 }
 let {id,click,tick,key,hold,choose,pointer,event,window,behaviour}=await open();
-for(let i=0;i<80;i++){
+for(let i=0;i<100;i++){
   choose(i);
   assert.equal(id('number').textContent,String(i+1).padStart(2,'0'));
   if(needsHorn(i))click('horn');
@@ -81,7 +81,7 @@ for(let i=0;i<80;i++){
 }
 assert.ok(id('next').hidden);
 const lastScore=id('score').textContent;
-click('choose');tick(40);assert.ok(id('stages').open);assert.equal(id('completed').textContent,'80 / 80');
+click('choose');tick(40);assert.ok(id('stages').open);assert.equal(id('completed').textContent,'100 / 100');
 click('backMenu');tick(40);
 assert.ok(!id('stages').open&&id('results').open);
 assert.equal(id('score').textContent,lastScore);
@@ -121,4 +121,4 @@ const refreshed=await open();
 assert.equal(refreshed.id('number').textContent,'05');
 assert.equal(refreshed.id('volume').getAttribute('aria-label'),'打开声音');
 refreshed.click('levels');refreshed.click('browse');assert.match(refreshed.id('stage10').getAttribute('aria-label'),/98 分/);
-console.log('PASS 80/80 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');
+console.log('PASS 100/100 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');

@@ -26,7 +26,7 @@ try{
     assert.ok(!await id('stages').isVisible());
     await p.goto(base.split('#')[0]+'#race');await p.reload();
     await id('stage01').waitFor();
-    assert.equal(await p.locator('.stage:visible').count(),80);
+    assert.equal(await p.locator('.stage:visible').count(),100);
     assert.equal(await p.locator('#raceTab,#race01').count(),0);
     assert.deepEqual(errors,[]);
     console.log(tag,'PASS suspended mode, old shortcut and links',base);
@@ -37,7 +37,7 @@ try{
     await p.keyboard.press('b');await id('stages').waitFor();
     await shot('list');
     assert.equal(await read('completed'),'0 / 15');
-    await click('dailyTab');assert.equal(await read('completed'),'0 / 80');
+    await click('dailyTab');assert.equal(await read('completed'),'0 / 100');
     await click('raceTab');assert.equal(await p.locator('.stage:visible').count(),15);
     await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+800)));
     for(const [i,moves] of races.entries()){
