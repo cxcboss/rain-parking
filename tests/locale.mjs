@@ -55,7 +55,7 @@ async function check(locale,platform,mobile){
   await click('browse');assert.equal(await f.locator('.stage').count(),100);
   await clean();assert.equal(await f.locator('.stage:enabled').count(),1);
   await click('jump61');assert.ok(await id('stage80').isDisabled());
-  await click('site-daily');await clean();assert.equal(await f.locator('.stage:enabled:visible').count(),0);
+  await click('site-daily');await clean();assert.equal(await f.locator('.stage:enabled:visible').count(),3);
   await click('backMenu');await click('homeLink');await click('special');await id('job81').waitFor();await clean();
   assert.ok(await id('job81').isEnabled());await click('fleet3');await id('job141').waitFor();await clean();
   await click('backMenu');await click('pick');await click('stage01');await frame();

@@ -125,5 +125,5 @@ click('volume');assert.equal(id('volume').getAttribute('aria-label'),'打开声�
 const refreshed=await open();
 assert.equal(refreshed.id('number').textContent,'05');
 assert.equal(refreshed.id('volume').getAttribute('aria-label'),'打开声音');
-refreshed.click('levels');refreshed.click('browse');assert.match(refreshed.id('stage10').getAttribute('aria-label'),/98 分/);
+refreshed.click('levels');refreshed.click('browse');assert.match(refreshed.id('stage10').getAttribute('aria-label'),/100 分/);
 console.log('PASS 100/100 · DOM keyboard / simulated touch / penalties / timeout / pause / blur / in-memory storage');

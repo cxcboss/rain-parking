@@ -1229,3 +1229,59 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
 @media (orientation:portrait){
   #game.touch.special.inside #note{top:calc(var(--safe-t) + var(--lg) + var(--s1));max-width:49%}
 }
+
+/* Loan cars and the result previews share one on-demand image sheet. */
+#mainMenu #today{grid-column:1/-1;height:var(--lg);font-size:var(--body);gap:var(--s3);padding:0 clamp(14px,2cqw,22px);letter-spacing:normal}
+#mainMenu #today svg{width:21px;color:#ffd28e}
+#mainMenu #todayCount{font-size:var(--caption);color:#ffdfaa}
+#game.trial #garage{display:none}
+.postcard{display:block;flex:none;aspect-ratio:16/9;background-size:1000% 2000%;background-color:#1b2c37;border-radius:9px}
+#stageGrid.trio .stage{padding:7px;display:flex;gap:12px;justify-content:start;text-align:left}
+#stageGrid.trio .postcard{width:clamp(68px,25%,112px)}
+#stageGrid.trio .stage small{display:block;color:#9aeadf;margin-top:4px;font-size:var(--caption)}
+#stageGrid.trio .stage.passed{background:#153d3d}
+#stageGrid.trio .stage::after{display:none}
+#results[open]:has(#extras:not([hidden])){--compact:440px;gap:12px}
+#extras{display:grid;gap:8px;flex:none}
+.previewCard{display:flex;align-items:center;gap:12px;padding:8px;background:#ffffff09;border:1px solid #ffffff12;border-radius:14px}
+.previewCard .postcard{width:38%;max-width:136px}
+.previewCard>div{min-width:0;flex:1}
+.previewCard small,.previewCard strong{display:block;line-height:1.25;overflow-wrap:anywhere}
+.previewCard small{color:#90dfd5;font-size:var(--caption);font-weight:600}
+.previewCard strong{font-size:var(--body);margin-top:4px}
+#carKicker{color:#ffcf88}
+#progressLine{height:5px;background:#ffffff1c;border-radius:4px;overflow:hidden;margin-top:9px}
+#carFill{height:100%;background:linear-gradient(90deg,#f9a53a,#ffe297);border-radius:inherit}
+#results #driveNew,#results #aid{color:#a3f8e1;border-color:#4ab4a7aa;background:#145152;min-height:44px;height:auto;padding:4px 8px;font-size:var(--body);white-space:normal}
+#results #driveNew{margin-top:6px;width:100%}
+@container (max-height:520px){
+  #results[open]:has(#extras:not([hidden])){--compact:660px;gap:6px;padding:10px}
+  #extras{grid-template-columns:repeat(auto-fit,minmax(min(45%,200px),1fr))}
+  .previewCard{padding:5px;gap:8px}
+  .previewCard .postcard{width:32%;max-width:110px}
+  .previewCard strong,.previewCard small,#results #driveNew{font-size:12px}
+  #results #driveNew{margin-top:3px}
+  #results #stats{padding:0}
+  #results #reward{font-size:12px;line-height:1.2}
+}
+@container (max-height:330px){
+  #results[open]:has(#extras:not([hidden])){gap:4px;padding:6px}
+  #results #carCard:has(#driveNew:not([hidden])) #carKicker{display:none}
+  #results #driveNew{margin-top:0}
+  .previewCard strong{margin-top:0}
+  .previewCard{gap:5px;padding:3px}
+  #results #headline{font-size:18px}
+}
+@container (max-height:420px) and (orientation:landscape){
+  #mainMenu #today{justify-content:center}
+}
+#stages[data-view=browse] #stageGrid.trio{max-height:none;grid-auto-rows:max-content}
+#stages.quickTrio[data-view=browse]{--menu-width:440px}
+#stages.quickTrio #stageGrid.trio .postcard{width:30%}
+@container (max-height:520px) and (orientation:landscape){
+  #stages.quickTrio[data-view=browse]{--menu-width:600px;grid-template-columns:1fr}
+  #stages.quickTrio[data-view=browse] #stageGrid.trio{grid-area:2/1;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+  #stages.quickTrio #stageGrid.trio .stage{flex-direction:column;gap:6px;text-align:center;font-size:13px}
+  #stages.quickTrio #stageGrid.trio .postcard{width:clamp(64px,30cqh,124px)}
+  #stages.quickTrio #stageGrid.trio small{font-size:11px}
+}

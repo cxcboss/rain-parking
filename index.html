@@ -7,20 +7,20 @@
 <meta name="color-scheme" content="dark">
 <title>泊车日常</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./web/dash.css?v=8a19ac983c9d">
+<link rel="stylesheet" href="./web/dash.css?v=1cd3c16e30e3">
 
 <link rel="preload" href="./ripple.webp" as="image">
 <script type="importmap">{
   "imports": {
-    "./web/game.js": "./web/game.js?v=8a19ac983c9d",
-    "./web/depots.js": "./web/depots.js?v=8a19ac983c9d",
-    "./web/chunk.js": "./web/chunk.js?v=8a19ac983c9d",
-    "./camera.js": "./web/game.js?v=8a19ac983c9d",
-    "./draw.js": "./web/game.js?v=8a19ac983c9d"
+    "./web/game.js": "./web/game.js?v=1cd3c16e30e3",
+    "./web/depots.js": "./web/depots.js?v=1cd3c16e30e3",
+    "./web/chunk.js": "./web/chunk.js?v=1cd3c16e30e3",
+    "./camera.js": "./web/game.js?v=1cd3c16e30e3",
+    "./draw.js": "./web/game.js?v=1cd3c16e30e3"
   }
 }</script>
-<link rel="modulepreload" href="./web/game.js?v=8a19ac983c9d">
-<link rel="modulepreload" href="./web/chunk.js?v=8a19ac983c9d">
+<link rel="modulepreload" href="./web/game.js?v=1cd3c16e30e3">
+<link rel="modulepreload" href="./web/chunk.js?v=1cd3c16e30e3">
 </head>
 <body>
 <main id="game" class="atHome" aria-label="泊车日常" data-en-label="Will It Park?" aria-busy="true">
@@ -175,6 +175,18 @@
   </div>
   <div id="reward" hidden></div>
   <div id="losses" role="list" aria-label="扣分明细" data-en-label="Score breakdown" hidden></div>
+  <div id="extras" hidden>
+    <div id="previewStop" class="previewCard" hidden>
+      <span id="stopArt" class="postcard" aria-hidden="true"></span>
+      <div><small id="stopKicker"></small><strong id="stopName"></strong></div>
+    </div>
+    <div id="carCard" class="previewCard" hidden>
+      <span id="carArt" class="postcard" aria-hidden="true"></span>
+      <div id="carInfo"><small id="carKicker"></small><strong id="carName"></strong>
+        <div id="progressLine"><div id="carFill"></div></div>
+      </div>
+    </div>
+  </div>
   <div id="actions"></div>
 </dialog>
 <dialog id="shop" aria-labelledby="shopTitle">
@@ -188,7 +200,7 @@
   <div id="choices"></div>
   <footer id="shopBottom"><div id="careerInfo" hidden></div><div id="swapNotice" role="status" hidden data-en="Switching cars restarts this level">换车会重开本关</div><div id="shopActions"><span id="balance"></span></div></footer>
 </dialog>
-<script type="module" src="./web/game.js?v=8a19ac983c9d"></script>
+<script type="module" src="./web/game.js?v=1cd3c16e30e3"></script>
 </body>
 </html>
 

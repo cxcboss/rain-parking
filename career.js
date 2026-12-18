@@ -23,11 +23,15 @@ export const valueFor=points=>points>=60?10+Math.floor((Math.min(100,points)-60)
 function dayIndex(date){
   return Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
 }
-const pools=[r=>r.pullIn,r=>r.street,r=>r.uturn].map(test=>ROUTES.flatMap((r,i)=>test(r)?[i]:[]));
+// Rotate a warm-up, street parking and a manoeuvring puzzle independently.
+// Trial cars are loaners. A late-stage trial must never bridge a campaign gap.
+const pools=[[3,4,8,15,23,31,35],[6,9,17,22,28,33,38],[11,16,24,29,32,45,63,82]];
+const loans=[['rally','modely','dolphin','sport','sedan'],['mini','van','taxi','wagon','pocket','cross'],['pseven','coupe','suv','mpv']];
 export function challenges(date=new Date()){
   const day=dayIndex(date);
-  return pools.map((pool,i)=>pool[(day+i*3)%pool.length]);
+  return pools.map((pool,i)=>pool[(day+i*3)%pool.length]-1);
 }
+const streakPrize=days=>Math.min(30,10+(days-1)*5);
 export function career(read,save,now=()=>new Date()){
   let data,records,cleared;
   // Both pre-career save modes count for level access. Keep isolated
@@ -50,7 +54,8 @@ export function career(read,save,now=()=>new Date()){
       if(Number.isInteger(n)&&n>=PASS_SCORE&&n<=(PLAYABLE[i]?.yard?100:103)&&PLAYABLE[i]&&!PLAYABLE[i].race)scores[i]=n;
     }
     data={dailyCount:ROUTES.length,converted:v?.converted===true,lessons:(v?.lessons|0)&3,scores,paid:v?.paid&&typeof v.paid==='object'?v.paid:{},owned:Array.isArray(v?.owned)?v.owned:[],coins:Number.isSafeInteger(v?.coins)?Math.max(0,v.coins):0,
-      day:v?.day,bonuses:Array.isArray(v?.bonuses)?v.bonuses:[]};
+      day:v?.day,fullDay:v?.fullDay,streak:Math.max(0,v?.streak|0),
+      stops:Array.isArray(v?.stops)?v.stops:[],bonuses:Array.isArray(v?.bonuses)?v.bonuses:[]};
     const readBest=key=>{
       const n=Number(read(key,'0'));
       return Number.isInteger(n)&&n>=PASS_SCORE&&n<=103?n:0;
@@ -124,18 +129,39 @@ export function career(read,save,now=()=>new Date()){
   }
   function daily(){
     const date=now(),day=dayIndex(date);
-    return {day,indices:challenges(date),done:day===data.day?data.bonuses:[]};
+    const indices=challenges(date);
+    const models=loans.map((row,i)=>row[(day+i)%row.length]);
+    const done=day===data.day?indices.filter(i=>data.stops.includes(i)||data.bonuses.includes(i)):[];
+    const streak=data.fullDay===day||data.fullDay===day-1?data.streak:0;
+    return {day,indices,models,done,streak,prize:streakPrize(streak+(data.fullDay===day?0:1))};
+  }
+  function stamp(today,i,score){
+    const {day,done,indices,streak,prize}=today;
+    if(!indices.includes(i))return {bonus:0,prize:0};
+    if(day!==data.day){data.day=day;data.bonuses=[];data.stops=[]}
+    const bonus=score>=85&&!data.bonuses.includes(i)?5:0;
+    if(bonus)data.bonuses.push(i);
+    if(!done.includes(i))data.stops.push(i);
+    const full=done.length===2&&!done.includes(i)&&data.fullDay!==day;
+    if(full){data.streak=streak+1;data.fullDay=day}
+    return {bonus,prize:full?prize:0};
+  }
+  function trial(i,score,started){
+    const today=daily();
+    if(started!==today.day||!today.indices.includes(i)||!Number.isInteger(score)||score<PASS_SCORE||score>103)return null;
+    const {bonus,prize}=stamp(today,i,score),earned=bonus+prize;
+    data.coins+=earned;persist();
+    return {earned,bonus,prize,unlocked:[],models:[]};
   }
   function record(i,score,extra=0,clean=false){
     if(!canPlay(i)||!Number.isInteger(score)||!Number.isInteger(extra)||extra<0||extra>3||
       score-extra>100||score-extra<PASS_SCORE||(PLAYABLE[i].yard&&extra))return null;
-    const old=data.scores[i]||0,prior=counts(),{day,indices,done}=daily();
-    const bonus=score>=85&&indices.includes(i)&&!done.includes(i)?5:0;
+    const old=data.scores[i]||0,prior=counts();
+    const {bonus,prize}=score>=85?stamp(daily(),i,score):{bonus:0,prize:0};
     const payment=valueFor(score-extra)+extra;
     const paid=Number(data.paid[i])||0;
-    const earned=Math.max(0,payment-paid)+bonus;
+    const earned=Math.max(0,payment-paid)+bonus+prize;
     data.paid[i]=Math.max(payment,paid);
-    if(bonus){data.day=day;data.bonuses=[...done,i]}
     const before=data.lessons;
     if(clean&&i<2)data.lessons|=1<<i;
     const best=bestScore(i);
@@ -144,15 +170,16 @@ export function career(read,save,now=()=>new Date()){
       records[i]=score;save(bestKey(i),score);
     }
     const after=counts();
-    const unlocked=Object.keys(rules).filter(id=>lock(id,prior)&&!lock(id,after)).map(id=>vehicle(id).name);
+    const models=Object.keys(rules).filter(id=>lock(id,prior)&&!lock(id,after));
+    const unlocked=models.map(id=>vehicle(id).name);
     if(!old&&PLAYABLE[i].yard&&(i-STAGES.length)%groupSize!==groupSize-1)unlocked.push(PLAYABLE[i+1].name);
-    return {first:!old,key:before!==3&&data.lessons===3,earned,bonus,unlocked,gold:old<90&&score>=90&&!!ROUTES[i]};
+    return {first:!old,key:before!==3&&data.lessons===3,earned,bonus,prize,models,unlocked,gold:old<90&&score>=90&&!!ROUTES[i]};
   }
-  function next(){
+  function upcoming(){
     const n=counts(),id=Object.keys(rules).find(id=>lock(id,n));
-    return id?say('再过 '+(rules[id][0]-n.clear)+' 关得 ','In '+(rules[id][0]-n.clear)+' clears · ')+vehicle(id).name:'';
+    return id?{id,total:rules[id][0],count:n.clear}:null;
   }
-  return {reload,convert,counts,next,lock,freightLock,canPlay,resume,bestScore,price,cost,purchase,daily,record,
+  return {reload,convert,counts,upcoming,trial,lock,freightLock,canPlay,resume,bestScore,price,cost,purchase,daily,record,
     get key(){return data.lessons===3},best:i=>data.scores[i]||0,get coins(){return data.coins},
     get model(){const id=read('vehicle','sedan');return lock(id)?'sedan':id}};
 }

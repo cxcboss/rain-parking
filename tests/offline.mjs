@@ -20,7 +20,7 @@ function include(file){
 }
 include('./game.js');
 const pack=include('./depots.js');
-const images=Object.fromEntries(['ripple','studio'].map(k=>[k,'data:image/webp;base64,'+readFileSync(k+'.webp').toString('base64')]));
+const images=Object.fromEntries(['ripple','studio','stops'].map(k=>[k,'data:image/webp;base64,'+readFileSync(k+'.webp').toString('base64')]));
 const sounds=Object.fromEntries(['horn','scrape','crash'].map(k=>[k,'data:audio/mpeg;base64,'+readFileSync(k+'.mp3').toString('base64')]));
 const body="const modelURL='data:model/gltf-binary;base64,"+readFileSync('ling.glb').toString('base64')+"';"+'const sounds='+JSON.stringify(sounds)+';const images='+JSON.stringify(images)+';\n'+[...modules.values()].map(m=>m.code).join('\n').replace("import('./depots.js')",'Promise.resolve('+pack+')');
 const html=read('index.html').replace(/<script type="importmap">[\s\S]*?<\/script>/,'')

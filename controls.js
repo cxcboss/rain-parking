@@ -28,6 +28,7 @@ const icons={
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zm12.7-.3a5 5 0 0 1 0 6.6M19 5.7a9 9 0 0 1 0 12.6"/>',
   mute:'<path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5"/>',
   camera:'<path d="M2 9a2 2 0 0 1 2-2h3l1.8-3h6.4L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   above:'<path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4"/><rect x="8.3" y="6" width="7.4" height="12" rx="2"/>',
   reset:'<path d="M4.25 8a8.5 8.5 0 1 1 .11 8M3 3v6h6"/>',
   up:'<path d="m5 11 7-7 7 7M12 5v15"/>',

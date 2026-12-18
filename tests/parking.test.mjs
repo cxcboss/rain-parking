@@ -59,7 +59,7 @@ test('no success on an edge, at speed or skewed. Reversed heading counts with a 
 test('out of time, interrupted inputs and reset',()=>{
   const g=new Drive(9);g.update(15,{drive:0,steer:1});
   assert.equal(g.seconds,0);g.update(1,{drive:1,steer:0});g.interrupt();
-  assert.equal(g.speed,0);g.update(32);assert.equal(g.state,'expired');assert.equal(g.seconds,32);
+  assert.equal(g.speed,0);g.update(g.limit);assert.equal(g.state,'expired');assert.equal(g.seconds,78);
   g.reset();assert.equal(g.state,'ready');assert.equal(g.seconds,0);assert.equal(g.damage,0);
 });
 test('coupe actually straddles the line, repeated pressure, light and heavy damage',()=>{
@@ -160,9 +160,9 @@ test('sound dispatch for repeated contact, reverse ping, master mute and pause',
 });
 
 test('paint clearance uses the driver’s left, right, front and rear for both headings',()=>{
-  assert.deepEqual(ROUTES.slice(0,3).map(r=>+(r.bay.half*2*METRES).toFixed(2)),[2.36,2.33,2.29]);
+  assert.deepEqual(ROUTES.slice(0,3).map(r=>+(r.bay.half*2*METRES).toFixed(2)),[2.36,2.33,2.36]);
   for(const [i,{bay:b}] of ROUTES.entries()){
-    if(i>=2)assert.ok(b.half*METRES>=1.095-1e-9&&b.half*METRES<=1.145+1e-9);
+    if(i>=2)assert.ok(b.half*METRES>=1.095-1e-9&&b.half*METRES<=(i<10?1.18:1.145)+1e-9);
     const slack=b.half-CAR.half-LINE_WIDTH/2;
     const depth=b.halfL-CAR.halfL-LINE_WIDTH/2;
     for(const s of [1,-1]){

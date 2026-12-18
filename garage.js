@@ -197,6 +197,13 @@ export function garage(read,save,onPreview,close,audition,progress){
   }
   let original;
   return {config,spin,
+    loan:id=>load(()=> '{}',vehicle(id)),
+    equip(id){
+      if(progress.lock(id))return false;
+      Object.assign(config,load(read,vehicle(id)));
+      save('vehicle',id);
+      return true;
+    },
     open(inRound){
       active=inRound;initial=config.model;original={...config};drafts.clear();spin.reset();
       shop.showModal();select(-1);groups[0].focus({preventScroll:true});

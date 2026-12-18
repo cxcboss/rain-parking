@@ -12,7 +12,7 @@ import {showroom} from './showroom.js';
 import {Camera} from './camera.js';
 import {pavement} from './pavement.js';
 import {vehicle} from './vehicles.js';
-import {LINE_WIDTH,abs,min,max,sin,cos,arc,centre,at,clip,wheelAngle} from './lot.js';
+import {clearanceCorners,LINE_WIDTH,abs,min,max,sin,cos,arc,centre,at,clip,wheelAngle} from './lot.js';
 // Submit translation and rotation together for each actor in each lens.
 const model=(x,y,z,yaw=0,spin=0)=>{
   const c=cos(yaw),s=sin(yaw),p=cos(spin),q=sin(spin);
@@ -186,13 +186,14 @@ class Effects{
       this.stroke(at(bay,x,z),at(bay,x,z-.58*end),LINE_WIDTH,bright);
       this.stroke(at(bay,x,z),at(bay,x-.47*side,z),LINE_WIDTH,bright);
     }
-    if(!g.ended&&!g.hold&&g.near.d<.66){
+    if(g.aided&&!g.ended)clearanceCorners(g.car,(a,b)=>this.stroke(a,b,.057,[.18,.94,.88,.91],.057));
+    if(!g.ended&&!g.hold&&g.near.d<(g.aided?1.55:.66)){
       const {from,to}=g.sensor;
       const tint=g.near.d<.23?[1,.14,.06,1]:[1,.64,.09,.97];
       this.stroke(from,to,.17,[...tint.slice(0,3),.28],.059);
       this.stroke(from,to,.063,tint,.06);
     }
-    if((g.index===0||g.route.yard&&g.gear===-1)&&!g.ended){
+    if(!g.aided&&(g.index===0||g.route.yard&&g.gear===-1)&&!g.ended){
       const dir=g.gear||(g.route.setup?1:entry);
       const {spec}=g,z=-(dir*spec.halfL+spec.arm),w=spec.half;
       // Reuse the prediction on the rear display and when holding still.

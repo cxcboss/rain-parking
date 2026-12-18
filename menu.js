@@ -1,3 +1,5 @@
+import {vehicle} from './vehicles.js';
+import {carCard} from './rewards.js';
 import {groupSize,YARDS,series} from './freight.js';
 import {say,level} from './language.js';
 import {backButton,el,button,icon} from './controls.js';
@@ -18,22 +20,21 @@ const active=(buttons,index)=>buttons.forEach((b,i)=>b.setAttribute('aria-presse
 export function menus({drive,work,portrait,progress,controls,feedback,read,save,bestScore,close,play,home,camera,view,find,volume,muted,edit}){
   const dialog=el('stages'),grid=el('stageGrid');
   let g=drive(),screen='',racing=false,layout=read('layout',''),draft,vibrate;
-  let fromHome=false,filter='all',returnFocus=null;
+  let fromHome=false,quickTrio=false,filter='all',returnFocus=null;
   if(!['wheel','buttons'].includes(layout))layout=touchDevice()?'buttons':'wheel';
   const playlist=series=>series?'raceSite':'dailySite';
   function savedFilter(series){
     const k=read(playlist(series),'all');
-    if(!series&&k==='daily'&&progress.daily().indices.includes(g.index))return k;
     return kinds.some(([id])=>id===k)&&STAGES.some(r=>matches(r,series,k))?k:'all';
   }
   function current(){
+    if(g.trial)return 'daily';
     if(g.route.yard)return 'yard';
     const k=savedFilter(!!g.contest);
-    if(k==='daily')return k;
     return matches(g.route,!!g.contest,k)?k:'all';
   }
   function commitFilter(index){
-    if(index!==undefined&&!PLAYABLE[index].yard)save(playlist(!!STAGES[index].race),filter);
+    if(index!==undefined&&filter!=='daily'&&!PLAYABLE[index].yard)save(playlist(!!STAGES[index].race),filter);
   }
   function action(id,text,image,fn){
     return button('pauseActions',id,text,icon(image)+text,'secondary',fn);
@@ -84,11 +85,11 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     const r=YARDS[j];
     return jobs[j]??=button('stageGrid','job'+r.number,r.name,'','secondary',()=>{
     const i=STAGES.length+j;
-    if(!progress.freightLock(i)){close();play(i,true)}
+    if(!progress.freightLock(i)){close();play(i,true,false)}
     },'job');
   }
   const entries=ROUTES.map((r,i)=>button('stageGrid',(r.race?'race':'stage')+r.number,level(r.number),r.number,
-    'secondary',()=>{if(progress.canPlay(i)){close();play(i,true)}},'stage'));
+    'secondary',()=>{if(filter==='daily'||progress.canPlay(i)){close();play(i,true,filter==='daily')}},'stage'));
   // Keep the grid natively scrollable, with quick jumps to each block.
   const span=20,anchors=entries.filter((_,i)=>i%span===0);
   const ranges=anchors.map((b,i)=>{
@@ -143,9 +144,12 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     el('ranges').hidden=filter!=='all'&&filter!=='yard';
     const yard=filter==='yard',daily=filter==='daily',today=progress.daily();
     dialog.dataset.mode=yard?'jobs':'daily';
-    el('sites').hidden=yard;
+    el('sites').hidden=yard||quickTrio;
+    dialog.classList.toggle('quickTrio',quickTrio);
+    el('progressCount').querySelector('span').textContent=daily?say('今日集章','Stamps'):say('累计通关','Lifetime');
     el('depot').hidden=!yard;
     grid.classList.toggle('specialList',yard||daily);
+    grid.classList.toggle('trio',daily);
     const noMatch=!yard&&!daily&&!ROUTES.some((r,i)=>matches(r,false,filter)&&progress.canPlay(i));
     briefing.hidden=!yard&&!daily&&!noMatch;
     if(noMatch)briefing.textContent=say('按关号依次通过，满 60 分开下一关','Pass levels in order. Score 60 to unlock the next.');
@@ -157,7 +161,13 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       if(!YARDS[0].start){briefing.textContent=say('正在打开场地…','Loading depot…');loadJobs()}
       else {briefing.hidden=true;portrait(YARDS[section*groupSize])}
     }
-    if(daily)briefing.textContent=say('今日三停 · 每关达 85 分另得 5 金币','Daily trio · 85+ earns 5 extra coins per stop');
+    if(daily){
+      const {streak,prize,done}=today;
+      const earned=done.length===3;
+      briefing.textContent=(streak?say('连续 '+streak+' 天 · ',streak+'-day streak · '):'')+
+        say('60 分集章，85 分每站另奖 5 金币。','Score 60 for a stamp, 85 for 5 extra coins. ')+
+        (earned?say('已集齐，奖励 +'+prize,'Set complete! +'+prize):say('集齐 +'+prize+'，连续挑战加奖。','All three +'+prize+'. Streaks pay more.'));
+    }
     group=0;active(ranges,0);
     filters.forEach((b,i)=>{
       const site=kinds[i][0];
@@ -187,7 +197,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       const hide=yard||(daily?!today.indices.includes(i):!matches(r,racing,filter));
       if(b.hidden!==hide)b.hidden=hide;
       if(b.hidden)return;
-      const locked=!progress.canPlay(i);
+      const locked=!daily&&!progress.canPlay(i);
       const rule=locked?say('先依次通过前 '+i+' 关，及格线 60 分','Clear levels 1–'+i+' in order with 60+ points'):'';
       if(state[i]?.locked!==locked){
         b.disabled=locked;
@@ -200,14 +210,19 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       const gold=currentBest>=90;
       b.classList.toggle('earned',currentBest>0&&!daily);
       b.classList.toggle('gold',gold&&!daily);
-      if(state[i]?.daily!==daily||daily)b.textContent=daily?r.number+' · '+r.name+(locked?say(' · 先过第 '+i+' 关',' · Clear '+i+' first'):today.done.includes(i)?'  ✓': '  +5'):r.number;
-      if(daily)b.style.order=String(today.indices.indexOf(i)+1);
-      else if(state[i]?.daily)b.style.order='';
-      const current=g.index===i;
+      if(daily){
+        const slot=today.indices.indexOf(i),v=vehicle(today.models[slot]);
+        const shot=document.createElement('span'),label=document.createElement('span'),info=document.createElement('small');
+        shot.className='postcard';carCard(shot,v.id);
+        label.textContent=r.name;
+        info.textContent=v.name+' · '+(today.done.includes(i)?say('已集章 ✓','Stamped ✓'):say('试驾','Test drive'));
+        label.append(info);b.replaceChildren(shot,label);b.style.order=String(slot+1);
+      }else if(state[i]?.daily){b.textContent=r.number;b.style.order=''}
+      const current=g.index===i&&daily===!!g.trial;
       if(state[i]?.current!==current)b.setAttribute('aria-current',String(current));
       if(state[i]?.locked!==locked||state[i]?.currentBest!==currentBest||state[i]?.best!==best||state[i]?.daily!==daily||daily){
         b.classList.toggle('passed',daily?today.done.includes(i):best!==null);
-        b.setAttribute('aria-label',level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',', this season '+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):'')+(rule?' · '+rule:''));
+        b.setAttribute('aria-label',daily?r.name+' · '+b.querySelector('small').textContent:level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',', this season '+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):'')+(rule?' · '+rule:''));
       }
       state[i]={current,best,daily,currentBest,locked};
     });
@@ -241,7 +256,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     for(const id of ['stageGrid','sites','progressCount'])el(id).hidden=!browse;
     el('menuTitle').textContent=pause?say('游戏暂停','Paused'):browse?say('选择关卡','Levels'):say('操作设置','Controls');
     el('roundName').textContent=(g.route.yard?g.route.mark:level(g.route.number))+'  ·  '+g.route.place.label;
-    el('roundState').textContent=g.spec.name+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+say(' 秒',' s');
+    el('roundState').textContent=(g.trial?say('试驾 · ','Loan · '):'')+g.spec.name+'  ·  '+Math.max(0,Math.ceil(g.limit-g.seconds))+say(' 秒',' s');
     if(browse)list();else {el('depot').hidden=true;dialog.dataset.mode=''}
     if(pause&&!g.route.yard&&camera()>=0)el('roundState').textContent+=say(' · 驾驶位最高 +3 分',' · Driver up to +3');
     if(pause){active(cameras,camera());el('cameras').hidden=camera()<0;paintSound()}
@@ -251,7 +266,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     resume.textContent=label;resume.setAttribute('aria-label',label);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
-    const choice=filter==='yard'?jobs.find(b=>b&&!b.hidden&&b.getAttribute('aria-current')==='true'):entries[g.index];
+    const choice=filter==='daily'?entries[g.trial?g.index:progress.daily().indices[0]]:filter==='yard'?jobs.find(b=>b&&!b.hidden&&b.getAttribute('aria-current')==='true'):entries[g.index];
     const focus=browse?(!choice||choice.hidden||choice.disabled?(filter==='yard'?jobs.find(b=>b&&!b.hidden&&!b.disabled)||groups[section]:entries.find(b=>!b.hidden&&!b.disabled)||el('site-all')):choice):pause?(returnFocus||resume):options[+(draft==='buttons')];
     if(browse&&filter==='all'&&entries.includes(focus))jump(Math.floor(entries.indexOf(focus)/span));
     if(pause)returnFocus=null;
@@ -274,9 +289,8 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       if(g.route.yard)return (g.index-STAGES.length)%groupSize===groupSize-1||!progress.canPlay(g.index+1)?-1:g.index+1;
       const site=current();
       if(site==='daily'){
-        const {indices,done}=progress.daily();
-        const task=indices.find(i=>i!==g.index&&!done.includes(i)&&progress.canPlay(i));
-        if(task!==undefined)return task;
+        const {day,indices,done}=progress.daily();
+        return day===g.trial.day?indices.find(i=>i!==g.index&&!done.includes(i))??-1:-1;
       }
       // A filtered playlist may point past the next locked stop. Offer
       // the adjoining campaign level instead of jumping over the gap.
@@ -288,7 +302,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       g=drive();
       const saved=work()?.route||YARDS[Number(read('jobStage',0))];
       section=g.route.group??saved?.group??0;
-      racing=false;fromHome=home;filter=list||current();returnFocus=null;screen='';
+      racing=false;fromHome=home;quickTrio=home&&list==='daily';filter=list||current();returnFocus=null;screen='';
       show(browse?'browse':'pause');
     }
   };

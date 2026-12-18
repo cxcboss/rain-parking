@@ -1,6 +1,6 @@
 # Will It Park? · CrazyGames
 
-中文游戏名《泊车日常》。平台版与 GitHub Pages 共用 100 关小车闯关、4 组各 20 关特殊关卡、18 款日常车和 4 款专用车。首页分设小车和特殊关卡入口。新存档开放小车第 1 关与每种专用车的首关，基础分达到 60 分后在各自组内逐关解锁。旧版成绩、今日三停和车辆规则见[主说明](../README.md)。通用逻辑改根目录，平台初始化改 `crazygames/boot.js`，生成物不手改。
+中文游戏名《泊车日常》。平台版与 GitHub Pages 共用 100 关小车闯关、4 组各 20 关特殊关卡、18 款日常车和 4 款专用车。首页分设小车、特殊关卡和今日三停入口。每日挑战直接提供三辆试驾车，不会跳过主线或改变车库选择。新存档开放小车第 1 关与每种专用车的首关，基础分达到 60 分后在各自组内逐关解锁。旧版成绩、今日三停和车辆规则见[主说明](../README.md)。通用逻辑改根目录，平台初始化改 `crazygames/boot.js`，生成物不手改。
 
 ## 构建和验证
 
@@ -12,10 +12,11 @@ node crazygames/build.mjs
 node tests/locale.mjs
 node tests/locale.mjs webkit
 node tests/locale.mjs edge
+BASE=http://127.0.0.1:8719/crazygames/dist/ node tests/five.mjs en
 BASE=http://127.0.0.1:8719/crazygames/dist/ EXTRA=1 node tests/cadence.mjs
 ```
 
-构建复用 Pages 的压缩脚本，把样式和 SDK 入口内嵌在首页。将 `crazygames/dist/` 下的 11 个文件一起上传，确保 `index.html` 位于根目录，保留脚本、按需加载的特种地图、车模、贴图和音频。构建脚本输出文件数、体积、首屏静态资源预算和包含文件名的整体 SHA-256。线上实际下载量以平台预览为准。
+构建复用 Pages 的压缩脚本，把样式和 SDK 入口内嵌在首页。将 `crazygames/dist/` 下的 12 个文件一起上传，确保 `index.html` 位于根目录，保留脚本、按需加载的特种地图、车模、贴图和音频。`stops.webp` 是过关预告和试驾图集，首次进入游戏时不会加载。构建脚本输出文件数、体积、首屏静态资源预算和包含文件名的整体 SHA-256。线上实际下载量以平台预览为准。
 
 选用 HTML5、LocalStorage、Mobile BOTH、支持 SDK 静音、单人游戏。平台管理全屏和方向。游戏不要求外部登录，也没有外部广告。SDK v3 使用语言和设备信息，首页可交互后结束加载，首个可玩画面报告开始，暂停、离开、结算时报告停止。平台静音覆盖游戏设置和车库试听，解除后恢复玩家选择。SDK 不可用时仍能用英文进入。存档键前缀为 `willitpark.cg.v1.`，与网页版分开。
 

@@ -48,6 +48,15 @@ export function centre(p,spec=CAR){
 export function at(q,x,z){
   return [q.x+x*cos(q.a)-z*sin(q.a),q.z+x*sin(q.a)+z*cos(q.a)];
 }
+// Fixed corner brackets describe the current footprint only. No trajectory.
+export function clearanceCorners(car,line){
+  for(const side of [-1,1])for(const end of [-1,1]){
+    const x=side*(car.spec.half+.17),z=end*(car.spec.halfL+.17);
+    const corner=at(car,x,z);
+    line(corner,at(car,x-side*.39,z));line(corner,at(car,x,z-end*.46));
+  }
+  if(car.trailer)clearanceCorners(car.trailer,line);
+}
 // Constant curvature over the rear axle's signed arclength. The sinc form
 // approaches a straight line continuously, including around centre steering.
 export function arc(p,ds,steer,spec=CAR){
@@ -510,6 +519,7 @@ const stopInput={drive:0,steer:0,brake:false};
 export class Drive {
   constructor(index=0,random=Math.random,id){this.random=random;this.spec=vehicle(id);this.reset(index)}
   reset(index=this.index,id=this.spec.id){
+    this.aided=false;
     this.spec=PLAYABLE[index].spec||vehicle(id);
     const route=parkingSpace(PLAYABLE[index],this.spec);
     this.foldStop=false;this.ball=route.ball?looseBall(route.ball):null;
@@ -535,7 +545,7 @@ export class Drive {
   get sensor(){
     if(this.near===this.reading?.near)return this.reading;
     const {trailer,obj,d}=this.near;
-    if(!obj||d>.8)return null;
+    if(!obj||d>(this.aided?1.55:.8))return null;
     const q=trailer?this.car.trailer:this.car;
     const [px,pz]=contact(q,trailer?0:this.steer,obj);
     const dx=px-q.x,dz=pz-q.z,c=cos(q.a),s=sin(q.a);

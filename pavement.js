@@ -210,8 +210,8 @@ export function pavement(route){
       for(let j=.33;j<d;j+=.76)rect(-.71,-j,1.42,.31,'#efe7cb80');
     });
   }
+  for(const o of route.actors)if(o.crosswalk)zebra(o);
   if(route.course){
-    for(const o of route.actors)if(o.crosswalk)zebra(o);
     if(route.repark)local(bay,()=>{
       for(let x=-4.98;x<5;x+=.57)line(x,2.82,x+.31,3.17,.12,yellow);
     });

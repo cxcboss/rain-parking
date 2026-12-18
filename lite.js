@@ -1,7 +1,7 @@
 // Canvas recovery for unavailable/lost WebGL. Same bounds, controls, physics,
 // timer and score as the full renderer. The camera icon identifies plan view.
 import {pavement} from './pavement.js';
-import {planters,LOT,at,arc,CAR} from './lot.js';
+import {clearanceCorners,planters,LOT,at,arc,CAR} from './lot.js';
 export class Plan{
   constructor(canvas){
     this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});
@@ -47,12 +47,16 @@ export class Plan{
       rect(0,0,bay.half*2,bay.halfL*2,.14,'#f8ad2966');
       c.strokeStyle='#ffbc48';c.lineWidth=.14;c.stroke();c.restore();
     }
-    if(!g.ended&&!g.hold&&g.near.d<.66){
+    if(g.aided&&!g.ended){
+      c.beginPath();clearanceCorners(g.car,(a,b)=>{c.moveTo(...a);c.lineTo(...b)});
+      c.lineWidth=.065;c.strokeStyle='#34efe0';c.stroke();
+    }
+    if(!g.ended&&!g.hold&&g.near.d<(g.aided?1.55:.66)){
       const {from,to}=g.sensor;
       c.beginPath();c.moveTo(...from);c.lineTo(...to);
       c.lineWidth=.105;c.strokeStyle=g.near.d<.23?'#ff492f':'#ffbe41';c.stroke();
     }
-    if(g.index===0&&!g.ended){
+    if(!g.aided&&g.index===0&&!g.ended){
       c.lineWidth=.045;c.strokeStyle='#d7eff4';c.setLineDash([.165,.055]);
       const dir=g.gear||(g.route.setup?1:g.route.dir);
       for(const side of [-1,1]){

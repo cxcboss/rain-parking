@@ -9,7 +9,7 @@ const html=readFileSync('index.html','utf8');
 const revision=html.match(/game\.js\?v=([a-f0-9]+)/)[1];
 const url=new URL('?v='+revision,process.env.BASE||'https://cxcboss.github.io/rain-parking/');
 const files=Object.values(JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports);
-const expected=new Map([...files,'./web/ling.bin?v='+revision,'./web/dash.css?v='+revision,'./ripple.webp','./studio.webp'].map(f=>[new URL(f,url).href,f.split('?')[0]]));
+const expected=new Map([...files,'./web/ling.bin?v='+revision,'./web/dash.css?v='+revision,'./ripple.webp','./studio.webp','./stops.webp'].map(f=>[new URL(f,url).href,f.split('?')[0]]));
 const browser=await chromium.launch({channel:'chrome'});
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -28,7 +28,7 @@ try{
   const doc=await page.goto(url.href);
   assert.ok(doc.ok()&&await doc.text()===html,'Pages HTML is stale or unavailable');
   await page.locator('#game[aria-busy=false]').waitFor();
-  const late=['./web/depots.js','./web/ling.bin'];
+  const late=['./stops.webp','./web/depots.js','./web/ling.bin'];
   assert.ok(gunzipSync(readFileSync('web/ling.bin')).equals(readFileSync('ling.glb')));
   assert.deepEqual([...expected.values()].sort(),late.sort(),'initial payload');
   await page.locator('#customize').click();await page.locator('#model-gt').click();
@@ -39,6 +39,9 @@ try{
   assert.ok(await page.locator('#job141').isEnabled());
   assert.ok(await page.locator('#job142').isDisabled());
   assert.ok(await page.locator('#fleetArt').isVisible());
+  await page.locator('#backMenu').click();
+  await page.locator('#today').click();
+  await page.locator('#stageGrid.trio .postcard').first().waitFor();
   await page.locator('#backMenu').click();
   for(let n=0;n<100&&expected.size;n++)await page.waitForTimeout(100);
   assert.deepEqual([...expected.values()],[],'missing versioned resources');
@@ -66,7 +69,7 @@ try{
   assert.equal(await page.locator('.stage').count(),100);
   assert.equal(await page.locator('.stage:enabled').count(),1);
   assert.ok(await id('stage02').isDisabled()&&await id('stage80').isDisabled());
-  await id('site-daily').click();assert.equal(await page.locator('.stage:visible:enabled').count(),0);
+  await id('site-daily').click();assert.equal(await page.locator('.stage:visible:enabled').count(),3);
   await id('site-all').click();await id('stage01').click();
   await id('controls').waitFor();
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+600)));

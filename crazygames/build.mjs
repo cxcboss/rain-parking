@@ -30,7 +30,7 @@ mkdirSync(dir,{recursive:true});
 writeFileSync(dir+'index.html',html);
 const js=['game.js','chunk.js','depots.js'];
 for(const name of js)writeFileSync(dir+name,read('web/'+name).replaceAll('web/ling.bin','ling.bin'));
-const assets=['ripple.webp','studio.webp','horn.mp3','crash.mp3','scrape.mp3','ling.glb'];
+const assets=['ripple.webp','studio.webp','stops.webp','horn.mp3','crash.mp3','scrape.mp3','ling.glb'];
 for(const file of assets)copyFileSync(file,dir+file);
 copyFileSync('web/ling.bin',dir+'ling.bin');
 const files=['index.html',...js,...assets,'ling.bin'].sort();
@@ -40,7 +40,7 @@ const hash=createHash('sha256');
 for(const file of files){
   const body=readFileSync(dir+file);
   hash.update(file).update(body);bytes+=body.length;
-  if(!/^(depots|ling)\.|\.mp3$/.test(file))initial+=body.length;
+  if(!/^(depots|ling|stops)\.|\.mp3$/.test(file))initial+=body.length;
 }
 if(initial>20e6)throw Error('Over the mobile download limit');
 console.log('CrazyGames',files.length,'files,',bytes,'bytes, cold start',initial,'bytes, SHA-256',hash.digest('hex'));

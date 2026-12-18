@@ -286,38 +286,39 @@ function district(venue,...stops){
 // a little more clearance as the rear corner sweeps past the post.
 function bayWidth(number,original){
   if(number<=2)return number===1?2.36:2.33;
+  if(number<=10)return original-.04;
   if(number===45||number===63)return 2.26;
   if(number>60)return 2.22-.01*Math.floor((number-61)/5);
   const reduction=number<=20?.11:number<=40?.14:.16;
   return Math.max(2.19,original-reduction);
 }
 export const ROUTES=[
-  {name:say('周末逛街','Mall Crawl'),site:'mall',actors:[walk(1.85,-1.06,7.8,-1.06),walk(-7,-2.4,-3,-2.4)],scene:'周六午后',goal:'驶入',limit:75,dir:1,start:[0,-3.82,180],bay:[0,2.28,180,2.50,5.94],
+  {name:say('接过车钥匙','First Set of Keys'),site:'mall',actors:[walk(1.85,-1.06,7.8,-1.06),walk(-7,-2.4,-3,-2.4)],scene:'周六午后',goal:'驶入',limit:75,dir:1,start:[0,-3.82,180],bay:[0,2.28,180,2.50,5.94],
     cars:sides(2.50,'trail','mpv'),cones:[],fixtures:[['post',-4.82,.22,.6,.68,0],['hydrant',-4.82,-.24,.55,.24,0],['post',4.92,.22,.6,.68,0]]},
-  {name:say('低头一族','Eyes on the Phone'),site:'mall',actors:[walk(0,.12,1.78,-.54,true),walk(-7.4,-3,-3.6,-3)],scene:'饭点',goal:'倒入',limit:70,dir:-1,start:[0,-3.30,0],bay:[0,2.28,0,2.45,5.84],
+  {name:say('爸爸还没走','Dad’s Still There!'),site:'mall',actors:[walk(0,.12,1.78,-.54,true),walk(-7.4,-3,-3.6,-3)],scene:'饭点',goal:'倒入',limit:70,dir:-1,start:[0,-3.30,0],bay:[0,2.28,0,2.45,5.84],
     cars:sides(2.45,'suv','van'),cones:[[-1.98,-1.7],[1.98,-1.7],...classic]},
-  {name:say('抢个空位','Claim That Spot'),site:'lot',actors:[motor('taxi',cream,-7.5,-3.4,90,-2.5,-3.4,1.41,.6,true)],scene:'午后',goal:'倒入',limit:60,dir:-1,start:[2.35,-2.93,48],bay:[0,2.28,0,2.40,5.34],
-    cars:sides(2.48),cones:classic},
-  {name:say('斜列车位','On the Diagonal'),site:'lot',light:'day',actors:[walk(2.53,-2.29,-3.82,-2.29,false,1.29)],scene:'午后',goal:'斜入',limit:58,dir:1,start:[-2.04,-4.77,112],bay:[2,2,150,2.40,5.31],
+  {name:say('隔壁先走','After You'),site:'lot',actors:[motor('sedan',blue,-2.48,2.54,0,-2.48,-9.7,1.73,.18)],scene:'午后',goal:'倒入',limit:60,dir:-1,start:[2.35,-2.93,48],bay:[0,2.28,0,2.40,5.34],
+    cars:sides(2.48).slice(1),cones:classic},
+  {name:say('码头斑马线','Pier Crossing'),site:'lot',light:'day',actors:[walk(2.53,-2.29,-3.82,-2.29,false,1.29)],scene:'午后',goal:'斜入',limit:58,dir:1,start:[-2.04,-4.77,112],bay:[2,2,150,2.40,5.31],
     cars:[[-1.72,2,150,blue,'suv'],[5.68,2,150,pearl,'mpv'],[-6,2,0,mint,'mini']],
     cones:[[3.18,-1.66],[-3.15,-1.06]],fixtures:[['rail',-5.3,-3,.18,2.9,30]]},
   {name:say('跑车压线','Over the Line'),site:'mall',light:'night',actors:[walk(6,-1.9,2.35,-1.9)],scene:'散场',goal:'倒入',limit:53,dir:-1,start:[-3.12,-3.46,-58.4],bay:[0,2.28,0,2.40,5.32],
     cars:[[-3.15,2.58,0,pearl,'van'],[2.275,1.48,-20,red,'coupe'],[6.36,2.52,0,blue,'suv'],[-6.36,2.52,0,blue,'sedan']],
     cones:[[-5.1,-.46],[4.76,-1.08]]},
-  {name:say('后车催促','Horns Behind You'),site:'curb',actors:[motor('taxi',cream,-5.36,1.65,90,-.5,1.65,1.6,.6,true)],scene:'下班高峰',goal:'侧方',limit:62,dir:-1,start:[6.04,1.64,90],bay:[0,4,90,2.40,5.86],
-    cars:sideRow(5.82,4),cones:[[-3.65,2.87]],
+  {name:say('临停车队','Taxi Queue'),site:'curb',actors:[motor('taxi',cream,-5.36,1.65,90,-.5,1.65,1.6,.6,true)],scene:'下班高峰',goal:'侧方',limit:62,dir:-1,start:[6.04,1.64,90],bay:[0,4,90,2.40,5.86],
+    cars:[...sideRow(5.82,4),[9.94,1.64,90,mint,'mini']],cones:[[-3.65,2.87]],
     fixtures:[['rail',0,5.55,6.6,.16,0]]},
-  {name:say('掉漆斜位','Faded Lines'),site:'old',light:'night',scene:'灯管老化',goal:'斜倒',limit:47,dir:-1,start:[2.63,-2.62,58.5],bay:[-1,2.1,22,2.40,5.24],paint:.23,
+  {name:say('车间挪车','Workshop Shuffle'),site:'old',light:'night',scene:'灯管老化',goal:'斜倒',limit:72,dir:-1,start:[2.63,-2.62,58.5],bay:[-1,2.1,22,2.40,5.24],paint:.65,
     cars:[[-4.35,2.1,22,blue,'sedan'],[2.45,2.1,22,silver,'suv'],[7,2,0,wine,'sedan']],
-    cones:[[-2.74,-1.36],[4.7,.05]],fixtures:[['rail',-5.4,-2.7,2.8,.18,0]]},
-  {name:say('消防箱','Mind the Fire Box'),site:'old',scene:'窄通道',goal:'驶入',limit:41,dir:1,start:[-2.97,-7.05,179.3],bay:[-1.6,2.28,180,2.40,5.26],
+    cones:[[-2.74,-1.36],[4.7,.05]],fixtures:[['rail',-5.4,-2.7,2.8,.18,0],['rail',-1.44,-6.94,.18,1.46,0],['rail',2.19,-6.94,.18,1.46,0]]},
+  {name:say('飞来的篮球','Loose Ball'),site:'old',scene:'窄通道',goal:'驶入',limit:62,ball:{x:1.84,z:-3.22,vx:-2.78,vz:.32},dir:1,start:[-2.97,-7.05,179.3],bay:[-1.6,2.28,180,2.40,5.26],
     cars:[[-5.45,2.43,0,silver,'van'],[2.45,2.49,0,blue,'suv'],[6.36,2.52,0,wine,'sedan']],
     omitFar:1,cones:[[-4.27,-3.94],[.91,-3.6]],fixtures:[['rail',-.29,1.46,.16,4.4,0],
       ['pipe',-3.17,2.51,.26,4.82,0],['post',-3.56,.84,.52,.68,0],['hydrant',-2.98,.84,.38,.46,0]]},
-  {name:say('无标线路段','No Lines Tonight'),site:'curb',light:'night',scene:'深夜',goal:'侧方',limit:37,dir:-1,start:[5.60,1.83,90],bay:[0,4.25,90,2.35,5.18],paint:0,
+  {name:say('夜市最后一格','Last Spot at the Market'),site:'curb',light:'night',scene:'深夜',goal:'侧方',limit:66,dir:-1,start:[5.60,1.83,90],bay:[0,4.25,90,2.35,5.36],paint:.42,
     cars:sideRow(5.17,4.25),cones:[[-4.8,2.67]],
     fixtures:[['pipe',0,5.64,6.15,.24,0],['hydrant',-1.56,5.46,.52,.38,0]]},
-  {name:say('钢架夹缝','Between the Rails'),site:'lift',light:'night',scene:'末班车',goal:'倒入',limit:32,dir:-1,start:[-2.14,-3.33,-70.43],bay:[0,2.28,0,2.35,5.08],setup:true,
+  {name:say('钢架夹缝','Between the Rails'),site:'lift',light:'night',scene:'末班车',goal:'倒入',limit:78,dir:-1,start:[-2.14,-3.33,-70.43],bay:[0,2.28,0,2.35,5.08],setup:true,
     cars:[[-2.53,2.64,0,pearl,'van'],[2.67,2.15,-13,red,'coupe'],[6.36,2.52,1,silver,'sedan']],
     cones:[[-7,-3.15],[-5.31,-1.54],[3.42,-1.37]],fixtures:[['rail',-1.24,2.85,.16,3.99,0],
       ['rail',1.24,2.85,.16,3.99,0],['pipe',0,5.46,4.5,.24,0],['hydrant',.81,5.14,.47,.42,0]]},
@@ -470,7 +471,8 @@ export const ROUTES=[
   }
   // Secondary activity, timed to cross the aisle outside the training rounds.
   if([4,6,7,9,13,19].includes(i))people.push(walk(8.96,-2.08,4.54,-2.08,false,1.24,.55));
-  if(i===2||i===13){
+  if(i===2)parked.splice(r.cars.length+1,1);
+  if(i===13){
     people.push(motor('suv',wine,-3.15,-9.88,0,-3.15,-6.27,1.11,.65));
     parked.splice(r.cars.length+1,1);
   }
@@ -500,6 +502,7 @@ export const ROUTES=[
   const lane=crossings[i+1],approachMetres=runUp[i+1]||0;
   if(lane)people.push(...throughLane(lane,i).map(o=>({...o,delay:['出库','倒出','接力'].includes(r.scene)?3.5:0})));
   const actors=people.map((o,j)=>({...o,...fleet[o.type],plate:o.plate??1+((i*7+r.cars.length+(r.far===false?0:far.length)+j)%24),a:o.type?o.a*rad:Math.atan2(o.toX-o.x,o.z-o.toZ)}));
+  if(i===3)actors[0].crosswalk=true;
   const place=arrange(i,r,parked,fixtures,site);
   if(street){
     // Keep strolling shoppers on the two raised pavements, clear of the
@@ -549,7 +552,7 @@ export const PLAYABLE=[...STAGES,...YARDS];
 // retry can reuse its pavement, static geometry and reflection probe.
 const variants=new WeakMap();
 export function parkingSpace(route,spec){
-  if(route.race||route.yard||Number(route.number)<=2)return route;
+  if(route.race||route.yard||Number(route.number)<=10)return route;
   if(!variants.has(route))variants.set(route,new Map());
   const cache=variants.get(route);
   if(cache.has(spec.id))return cache.get(spec.id);
