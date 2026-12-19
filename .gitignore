@@ -3,3 +3,5 @@
 .DS_Store
 /crazygames/dist/
 /crazygames/release/
+# GitHub Pages serves the entire main branch. Keep the WeChat edition local.
+/微信小游戏/

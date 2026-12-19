@@ -22,7 +22,7 @@ try{
   await p.goto(base);await id('play').waitFor();
   assert.ok(!await id('returning').isVisible());
   assert.ok(!loaded.some(path=>/depots|ling\.|\.mp3/.test(path)));
-  assert.match(await read('homeModel'),/卡罗拉/);
+  assert.match(await read('homeModel'),/卡拉拉/);
   await tap('customize');await tap('model-mini');assert.ok(await id('finish').isDisabled());
   await tap('interior');await tap('tabcharm');await tap('choice5');await tap('cancelShop');
   assert.equal(await read('wallet'),'0');
@@ -83,7 +83,7 @@ try{
   });
   await p.reload();await id('takeKeys').waitFor();await shot('returning');
   assert.match(await read('rebate'),/54 金币/);await tap('takeKeys');
-  assert.equal(await read('homeNumber'),'第 02 关');assert.match(await read('homeModel'),/卡罗拉/);
+  assert.equal(await read('homeNumber'),'第 02 关');assert.match(await read('homeModel'),/卡拉拉/);
   await p.reload();await id('play').waitFor();assert.equal(await read('wallet'),'54');
   assert.ok(!await id('returning').isVisible());
   assert.equal(await p.evaluate(()=>localStorage.getItem('citypark.v2.car')),'{"paint":144}');
