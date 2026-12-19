@@ -8,8 +8,8 @@ const engines={
   boxtruck:[[1,.81,.95,.72],85,460,.048,.43],
   bus:[[1,.82,.98,.72,.85,.79],52,339,.062,.32],
   tractor:[[1,.86,.94,.8,.78,.92],59,384,.059,.49],
-  sedan: [[1,.92,1,.84],103,298,.041,.18],
-  taxi:  [[1,.69,.94,.81],116,426,.032,.31],
+  sedan: [[1,.98,.99,.97],93,270,.052,.085],
+  taxi:  [[1,.95,.98,.94],116,346,.043,.13],
   wagon: [[1,.84,.73,1,.87],118,345,.033,.17],
   coupe: [[1,.74,.91,.96,.73,.92],148,411,.027,.24],
   trail: [[1,.93,.71,1,.86,.61,1,.65],88,248,.048,.28],
@@ -34,11 +34,15 @@ const sine=Float32Array.from({length:8192},(_,i)=>Math.sin(tau*i/8192));
 const wave=phase=>sine[(phase*8192)&8191];
 export function motorData(spec){
   const out=new Float32Array(2*rate),ev=electric[spec.id];
-  let seed=spec.idle,low=0,mid=0,peak=0;
+  const passenger=spec.drive==='four'||spec.drive==='five'||spec.drive==='turbo'||spec.drive==='flat6';
+  const diesel=spec.drive==='diesel';
+  let seed=spec.idle,low=0,mid=0,peak=0,rumble=0,body=0;
+  let frequency=spec.idle;
   const noise=()=>((seed=Math.imul(1664525,seed)+1013904223|0)/2147483648);
   if(!ev){
     const [orders,bass,bright,decay,hiss]=engines[spec.id];
     const count=orders.length*Math.round(2*spec.idle/orders.length),dt=2/count;
+    frequency=count/2;
     const pulse=new Float32Array(Math.ceil(rate*decay*5));
     for(let i=0;i<pulse.length;i++){
       const t=i/rate,valve=wave(bass*t+.17*(1-Math.exp(-t*170)));
@@ -50,7 +54,7 @@ export function motorData(spec){
       const k=j%orders.length,level=orders[k]*(1+.07*noise());
       const delay=spec.drive==='v8'?[0,-.26,.08,.19][k%4]:0;
       const fire=Math.round(rate*dt*(j+.016*noise()+delay))+out.length;
-      const pace=1+.028*noise();
+      const pace=1+(passenger?.009:.022)*noise();
       for(let i=0,f=0;f<pulse.length-1;i++,f+=pace){
         const a=f|0;
         out[(fire+i)%out.length]+=level*(pulse[a]+(pulse[a+1]-pulse[a])*(f-a));
@@ -68,15 +72,32 @@ export function motorData(spec){
       const breath=(low+.19*mid)*air;
       out[i]=(shaft+.24*field+gearbox)*(.91+.05*wave(t*2)+.04*wave(t*3.5))+breath;
     }else{
-      const a=t*spec.idle;
-      out[i]+=.12*wave(a)+.093*wave(2*a)+.095*wave(3*a)+.34*low+.13*mid+
-        (spec.drive==='turbo'?.057*wave(a*18+.04*wave(t*2)):0);
+      // Engine orders are locked to the actual number of firings in the loop.
+      // Passenger cars have a continuous intake sound with small RPM drift.
+      // Preserve the asymmetric exhaust beats of trucks and V8s at a lower level.
+      const phase=t*frequency+.046*wave(t*1.5)+.013*wave(t*3.5);
+      const induction=.428*wave(phase*2+.195)+.209*wave(phase*3+.834)+.179*wave(phase*4+.407);
+      const air=noise();
+      rumble+=(air-rumble)*.035;body+=(rumble-body)*.019;
+      const mechanical=(rumble-body)*(1+.13*wave(phase))+.32*low+.078*mid;
+      const firing=passenger?(spec.drive==='four'?.09:.21):diesel?.64:.68;
+      const motor=.307*wave(phase+.062)+induction+.08*wave(phase*5+.29);
+      out[i]=out[i]*firing+motor*(passenger?1:.57)+mechanical*(passenger?1.05:.86)+
+        (spec.drive==='turbo'?.036*wave(phase*14+.04*wave(t*2)):0);
     }
     peak=Math.max(peak,Math.abs(out[i]));
   }
   // Periodic motor orders meet at the loop seam. Blend the noise tail.
-  for(let i=0;i<96;i++)out[i]=out[i]*(i/96)+out[out.length-1]*(1-i/96);
-  for(let i=0;i<out.length;i++)out[i]/=peak;
+  // Smooth both sides briefly, without holding the final sample at DC.
+  for(let i=0;i<72;i++){
+    const edge=.5-.5*Math.cos(Math.PI*i/72);
+    out[i]*=edge;out[out.length-1-i]*=edge;
+  }
+  // Keep a low-crest-factor engine from drowning out the other cars.
+  let power=0;
+  for(let i=0;i<out.length;i++)power+=out[i]*out[i];
+  const normal=Math.max(peak,Math.sqrt(power/out.length)/(passenger?.295:.36));
+  for(let i=0;i<out.length;i++)out[i]/=normal;
   return out;
 }
 export function motorRate(spec,v,load){
@@ -86,7 +107,13 @@ export function motorRate(spec,v,load){
 }
 export function motorLevel(spec,v,load){
   if(electric[spec.id])return Math.min(1,v*4.6)*(.049+.052*Math.min(v,1.6)+.054*load);
-  return .096+.086*Math.min(v,1.58)+load*.052;
+  const base=spec.drive==='four'?.058:spec.drive==='diesel'?.095:.078;
+  return base+.078*Math.min(v,1.58)+load*.044;
+}
+// Obstacles in the collision model use scene units. Reverse gear on its
+// own must never generate a proximity warning.
+export function radarRange(g){
+  return g.state==='driving'&&g.near.d<.80;
 }
 export function radarNotes(spec,warn){
   const hz=spec.radar*(warn>.11?1.354:1);
