@@ -11,6 +11,7 @@ import {resultCards} from './rewards.js';
 import {menus} from './menu.js';
 import {Bystanders} from './comments.js';
 import {homeMenu} from './home.js';
+import {onDisplayCar} from './gestures.js';
 import {garage} from './garage.js';
 import {ROUTES,STAGES,PLAYABLE} from './levels.js';
 import {Cabin} from './cabin.js';
@@ -56,7 +57,7 @@ window.addEventListener('storage',e=>{
 const playSound=()=>sound.activate();
 const feedback=new Feedback(read('vibrate','1')==='1');
 const controls=new Inputs({
-  touch:id=>feedback.press(id),
+  touch:id=>feedback.press(id),drive:()=>g,
   wake:playSound,step:advance,interrupt:()=>{if(!g.ended)g.interrupt()},
   available:()=>prepared&&!atHome&&!g.ended&&!paused
 });
@@ -196,7 +197,7 @@ if(touchDevice()){
 }
 const pad=pads(read,save);
 function setView(mode){
-  const cam=scene.cam;cam.mode=mode;cam.aim=cam.look=0;cam.feed='auto';feed.textContent=say('自动','Auto');controls.inside=cam.inside;
+  const cam=scene.cam;cam.mode=mode;cam.aim=cam.look=0;cam.feed='auto';feed.textContent=say('自动','Auto');
   cam.initial=true;scene.force=true;
   el(cam.inside&&!touchDevice()?'steer':'controls').append(el('hornSlot'));
   box.classList.toggle('inside',cam.inside);cabin.canvas.hidden=!cam.inside;
@@ -219,6 +220,8 @@ const feed=button('look','feed',say('切换前后影像','Switch parking camera'
 const home=homeMenu({
   launch:()=>requestStart(),levels:()=>openStages('all'),special:()=>openStages('yard'),daily:()=>openStages('daily'),garage:()=>shopKey.click(),
   volume:()=>{soundKey.click();refreshHome()},
+  onCar:(x,y)=>atHome&&prepared&&!scene.isLite&&!shop.open&&!stages.open&&
+    onDisplayCar({scene,g,turn:scene.cam.turn||0},x,y),
   rotate:delta=>{
     if(!atHome||!prepared||shop.open||stages.open)return;
     scene.cam.turn=((scene.cam.turn||0)+delta)%(Math.PI*2);scene.force=true;wake();
@@ -697,7 +700,7 @@ function recover(){
   controls.cancel();box.classList.add('lite');
   const canvas=el('street'),fresh=canvas.cloneNode(false);
   fresh.style.removeProperty('transform');
-  canvas.replaceWith(fresh);scene=new Plan(fresh);scene.tune(g.trial?.config||workshop.config);controls.inside=false;
+  canvas.replaceWith(fresh);scene=new Plan(fresh);scene.tune(g.trial?.config||workshop.config);
   el('controls').append(el('hornSlot'));box.classList.remove('inside');cabin.canvas.hidden=true;
   viewKey.innerHTML=icon('above')+say('俯视','Top');viewKey.disabled=true;viewKey.setAttribute('aria-label',say('俯视模式','Top view'));resize();
 }

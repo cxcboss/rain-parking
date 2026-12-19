@@ -791,7 +791,7 @@ dialog .back svg{width:var(--s4)}
 #game #levels #place{display:none}
 #game #top .clock{position:static;font-size:var(--label);padding:0 var(--s2)}
 #game #note{left:auto;right:max(var(--safe-r),calc(50% - var(--control-width)/2));top:calc(var(--safe-t) + var(--lg) + var(--s3));transform:none;max-width:28%;white-space:normal;text-align:center}
-#game #steer #wheel.held{opacity:1;transform:scale(.97)}
+#game #steer #wheel:is(.held,:active){opacity:1;transform:none}
 #game #wheel.held .leather{stroke:var(--gold)}
 #game #wheel.held .point{stroke:var(--ink)}
 #game:not(.shopping) #controls .control.held:not(.wheel),#game #horn.held{

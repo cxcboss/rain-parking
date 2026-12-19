@@ -1,6 +1,7 @@
 import {say} from './language.js';
 import {point,rect} from './display.js';
-import {abs,clip,max} from './lot.js';
+import {clip} from './lot.js';
+import {grip,rotateGrip,HAND_LOCK} from './gestures.js';
 export const el=id=>document.getElementById(id);
 const shortcuts={play:'Enter',special:'J',rush:'B',pick:'L',customize:'G',music:'M',expand:'F',levels:'Esc',camera:'C',locate:'F',garage:'G',volume:'M',restart:'R',horn:'H',lookL:'Q',lookR:'E',
   feed:'V',wheel:'A D',forward:'W',reverse:'S',brake:'Space',
@@ -80,14 +81,10 @@ const steering=`<svg viewBox="0 0 180 180" aria-hidden="true">
 const foot=(k,svg)=>'<i class="stria"></i>'+k+icon(svg)+'<i class="stria"></i>';
 const keys={ArrowUp:'forward',KeyW:'forward',ArrowDown:'reverse',KeyS:'reverse',Space:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 const isPedal=id=>id==='forward'||id==='reverse';
-function axis(x,range,dead){
-  const v=clip((abs(x)-dead)/max(1,range-dead));
-  return Math.sign(x)*v;
-}
 export class Inputs{
-  constructor({wake,step,interrupt,available,touch}){
+  constructor({wake,step,interrupt,available,touch,drive}){
     this.wake=wake;this.step=step;this.interrupt=interrupt;this.available=available;
-    this.touch=touch;this.buttons=false;this.nudge=null;
+    this.touch=touch;this.drive=drive;this.buttons=false;this.nudge=null;
     this.nodes={
       left:button('arrows','left',say('向左打方向','Steer left'),icon('left'),'secondary'),
       right:button('arrows','right',say('向右打方向','Steer right'),icon('right'),'secondary'),
@@ -96,7 +93,6 @@ export class Inputs{
       reverse:button('pedals','reverse',say('倒车','Reverse'),foot('R','down'),'primary',null,'pedal'),
       brake:button('brakeSlot','brake',say('刹车','Brake'),icon('brake')+'<span>'+ say('刹车','Brake')+'</span>','secondary',null,'brake')
     };
-    this.inside=false;this.turn=0;
     this.rim=this.nodes.wheel.querySelector('.rim');
     this.fingers=new Map();this.down=new Set();this.locked=false;
     this.current={drive:0,steer:0,brake:false};
@@ -105,7 +101,10 @@ export class Inputs{
       b.addEventListener('pointermove',e=>this.move(e));
       b.addEventListener('pointerup',e=>this.end(e));
       for(const type of ['pointercancel','lostpointercapture'])b.addEventListener(type,e=>{
-        if(this.fingers.has(e.pointerId))this.cancel()
+        if(!this.fingers.has(e.pointerId))return;
+        // Losing one captured pointer must not drop another hand's grip.
+        this.step();this.fingers.delete(e.pointerId);this.refresh();
+        if(!this.fingers.size&&!this.down.size)this.interrupt();
       });
     }
     window.addEventListener('keydown',e=>{
@@ -124,50 +123,47 @@ export class Inputs{
     })
   }
   begin(e,id){
-    if(e.button!==0||!this.available())return;
+    if(e.button!==0||!this.available()||this.fingers.has(e.pointerId))return;
+    if(id==='wheel'&&(this.buttons||this.current.direct))return;
     e.preventDefault();this.wake();this.step();
-    const b=this.nodes[id],r=rect(b),p=point(e);
-    const f={id,b,x:p.clientX,y:p.clientY,centre:r.x+r.width/2,w:r.width,axis:0,gas:1};
-    if(id==='wheel'&&this.inside){
-      f.cy=r.y+r.height/2;f.axis=this.turn;
+    if(!this.available())return;
+    const b=this.nodes[id],p=point(e);
+    const f={id,b,x:p.clientX,y:p.clientY,gas:1};
+    if(id==='wheel'){
+      const r=rect(b);
+      f.hit={x:r.x,y:r.y,w:r.width,h:r.height};
+      grip(f,this.drive());
     }
     try{b.setPointerCapture(e.pointerId)}catch{return}
     if(id==='left'||id==='right'){
       this.nudge=null;f.at=performance.now();
     }
     this.touch?.(id);
-    this.fingers.set(e.pointerId,f);this.updateFinger(f,e);this.refresh();
+    this.fingers.set(e.pointerId,f);this.refresh();
   }
   updateFinger(f,event){
     const e=point(event);
-    if(f.id==='wheel'&&f.cy!==undefined){
-      // Ignore the hub where tiny movements can flip the angle by 180°.
-      // Integrate on the rim itself, dropping overshoot at either lock.
-      const x=e.clientX-f.centre,y=e.clientY-f.cy;
-      if(Math.hypot(x,y)<f.w*.14){f.last=undefined;return}
-      const a=Math.atan2(y,x),da=a-(f.last??a);
-      f.axis=clip(f.axis+Math.atan2(Math.sin(da),Math.cos(da))/(Math.PI*1.36),-1,1);
-      f.last=a;
+    if(f.id==='wheel'){
+      rotateGrip(f,e.clientX,e.clientY);
       return;
     }
-    if(isPedal(f.id)){
-      const r=rect(this.nodes.brake.style.translate?this.nodes.brake:this.nodes.brake.parentElement);
-      const inside=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
-      // A captured pedal touch can hit the brake without a new pointerdown.
-      // Leaving it releases the brake, but only a fresh press re-arms gas.
-      if(inside){f.disarmed=true;f.axis=0;f.gas=0}
-      if(f.disarmed){f.braking=inside;return}
-    }
-    if(f.id==='wheel')f.axis=axis(e.clientX-f.centre,f.w*.313,5);
-    else if(isPedal(f.id)){
-      f.axis=axis(e.clientX-f.x,Math.min(54,f.w*.46),8);
-      const inward=(e.clientY-f.y)*(f.id==='reverse'?-1:1);
-      f.gas=1-clip((inward-17)/50)*.747;
-    }
+    if(!isPedal(f.id))return;
+    // Pedals own their pointer until release. Only the brake can take over.
+    const r=rect(this.nodes.brake.style.translate?this.nodes.brake:this.nodes.brake.parentElement);
+    f.braking=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+    if(f.braking)f.disarmed=true;
+    const inward=(e.clientY-f.y)*(f.id==='reverse'?-1:1);
+    f.gas=1-clip((inward-17)/50)*.747;
   }
   move(e){
     const f=this.fingers.get(e.pointerId);if(!f)return;
-    e.preventDefault();this.step();this.updateFinger(f,e);this.refresh();
+    e.preventDefault();this.step();
+    if(f.id==='wheel'){
+      // A browser may deliver a whole arc in one pointermove.
+      const samples=e.getCoalescedEvents?.();
+      if(samples)for(const sample of samples)this.updateFinger(f,sample);
+    }
+    this.updateFinger(f,e);this.refresh();
   }
   end(e){
     const f=this.fingers.get(e.pointerId);if(!f)return;
@@ -193,12 +189,12 @@ export class Inputs{
   cancel(){this.step();this.clear();this.interrupt()}
   refresh(){
     const flags=new Set([...this.down].map(k=>keys[k]));
-    let wheel,one=0,power=1;
+    let wheel,power=1;
     for(const f of this.fingers.values()){
       if(f.disarmed){if(f.braking)flags.add('brake');continue}
       flags.add(f.id);
       if(f.id==='wheel')wheel=f.axis;
-      if(isPedal(f.id)){one=f.axis;power=f.gas}
+      if(isPedal(f.id))power=f.gas;
     }
     if(this.nudge&&!flags.has('left')&&!flags.has('right'))flags.add(this.nudge.id);
     for(const [id,b] of Object.entries(this.nodes))b.classList.toggle('held',flags.has(id));
@@ -208,10 +204,11 @@ export class Inputs{
     this.current.brake=flags.has('brake')||this.locked;
     this.current.drive=this.current.brake?0:(Number(d)-Number(r))*power;
     this.current.direct=wheel!==undefined;
-    this.current.steer=wheel??((Number(flags.has('right'))-Number(flags.has('left')))||(this.buttons?0:one));
+    this.current.steer=wheel??(Number(flags.has('right'))-Number(flags.has('left')));
   }
   render(turn,hint){
-    this.turn=turn;const mark=Math.round(turn*(this.inside?244.8:112));
+    const axis=this.current.direct?this.current.steer:turn;
+    const mark=Math.round(axis*HAND_LOCK*1800/Math.PI)/10;
     if(this.mark!==mark){this.rim.style.transform='rotate('+mark+'deg)';this.mark=mark;if(this.buttons)el('direction').style.transform='translateX('+Math.round(turn*450)+'%)'}
     const state=hint>0?'right':hint<0?'left':'none';
     if(this.state!==state){this.nodes.wheel.dataset.direction=state;this.state=state}

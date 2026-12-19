@@ -4,7 +4,7 @@ import {button,icon,el} from './controls.js';
 
 // The title screen shares the running car, save slots and settings. Only
 // explicit navigation changes the active level. Visiting the garage is safe.
-export function homeMenu({launch,levels,special,garage,daily,volume,rotate}){
+export function homeMenu({launch,levels,special,garage,daily,volume,rotate,onCar}){
   const mode=say('小车闯关','Campaign'),jobs=say('特殊关卡','Special');
   const play=button('mainMenu','play',mode,icon('play')+mode+'<small id="playLabel"></small>','primary',launch);
   const work=button('mainMenu','special',jobs,icon('truck')+jobs+'<small id="jobCount"></small>','secondary',special);
@@ -26,15 +26,28 @@ export function homeMenu({launch,levels,special,garage,daily,volume,rotate}){
   let drag;
   const canvas=el('street');
   canvas.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!el('game').classList.contains('atHome'))return;
-    drag={id:e.pointerId,x:point(e).clientX};canvas.setPointerCapture(e.pointerId);
+    if(e.button!==0||drag||!el('game').classList.contains('atHome'))return;
+    const {clientX:x,clientY:y}=point(e);
+    canvas.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x,y,last:x,at:performance.now(),car:onCar(x,y)};
   });
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerId!==drag?.id)return;
-    rotate((drag.x-point(e).clientX)*Math.PI*2/Math.max(320,canvas.clientWidth));
-    drag.x=point(e).clientX;
+    const {clientX:x,clientY:y}=point(e);
+    if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<9)return;
+    drag.moved=true;
+    rotate((drag.last-x)*Math.PI*2/Math.max(320,canvas.clientWidth));
+    drag.last=x;
   });
-  canvas.addEventListener('lostpointercapture',()=>{drag=null});
+  canvas.addEventListener('pointerup',e=>{
+    if(e.pointerId!==drag?.id)return;
+    const f=drag,{clientX:x,clientY:y}=point(e);
+    drag=null;
+    if(f.car&&!f.moved&&Math.hypot(x-f.x,y-f.y)<9&&performance.now()-f.at<450&&onCar(x,y))garage();
+  });
+  for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
+    if(e.pointerId===drag?.id)drag=null;
+  });
   const menu=[play,work,pick,car,today];
   return {
     show(route,count,plate,muted,started,total,completed){

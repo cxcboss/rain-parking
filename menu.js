@@ -237,7 +237,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
   }
   function describe(){
     active(options,+(draft==='buttons'));
-    el('layoutTip').textContent=draft==='buttons'?say('轻点微调，长按转向，松开回正','Tap to nudge, hold to steer, release to center.'):say('左右拖动，驾驶位沿轮圈线性转向','Swipe to steer. Turn the rim in driver view.');
+    el('layoutTip').textContent=draft==='buttons'?say('轻点微调，长按转向，松开回正','Tap to nudge, hold to steer, release to center.'):say('按住轮圈转动，松手自动回正','Turn the rim. Release to center.');
     buzz.disabled=!feedback.available;
     trial.hidden=!feedback.available;
     trial.textContent=say('试震','Test');

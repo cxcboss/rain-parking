@@ -12,11 +12,12 @@ try{
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{
     window.horns=[];
-    const start=AudioBufferSourceNode.prototype.start;
+    const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop;
     AudioBufferSourceNode.prototype.start=function(...args){
       if(this.loop&&this.loopStart>0){
-        const event={duration:this.buffer?.duration,ended:false};
+        const event={duration:this.buffer?.duration,ended:false,start:args[0],offset:args[1]};
         window.horns.push(event);
+        this.stop=at=>{event.tail=at-this.context.currentTime;event.length=at-event.start;stop.call(this,at)};
         this.addEventListener('ended',()=>{event.ended=true});
       }
       return start.apply(this,args);
@@ -36,6 +37,9 @@ try{
   assert.ok(await p.evaluate(()=>window.horns[0].duration>1&&!window.horns[0].ended));
   await p.keyboard.up('h');await p.waitForFunction(()=>window.horns[0].ended);
   await click('horn');await p.waitForFunction(()=>window.horns[1]?.ended);
+  const [held,tapped]=await p.evaluate(()=>window.horns);
+  assert(held.length>1&&held.tail<.06,'release should stop a sustained player horn promptly');
+  assert(tapped.offset>.09&&tapped.length>=.09&&tapped.tail<=.14,'tap should skip the quiet lead-in and have a short tail');
   const horn=await id('horn').boundingBox();await p.mouse.move(horn.x+20,horn.y+20);await p.mouse.down();
   await p.mouse.move(351,321);await p.waitForTimeout(650);
   assert.ok(await p.evaluate(()=>!window.horns[2].ended));await p.mouse.up();

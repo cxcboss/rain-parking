@@ -174,7 +174,11 @@ export class Sound{
       src.loop=true;src.loopStart=loopIn;src.loopEnd=loopOut;
       Object.assign(hold,{src,gain:amp.gain,started:t});
     }
-    src.start(t);
+    // Skip the recorded lead-in for the player's horn only.
+    if(hold?.player){
+      amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(volume,t+.005);
+      src.start(t,.098);
+    }else src.start(t);
     if(hold?.released)this.fadeHorn(hold);
   }
   horn(other=false,spec=vehicle()){
@@ -184,12 +188,13 @@ export class Sound{
         this.sample('horn',.30,spec.horn*.97,delay,burst,spec);
       }
     }else if(!this.pressed){
-      this.pressed={};this.sample('horn',.67,spec.horn,0,this.pressed,spec);
+      this.pressed={player:true};this.sample('horn',.67,spec.horn,0,this.pressed,spec);
     }
   }
   fadeHorn(hold){
-    const t=max(this.ctx.currentTime,hold.started+.165);
-    hold.gain.setTargetAtTime(0,t,.027);hold.src.stop(t+.16);
+    const t=hold.cancelled?this.ctx.currentTime:max(this.ctx.currentTime,hold.started+(hold.player?.09:.165));
+    hold.gain.setTargetAtTime(0,t,hold.player?.009:.027);
+    hold.src.stop(t+(hold.player?.045:.16));
   }
   releaseHorn(cancelled=false){
     const hold=this.pressed;if(!hold)return;

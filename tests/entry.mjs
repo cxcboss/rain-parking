@@ -53,7 +53,7 @@ async function open(){
   const pointer=(name,type,x=270,y=475,pointerId=1)=>{
     const node=id(name);
     node.setPointerCapture=()=>{};node.hasPointerCapture=()=>false;
-    node.getBoundingClientRect=()=>({x:name==='wheel'?0:230,width:name==='wheel'?128:76});
+    node.getBoundingClientRect=()=>name==='wheel'?{x:0,y:376,width:128,height:128}:{x:230,y:435,width:76,height:80};
     id('brakeSlot').getBoundingClientRect=()=>({left:152,right:216,top:470,bottom:532});
     event(node,type,{pointerType:'touch',pointerId,button:0,clientX:x,clientY:y});
   };
@@ -97,7 +97,13 @@ click('repeat');tick(20);
 pointer('forward','pointerdown');tick(1000);pointer('forward','pointermove',180,500);tick(500);
 assert.equal(id('speed').textContent,'0');pointer('forward','pointerup',180,500);
 choose(2);
-pointer('wheel','pointerdown',120,440,2);tick(540);pointer('reverse','pointerdown');tick(2680);
+pointer('wheel','pointerdown',120,440,2);tick(16);
+assert.equal(id('wheel').querySelector('.rim').style.transform,'rotate(0deg)');
+for(let j=1;j<=16;j++){
+  const a=j*Math.PI/8;
+  pointer('wheel','pointermove',64+56*Math.cos(a),440+56*Math.sin(a),2);
+}
+tick(540);pointer('reverse','pointerdown');tick(2680);
 pointer('wheel','pointerup',120,440,2);tick(1580);pointer('reverse','pointerup');tick(1400);
 assert.ok(id('results').open);assert.match(id('headline').textContent,/^(满分入库|刷新纪录|顺利过关)$/);
 choose(0);hold('KeyW',3140);tick(1500);
