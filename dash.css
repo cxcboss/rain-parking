@@ -1081,22 +1081,22 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
 }
 
 /* English title uses two stacked lines in the original SVG viewBox. */
-:lang(en) .wordmark text{font-family:"Arial Black",Arial,sans-serif;font-size:36px;letter-spacing:-1px}
-:lang(en) .wordmark text:last-child{font-size:52px;fill:var(--gold)}
-:lang(en) .wordmark g{display:none}
-:lang(en) #note{overflow-wrap:anywhere}
-:lang(en) #remark{max-width:min(64%,18em)}
-:lang(en) #shop #subtabs button{flex:1 0 auto;padding-inline:var(--s2)}
-:lang(en) #sites button{padding-inline:0}
-:lang(en) #pauseActions .control{gap:var(--s1)}
+:root:not(:lang(zh)) .wordmark text{font-family:"Arial Black",Arial,sans-serif;font-size:36px;letter-spacing:-1px}
+:root:not(:lang(zh)) .wordmark text:last-child{font-size:52px;fill:var(--gold)}
+:root:not(:lang(zh)) .wordmark g{display:none}
+:root:not(:lang(zh)) #note{overflow-wrap:anywhere}
+:root:not(:lang(zh)) #remark{max-width:min(64%,18em)}
+:root:not(:lang(zh)) #shop #subtabs button{flex:1 0 auto;padding-inline:var(--s2)}
+:root:not(:lang(zh)) #sites button{padding-inline:0}
+:root:not(:lang(zh)) #pauseActions .control{gap:var(--s1)}
 @container (max-width:500px),(max-height:470px){
-  :lang(en) #pauseActions svg{display:none}
-  :lang(en) :is(#pauseActions,#tabs,#layouts) button{font-size:var(--caption)}
+  :root:not(:lang(zh)) #pauseActions svg{display:none}
+  :root:not(:lang(zh)) :is(#pauseActions,#tabs,#layouts) button{font-size:var(--caption)}
 }
 @container (max-width:480px){
-  :lang(en) #stageHeadRotate span{display:none}
-  :lang(en) #stageHeadRotate{min-width:var(--lg)}
-  :lang(en) #padValue{overflow-wrap:anywhere}
+  :root:not(:lang(zh)) #stageHeadRotate span{display:none}
+  :root:not(:lang(zh)) #stageHeadRotate{min-width:var(--lg)}
+  :root:not(:lang(zh)) #padValue{overflow-wrap:anywhere}
 }
 
 /* A single live driving prompt. There is no modal or waiting state. */
@@ -1112,7 +1112,9 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
 #handoff .fob{width:37px;flex:none;rotate:20deg;animation:toss .6s cubic-bezier(.25,.84,.33,1) both;filter:drop-shadow(0 4px 3px #0006)}
 #handoff small{font-size:12px;letter-spacing:.1em;color:#ffd18a;font-weight:700}
 #handoff small::after{content:"  /  点击跳过";color:#bfccd2;letter-spacing:0;font-weight:400}
-:lang(en) #handoff small::after{content:"  /  Tap to skip"}
+:root:not(:lang(zh)) #handoff small::after{content:"  /  Tap to skip"}
+:root:lang(es) #handoff small::after{content:"  /  Toca para saltar"}
+:root:lang(pt) #handoff small::after{content:"  /  Toque para pular"}
 #handoff strong{display:block;font-size:16px;margin-top:2px;text-wrap:balance}
 #game[data-lesson="0"] #forward,#game[data-lesson="1"] #horn{animation:guide .82s ease-in-out 2}
 @keyframes guide{50%{box-shadow:0 0 0 5px #ffbf5599,0 0 28px #ffbf5588}}
@@ -1284,4 +1286,19 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
   #stages.quickTrio #stageGrid.trio .stage{flex-direction:column;gap:6px;text-align:center;font-size:13px}
   #stages.quickTrio #stageGrid.trio .postcard{width:clamp(64px,30cqh,124px)}
   #stages.quickTrio #stageGrid.trio small{font-size:11px}
+}
+
+#homeTools .quickLayout{width:44px;height:44px;gap:0;padding:0;flex:none}
+#homeTools #quickArrows svg{width:17px}
+#homeTools .quickLayout[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+#game:is(.buttons,.shopping) .wheelGauge{display:none}
+@container(max-width:500px){
+  #game.touch .progress>span:first-of-type{display:none}
+  #game.touch .progress{gap:3px;font-size:12px}
+  #game.touch .progress b{margin:0;font-size:13px}
+  #game.touch #homeToolsRotate span{display:none}
+}
+:root:is(:lang(es),:lang(pt)) #sites button{min-width:58px}
+@container(max-height:520px) and (orientation:landscape){
+  :root:is(:lang(es),:lang(pt)) #stages[data-view=browse]:has(#ranges:not([hidden])) #backMenu svg{display:none}
 }

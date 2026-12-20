@@ -275,7 +275,7 @@ export function pavement(route){
         c.strokeRect(-o.width/2-.16,-o.length/2-.16,o.width+.32,o.length+.32);
       });
     }
-    if(route.city)label('HEAD IN ONLY',bay.x,-.98,.42,yellow);
+    if(route.city)label(say('HEAD IN ONLY','HEAD IN ONLY'),bay.x,-.98,.42,yellow);
   }else if(!route.uturn){
     for(const x of [-5.8,5.8])local({x,z:curb?-.4:-3.93,a:curb?bay.a:PI/2},()=>arrow(0,0,1.38,white));
     if(!curb)for(let j=-3;j<=3;j++){
@@ -389,7 +389,7 @@ export function pavement(route){
       }
       c.globalAlpha=Math.max(.52,paint);
       arrow(0,route.spec?.id==='trike'?-.65:-.85,route.spec?.id==='trike'?.68:1.08,white);
-      label(route.city?'FRONT':say('车头方向','FRONT'),0,.28,.38);
+      label(say(route.city?'FRONT':'车头方向','FRONT'),0,.28,.38);
       label(target.mark||route.mark,0,route.dir*(l-.48),lift?.36:.52);
     }else{
       for(const end of [-1,1])for(const side of [-1,1]){

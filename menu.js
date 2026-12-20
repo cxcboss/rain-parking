@@ -115,7 +115,15 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     if(feedback.available)save('vibrate',Number(vibrate));
     show('pause');
   });
-  const options=[say('方向盘','Wheel'),say('左右按钮','Arrows')].map((label,i)=>button('layouts',i?'buttonsLayout':'wheelLayout',label,
+  const labels=[say('方向盘','Wheel'),say('左右按钮','Arrows')];
+  // Let touch players choose before entering the first level. Use the same
+  // saved layout as the pause dialog, without changing its pending draft.
+  const quick=touchDevice()?labels.map((label,i)=>button('homeTools',i?'quickArrows':'quickWheel',label,
+    i?icon('left')+icon('right'):icon('seat'),'ghost',()=>{
+      apply(i?'buttons':'wheel',feedback.enabled);
+      save('layout',layout);feedback.press('wheel');
+    },'quickLayout')):[];
+  const options=labels.map((label,i)=>button('layouts',i?'buttonsLayout':'wheelLayout',label,
     (i?'<span>'+icon('left')+icon('right')+'</span>':icon('seat'))+'<strong>'+label+'</strong>','secondary',()=>{
       draft=i?'buttons':'wheel';describe();feedback.pulse('steer');
     }));
@@ -131,6 +139,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
   });
   function apply(value,enabled){
     layout=value;controls.buttons=value==='buttons';
+    active(quick,Number(controls.buttons));
     el('game').classList.toggle('buttons',controls.buttons);controls.mark=null;
     controls.nodes.wheel.inert=controls.buttons;
     feedback.enabled=feedback.available&&enabled;
@@ -164,9 +173,9 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
     if(daily){
       const {streak,prize,done}=today;
       const earned=done.length===3;
-      briefing.textContent=(streak?say('连续 '+streak+' 天 · ',streak+'-day streak · '):'')+
+      briefing.textContent=(streak?say('连续 '+streak+' 天 · ',streak+say('','-day streak · ')):'')+
         say('60 分集章，85 分每站另奖 5 金币。','Score 60 for a stamp, 85 for 5 extra coins. ')+
-        (earned?say('已集齐，奖励 +'+prize,'Set complete! +'+prize):say('集齐 +'+prize+'，连续挑战加奖。','All three +'+prize+'. Streaks pay more.'));
+        (earned?say('已集齐，奖励 +'+prize,say('','Set complete! +')+prize):say('集齐 +'+prize+'，连续挑战加奖。',say('','All three +')+prize+say('','. Streaks pay more.')));
     }
     group=0;active(ranges,0);
     filters.forEach((b,i)=>{
@@ -198,7 +207,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       if(b.hidden!==hide)b.hidden=hide;
       if(b.hidden)return;
       const locked=!daily&&!progress.canPlay(i);
-      const rule=locked?say('先依次通过前 '+i+' 关，及格线 60 分','Clear levels 1–'+i+' in order with 60+ points'):'';
+      const rule=locked?say('先依次通过前 '+i+' 关，及格线 60 分',say('','Clear levels 1–')+i+say('',' in order with 60+ points')):'';
       if(state[i]?.locked!==locked){
         b.disabled=locked;
         b.title=rule;
@@ -222,7 +231,7 @@ export function menus({drive,work,portrait,progress,controls,feedback,read,save,
       if(state[i]?.current!==current)b.setAttribute('aria-current',String(current));
       if(state[i]?.locked!==locked||state[i]?.currentBest!==currentBest||state[i]?.best!==best||state[i]?.daily!==daily||daily){
         b.classList.toggle('passed',daily?today.done.includes(i):best!==null);
-        b.setAttribute('aria-label',daily?r.name+' · '+b.querySelector('small').textContent:level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',', this season '+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',', best '+best+' points'):'')+(rule?' · '+rule:''));
+        b.setAttribute('aria-label',daily?r.name+' · '+b.querySelector('small').textContent:level(r.number)+say('，',', ')+r.place.label+say('，',', ')+r.name+(currentBest?say('，本期 '+currentBest+' 分',say('',', this season ')+currentBest):'')+(best!==null?say('，最佳 '+best+' 分',say('',', best ')+best+say('',' points')):'')+(rule?' · '+rule:''));
       }
       state[i]={current,best,daily,currentBest,locked};
     });

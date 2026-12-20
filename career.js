@@ -102,7 +102,7 @@ export function career(read,save,now=()=>new Date()){
     const slot=i-STAGES.length;
     const first=i-slot%groupSize;
     for(let k=first;k<i;k++)if(!data.scores[k])
-      return say('先过 '+PLAYABLE[k].mark,'Clear '+PLAYABLE[k].mark);
+      return say('先过 '+PLAYABLE[k].mark,say('','Clear ')+PLAYABLE[k].mark);
     return '';
   }
   function canPlay(i){

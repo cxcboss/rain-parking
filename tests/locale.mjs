@@ -16,7 +16,7 @@ async function check(locale,platform,mobile){
   p.setDefaultTimeout(8000);
   if(platform)await p.clock.install();
   p.on('pageerror',e=>errors.push(e.message));
-  const english=languageFor(platform??locale)==='en';
+  const lang=languageFor(platform??locale),english=lang==='en';
   const start=Date.now();
   let f=p;
   if(platform!==null){
@@ -30,8 +30,9 @@ async function check(locale,platform,mobile){
   await f.waitForSelector('#game[aria-busy=false]');
   const ready=Date.now()-start;
   assert.ok(ready<20000);
-  assert.equal(await f.title(),english?'Will It Park?':'泊车日常');
-  assert.equal(await id('playLabel').textContent(),english?'Play':'开始游戏');
+  assert.equal(await f.locator('html').getAttribute('lang'),lang);
+  assert.equal(await f.title(),lang!=='zh-CN'?'Will It Park?':'泊车日常');
+  assert.equal(await id('playLabel').textContent(),({en:'Play',es:'Jugar',pt:'Jogar','zh-CN':'开始游戏'})[lang]);
   assert.ok(await id('camera').isEnabled());
   if(platform!==null)assert.equal(await f.locator('#expand,.rotate').count(),0);
   if(platform){
@@ -40,11 +41,22 @@ async function check(locale,platform,mobile){
     assert.ok(await id('music').isEnabled());
   }
   const clean=async()=>{
-    if(!english)return;
+    if(lang==='zh-CN')return;
     const text=await f.evaluate(()=>document.body.innerText+[...document.querySelectorAll('[aria-label]')].map(b=>b.ariaLabel||b.getAttribute('aria-label')).join(' '));
     assert.doesNotMatch(text,/\p{Script=Han}/u);
   };
-  await clean();await click('play');await id('controls').waitFor();
+  if(mobile){
+    assert.equal(await id('quickArrows').getAttribute('aria-pressed'),'true');
+    await click('quickWheel');
+    assert.equal(await id('quickWheel').getAttribute('aria-pressed'),'true');
+  }
+  await clean();await click('play');
+  if(mobile)await id('wheel').waitFor();
+  if(lang==='es'||lang==='pt'){
+    assert.equal(await id('goal').textContent(),'De frente');
+    assert.equal(await id('wheel').getAttribute('aria-label'),'Volante');
+  }
+  await id('controls').waitFor();
   const frame=()=>f.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   await frame();
   const playable=Date.now()-start;
@@ -70,10 +82,13 @@ async function check(locale,platform,mobile){
     await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+500)));
     const tick=async ms=>{for(let n=ms;n>0;n-=240)await p.clock.fastForward(Math.min(n,240))};
     await p.keyboard.down('w');await tick(3752);await p.keyboard.up('w');await tick(1800);
-    await id('next').waitFor();await click('choose');
+    await id('next').waitFor();
+    if(lang==='es'||lang==='pt')assert.equal(await id('next').textContent(),lang==='es'?'Siguiente':'Próxima');
+    await click('choose');
     assert.equal(await f.locator('.stage:enabled').count(),2);
     await p.clock.resume();
     await p.reload();f=p.frames().find(q=>q!==p.mainFrame());
+    if(mobile)assert.equal(await id('quickWheel').getAttribute('aria-pressed'),'true');
     await click('pick');
     assert.equal(await f.locator('.stage:enabled').count(),2);
     assert.ok(await id('stage02').isEnabled()&&await id('stage03').isDisabled());
@@ -96,6 +111,6 @@ async function check(locale,platform,mobile){
   await p.close();
 }
 try{
-  for(const args of [['zh-TW',null,false],['en-US',null,true],['de-DE',null,false],['zh-CN','en-US',false],['en-US','zh-CN',true],['zh-CN','',true]])await check(...args);
+  for(const args of [['zh-TW',null,false],['en-US',null,true],['de-DE',null,false],['zh-CN','en-US',false],['en-US','zh-CN',true],['zh-CN','',true],['es-AR',null,true],['pt-PT',null,false],['en-US','es-MX',false],['zh-CN','pt_BR',true]])await check(...args);
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

@@ -2,7 +2,7 @@ import {steeringWheel,workTrim} from './interiors.js';
 import {YARDS} from './freight.js';
 import {career} from './career.js';
 import {vehicle} from './vehicles.js';
-import {say,level,localizePage,english,host} from './language.js';
+import {say,level,localizePage,latin,host} from './language.js';
 import {centimetres,METRES} from './vehicles.js';
 import {point,screenMode,touchDevice} from './display.js';
 import {pads} from './pads.js';
@@ -398,7 +398,7 @@ function showRemark(){
   // Keep text out of the dash, hotkeys, steering wheel and mirror area.
   const inView=d>0&&x>10&&x<w-10&&y>24&&y<h*(cam.inside?.6:.86);
   if(!inView){bubble.hidden=true;return}
-  const edge=Math.min(w*.5,Math.max(74,text.length*(english?4:7)+18));
+  const edge=Math.min(w*.5,Math.max(74,text.length*(latin?4:7)+18));
   const bx=clip(x,edge,w-edge);
   const by=clip(y-12,cam.inside?Math.max(132,h*.25):120,h-42);
   if((by<h*.22&&Math.abs(bx-w*.5)<w*.32+edge)||(bx<132&&by<212)||(by>h-168&&(bx<186||bx>w-200))||
@@ -483,7 +483,7 @@ function renderDash(){
   horn.classList.toggle('needed',!!waiting||blocking);
   if(g.flash){
     const kind=g.hit.type==='coupe'?say('跑车','sports car'):({wall:say('护墙','wall'),post:say('立柱','pillar'),car:say('邻车','car'),stop:say('挡轮器','wheel stop'),pole:say('路桩','bollard'),cart:say('购物车','cart'),cone:say('锥桶','cone'),curb:say('花台','planter'),island:say('安全岛','island'),pipe:say('管线','pipe'),hydrant:say('消防栓','hydrant'),rail:say('护栏','rail'),scooter:say('摩托车','motorcycle'),cargo:say('三轮车','trike')})[g.hit.kind];
-    info=(english?(g.heavy?'Hit ':'Scraped ')+kind:kind+(g.heavy?'重碰':'轻擦'))+' −'+g.loss;tone='bad';
+    info=say(kind+(g.heavy?'重碰':'轻擦'),(g.heavy?say('','Hit '):say('','Scraped '))+kind)+' −'+g.loss;tone='bad';
   }else if(g.ball?.hitAt!=null&&g.seconds-g.ball.hitAt<1.4){info=say('撞到篮球 −5','Hit the ball −5');tone='warn'}
   else if(g.ball&&Math.hypot(g.ball.vx,g.ball.vz)>.35&&Math.hypot(g.car.x-g.ball.x,g.car.z-g.ball.z)<5.7){
     info=say('当心篮球','Watch for the ball');tone='warn';
@@ -530,7 +530,7 @@ function renderDash(){
   else if(g.traffic.some(o=>o.type&&o.walking&&gap(g.car,o.b)<1.28)){
     info=g.contest?say('注意抢位车辆','Watch your rivals'):g.route.street?say('注意来车','Oncoming traffic'):g.traffic.some(o=>o.walking&&o.reversing&&gap(g.car,o.b)<1.28)?say('邻车倒车','Car backing up'):say('邻车出库','Car pulling out');tone='warn';
   }
-  else if(g.hold>0&&!fit.inside){info=say((g.route.paint?'压线':'越界')+centimetres(fit.over)+' cm · 可调整',centimetres(fit.over)+' cm over · Adjust now');tone='warn'}
+  else if(g.hold>0&&!fit.inside){info=say((g.route.paint?'压线':'越界')+centimetres(fit.over)+' cm · 可调整',centimetres(fit.over)+say('',' cm over · Adjust now'));tone='warn'}
   else if(g.hold>0)info=say('停稳中','Hold still');
   else if(learning&&g.route.squeeze&&!g.distance&&g.seconds<3&&!g.hint)info=say('轻点踏板，小幅挪车','Tap the pedal to creep');
   else if(g.route.headingsRequired&&fit.wrong&&aligning){info=fit.inside?say('车头朝向相反','Facing the wrong way'):g.route.dir>0?say('请车头驶入','Pull in nose first'):say('请车尾倒入','Back in');tone='warn'}
@@ -543,7 +543,7 @@ function renderDash(){
   else if(aligning){
     const side=fit.edgeX<fit.edgeZ?(fit.left<fit.right?say('左侧','Left'):say('右侧','Right')):(fit.front<fit.rear?say('车头','Front'):say('车尾','Rear'));
     const cm=centimetres(-min(fit.edgeX,fit.edgeZ));
-    info=side+say((g.route.paint?'压线':'越界')+' '+cm+' cm',' over by '+cm+' cm');
+    info=side+say((g.route.paint?'压线':'越界')+' '+cm+' cm',say('',' over by ')+cm+' cm');
     tone='warn';
   }else if(learning&&g.route.uturn&&fit.wrong&&fit.dz<4.2)info=say('调头后倒入','Turn around and back in');
   else if(d<.78){info=proximity();tone=d<.34?'bad':'warn'}
@@ -591,13 +591,13 @@ function complete(){
   }
   if(award?.prize){
     const days=progress.daily().streak;
-    detail.push(say('连续 '+days+' 天，含集齐奖励 +',days+'-day streak, incl. set +')+award.prize);
+    detail.push(say('连续 '+days+' 天，含集齐奖励 +',days+say('','-day streak, incl. set +'))+award.prize);
   }
   el('reward').hidden=!pass;setText(el('reward'),detail.join(' · '));
   const scored=pass||g.state==='short';
   dialog.dataset.result=pass?'won':'fail';
   const title=pass?(g.points===100?say('满分入库','Perfect park!'):score>best&&best?say('刷新纪录','New best!'):say('顺利过关','Nicely parked!')):
-    g.state==='short'?say('还差 '+(PASS_SCORE-score)+' 分通关',(PASS_SCORE-score)+(PASS_SCORE-score===1?' point short':' points short')):
+    g.state==='short'?say('还差 '+(PASS_SCORE-score)+' 分通关',(PASS_SCORE-score)+(PASS_SCORE-score===1?say('',' point short'):say('',' points short'))):
     g.state==='expired'?say('超时了','Time’s up'):g.state==='pedestrian'?(g.hit?.role==='chair'?say('碰到轮椅','Hit a wheelchair'):say('碰到行人','Hit a pedestrian')):g.state==='lost'?say('车位被抢','Spot taken'):say('车损超限','Too much damage');
   setText(el('roundTitle'),(g.route.yard?g.route.mark:level(g.route.number))+' · '+g.route.name);
   setText(el('headline'),title);
@@ -707,8 +707,8 @@ function recover(){
 const welcome=el('returning');
 function welcomeBack(){
   const {count,coins}=converted;
-  const history=count===1?'Best score from 1 level':count?'Best scores from '+count+' levels':'No previous clears';
-  el('rebate').textContent=say('按 '+count+' 关历史最高分补发 '+coins+' 金币',history+' · '+coins+' coins');
+  const history=count===1?say('','Best score from 1 level'):count?say('','Best scores from ')+count+say('',' levels'):say('','No previous clears');
+  el('rebate').textContent=say('按 '+count+' 关历史最高分补发 '+coins+' 金币',history+' · '+coins+say('',' coins'));
   const done=()=>{welcome.close();openLink()};
   button('returning','takeKeys',say('收下钥匙','Take the keys'),say('行吧，先开这辆！','I’ll take the keys!'),'primary',done);
   welcome.addEventListener('cancel',e=>{e.preventDefault();done()});

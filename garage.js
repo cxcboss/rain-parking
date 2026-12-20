@@ -2,6 +2,7 @@ import {interior} from './interiors.js';
 import {say} from './language.js';
 import {point} from './display.js';
 import {clip} from './lot.js';
+import {ROUTES} from './levels.js';
 import {rules} from './career.js';
 import {cars,vehicle,METRES} from './vehicles.js';
 import {backButton,button,el,icon,input} from './controls.js';
@@ -93,12 +94,12 @@ export function garage(read,save,onPreview,close,audition,progress){
     el('balance').textContent=String(progress.coins);
     const status=el('careerInfo'),n=progress.counts();
     status.hidden=tab!==-1&&!bill;
-    status.textContent=tab===-1?say('本期日常 '+n.clear+'/80 · 金牌 '+n.gold+'（90 分起）','Daily '+n.clear+'/80 · Gold '+n.gold+' (90+)'):
+    status.textContent=tab===-1?say('本期日常 '+n.clear+'/'+ROUTES.length+' · 金牌 '+n.gold+'（90 分起）',say('','Campaign')+' '+n.clear+'/'+ROUTES.length+' · '+say('','Gold')+' '+n.gold+' (90+)'):
       say('购买后所有家用车可用 · 仅结算当前车辆','Shared by all cars · Pay for this car only');
     el('finish').disabled=!!locked||short>0;
     const keyLock=config.charm===8&&!progress.key;
     if(keyLock)el('finish').disabled=true;
-    const action=locked||(keyLock?say('前两关均无碰擦通关','Clear 01 & 02 without a hit'):'')||(short>0?say('还差 '+short+' 金币',short+' more coins needed'):bill?say('购买并保存 · ','Buy & save · ')+bill:initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car'));
+    const action=locked||(keyLock?say('前两关均无碰擦通关','Clear 01 & 02 without a hit'):'')||(short>0?say('还差 '+short+' 金币',short+say('',' more coins needed')):bill?say('购买并保存 · ','Buy & save · ')+bill:initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car'));
     el('finish').textContent=action;el('finish').setAttribute('aria-label',action);
     undo.disabled=!drafts.has(config.model);
     listen.hidden=interior;

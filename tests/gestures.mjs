@@ -51,10 +51,15 @@ try{
     for(const a of [195,230,260,310,380,456,509,535]){
       await move(rim(a,1,a===230?.63:.39));await expectAngle(Math.min(360,a-170));
     }
+    // At one complete turn the spokes look centred, but the tyres aren't.
+    const gauge=p.locator('#wheel .tyreAngle');
+    await p.waitForFunction(()=>document.querySelector('#wheel .tyreAngle').style.transform==='translateX(40px)');
+    assert(await gauge.isVisible());
     await move(rim(480));await expectAngle(305);
     await move(rim(0,1,0));await move(rim(30));await expectAngle(305);
     await move(rim(-15));await expectAngle(260);
     await p.mouse.up();await p.waitForTimeout(500);await expectAngle(0);
+    assert.equal(await gauge.evaluate(n=>n.style.transform),'translateX(0px)');
     console.log('PASS view',view,'grab, wrap, off-rim, lock, reversal and recenter');
   }
   // Reproduce a browser merging a 240° clockwise arc into one event.

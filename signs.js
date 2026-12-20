@@ -13,7 +13,7 @@ export function plateTexture(value,scale=1){
   return canvas;
 }
 function districtText(route){
-  return route.city?(_,english)=>english:say;
+  return route.city?(_,en)=>say(en,en):say;
 }
 export function atlas(route,plate,scale=1){
   const text=districtText(route);

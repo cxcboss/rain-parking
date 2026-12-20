@@ -585,7 +585,7 @@ export class Drive {
       if(over>0){
         const cm=centimetres(over);
         const two=edgeX<0&&edgeZ<0;
-        items.push([say((two?'两边':'')+(this.route.paint?'压线':'越界')+' '+cm+' cm',(two?'Both sides':'Over edge')+' · '+cm+' cm'),4+Math.round(145*over*METRES)+(two?6:0)]);
+        items.push([say((two?'两边':'')+(this.route.paint?'压线':'越界')+' '+cm+' cm',(two?say('','Both sides'):say('','Over edge'))+' · '+cm+' cm'),4+Math.round(145*over*METRES)+(two?6:0)]);
       }
       // The tyre stop is itself a valid longitudinal parking reference.
       const depthLoss=this.blocked?.low?0:Math.round(18*dz);

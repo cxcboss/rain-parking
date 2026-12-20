@@ -45,7 +45,7 @@ export class Feedback{
   }
   sync(g){
     if(!this.enabled)return;
-    const turn=g.steer/g.spec.maxSteer,a=Math.abs(turn);
+    const turn=g.steer/(g.route?.turnLock||g.spec.maxSteer),a=Math.abs(turn);
     if(g.strikes>this.strikes)this.pulse(g.heavy||g.hit?.kind==='person'?'hit':'scrape',5);
     else if(g.state==='won'&&this.last!==g.state)this.pulse('park',4);
     else if(!g.ended){

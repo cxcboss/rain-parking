@@ -75,6 +75,11 @@ export function input(parent,id,name,type,value){
 }
 const steering=`<svg viewBox="0 0 180 180" aria-hidden="true">
   <g class="rim"></g>
+  <g class="wheelGauge">
+    <path d="M50 140h80" stroke="#111c" stroke-width="10"/>
+    <path d="M50 140h80m-40-5v10" stroke="#fffc" stroke-width="2"/>
+    <circle class="tyreAngle" cx="90" cy="140" r="5" stroke="#12212d" fill="var(--gold)"/>
+  </g>
   <path class="point left" d="m42 77-11 12 11 12"/>
   <path class="point right" d="m138 77 11 12-11 12"/>
 </svg>`;
@@ -94,6 +99,7 @@ export class Inputs{
       brake:button('brakeSlot','brake',say('刹车','Brake'),icon('brake')+'<span>'+ say('刹车','Brake')+'</span>','secondary',null,'brake')
     };
     this.rim=this.nodes.wheel.querySelector('.rim');
+    this.tyreAngle=this.nodes.wheel.querySelector('.tyreAngle');
     this.fingers=new Map();this.down=new Set();this.locked=false;
     this.current={drive:0,steer:0,brake:false};
     for(const [id,b] of Object.entries(this.nodes)){
@@ -210,6 +216,13 @@ export class Inputs{
     const axis=this.current.direct?this.current.steer:turn;
     const mark=Math.round(axis*HAND_LOCK*1800/Math.PI)/10;
     if(this.mark!==mark){this.rim.style.transform='rotate('+mark+'deg)';this.mark=mark;if(this.buttons)el('direction').style.transform='translateX('+Math.round(turn*450)+'%)'}
+    // A full turn looks identical to centre. Keep a fixed readout of the
+    // actual tyres, including when an obstacle prevents further steering.
+    const offset=Math.round(turn*400)/10;
+    if(!this.buttons&&offset!==this.offset){
+      this.tyreAngle.style.transform='translateX('+offset+'px)';
+      this.offset=offset;
+    }
     const state=hint>0?'right':hint<0?'left':'none';
     if(this.state!==state){this.nodes.wheel.dataset.direction=state;this.state=state}
   }
