@@ -32,7 +32,7 @@ export function challenges(date=new Date()){
   return pools.map((pool,i)=>pool[(day+i*3)%pool.length]-1);
 }
 const streakPrize=days=>Math.min(30,10+(days-1)*5);
-export function career(read,save,now=()=>new Date()){
+export function career(read,save,now=()=>new Date(),carPrices={}){
   let data,records,cleared;
   // Both pre-career save modes count for level access. Keep isolated
   // personal bests, but never let one bypass a gap in the campaign.
@@ -95,7 +95,7 @@ export function career(read,save,now=()=>new Date()){
   function lock(id,n=counts()){
     if(!Object.hasOwn(rules,id))return say('未开放','Locked');
     const [target,kind,alt]=rules[id];
-    if(n.clear>=target||n[kind]>=alt)return '';
+    if(n.clear>=target||n[kind]>=alt||data.owned.includes('car:'+id))return '';
     const base=say('通关 ','Clear ')+n.clear+'/'+target;
     return base+(kind?say(' 或 ',' or ')+labels[kind]+' '+n[kind]+'/'+alt:'');
   }
@@ -119,11 +119,14 @@ export function career(read,save,now=()=>new Date()){
     if(data.owned.includes(k+v))return 0;
     return products[k]?.find(([i])=>i===v)?.[1]||0;
   }
-  const cost=config=>Object.keys(products).reduce((sum,k)=>sum+price(k,config[k]),0);
+  // Platforms may offer an early unlock without removing the free career route.
+  const carPrice=id=>lock(id)&&Object.hasOwn(carPrices,id)?carPrices[id]:0;
+  const cost=config=>Object.keys(products).reduce((sum,k)=>sum+price(k,config[k]),carPrice(config.model));
   function purchase(config){
     const bill=cost(config);
-    if(config.charm===8&&data.lessons!==3||lock(config.model)||bill>data.coins)return false;
+    if(config.charm===8&&data.lessons!==3||lock(config.model)&&!carPrice(config.model)||bill>data.coins)return false;
     if(bill){
+      if(carPrice(config.model))data.owned.push('car:'+config.model);
       for(const key of Object.keys(products))if(price(key,config[key]))data.owned.push(key+config[key]);
       data.coins-=bill;persist();
     }
@@ -181,7 +184,7 @@ export function career(read,save,now=()=>new Date()){
     const n=counts(),id=Object.keys(rules).find(id=>lock(id,n));
     return id?{id,total:rules[id][0],count:n.clear}:null;
   }
-  return {reload,convert,counts,assisted:i=>!!data.assists?.includes(i),upcoming,trial,lock,freightLock,canPlay,resume,bestScore,price,cost,purchase,daily,record,
+  return {reload,convert,counts,assisted:i=>!!data.assists?.includes(i),upcoming,trial,lock,freightLock,canPlay,resume,bestScore,price,carPrice,cost,purchase,daily,record,
     get key(){return data.lessons===3},best:i=>data.scores[i]||0,get coins(){return data.coins},
     get model(){const id=read('vehicle','sedan');return lock(id)?'sedan':id}};
 }
