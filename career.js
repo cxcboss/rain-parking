@@ -39,7 +39,8 @@ export function career(read,save,now=()=>new Date()){
   const bestKey=(i,mode='classic')=>mode+(i<60?'.best.':'.daily.best.')+i;
   const bestScore=i=>Math.max(records[i]||0,data.scores[i]||0);
   function advance(){
-    while(cleared<ROUTES.length&&bestScore(cleared)>=PASS_SCORE)cleared++;
+    // A verified assist opens the next route but never supplies a personal score.
+    while(cleared<ROUTES.length&&(bestScore(cleared)>=PASS_SCORE||data.assists?.includes(cleared)))cleared++;
   }
   function reload(){
     let v;
@@ -56,6 +57,7 @@ export function career(read,save,now=()=>new Date()){
     data={dailyCount:ROUTES.length,converted:v?.converted===true,lessons:(v?.lessons|0)&3,scores,paid:v?.paid&&typeof v.paid==='object'?v.paid:{},owned:Array.isArray(v?.owned)?v.owned:[],coins:Number.isSafeInteger(v?.coins)?Math.max(0,v.coins):0,
       day:v?.day,fullDay:v?.fullDay,streak:Math.max(0,v?.streak|0),
       stops:Array.isArray(v?.stops)?v.stops:[],bonuses:Array.isArray(v?.bonuses)?v.bonuses:[]};
+    if(Array.isArray(v?.assists))data.assists=[...new Set(v.assists.filter(i=>Number.isInteger(i)&&i>=0&&PLAYABLE[i]&&!PLAYABLE[i].race))];
     const readBest=key=>{
       const n=Number(read(key,'0'));
       return Number.isInteger(n)&&n>=PASS_SCORE&&n<=103?n:0;
@@ -101,7 +103,7 @@ export function career(read,save,now=()=>new Date()){
     if(!PLAYABLE[i]?.yard)return say('未开放','Locked');
     const slot=i-STAGES.length;
     const first=i-slot%groupSize;
-    for(let k=first;k<i;k++)if(!data.scores[k])
+    for(let k=first;k<i;k++)if(!data.scores[k]&&!data.assists?.includes(k))
       return say('先过 '+PLAYABLE[k].mark,say('','Clear ')+PLAYABLE[k].mark);
     return '';
   }
@@ -179,7 +181,7 @@ export function career(read,save,now=()=>new Date()){
     const n=counts(),id=Object.keys(rules).find(id=>lock(id,n));
     return id?{id,total:rules[id][0],count:n.clear}:null;
   }
-  return {reload,convert,counts,upcoming,trial,lock,freightLock,canPlay,resume,bestScore,price,cost,purchase,daily,record,
+  return {reload,convert,counts,assisted:i=>!!data.assists?.includes(i),upcoming,trial,lock,freightLock,canPlay,resume,bestScore,price,cost,purchase,daily,record,
     get key(){return data.lessons===3},best:i=>data.scores[i]||0,get coins(){return data.coins},
     get model(){const id=read('vehicle','sedan');return lock(id)?'sedan':id}};
 }
