@@ -442,7 +442,8 @@ export class Scene{
   }
   size(w,h){
     this.w=w;this.h=h;
-    const gl=this.gl,cap=this.compact?1.25:1.78,budget=this.compact?800000:1440000;
+    const gl=this.gl,cap=this.compact?1.25:1.78;
+    const budget=min(this.compact?800000:1440000,globalThis.parkingHost?.pixelBudget||Infinity);
     const scale=min(devicePixelRatio||1,cap,Math.sqrt(budget/(w*h)),this.maxSurface/max(w,h));
     const W=max(1,Math.round(w*scale)),H=max(1,Math.round(h*scale));
     if(this.W===W&&this.H===H){this.force=true;return}

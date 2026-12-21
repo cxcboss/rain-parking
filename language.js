@@ -16,7 +16,7 @@ export const say=(zh,en)=>latin?translate(en):zh;
 export const level=n=>latin?translate('Level ')+n:'第 '+n+' 关';
 export function localizePage(){
   document.documentElement.lang=language;
-  document.title=say('泊车日常','Will It Park?');
+  document.title=host?.title||say('泊车日常','Will It Park?');
   if(!latin)return;
 
   for(const el of document.querySelectorAll('[data-en-label]'))el.setAttribute('aria-label',translate(el.dataset.enLabel));

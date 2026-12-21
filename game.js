@@ -26,7 +26,7 @@ const box=el('game'),dialog=el('results'),note=el('note'),clock=el('seconds'),lo
 box.classList.toggle('touch',touchDevice());
 const display=screenMode(resize);
 const crowd=new Bystanders(),bubble=el('remark');
-const storeKey=host?'willitpark.cg.v1.':'citypark.v2.';
+const storeKey=host?.storagePrefix||(host?'willitpark.cg.v1.':'citypark.v2.');
 const read=(k,fallback)=>{try{return localStorage.getItem(storeKey+k)??fallback}catch{return fallback}};
 const save=(k,v)=>{try{localStorage.setItem(storeKey+k,String(v))}catch{}};
 const stages=el('stages'),cabin=new Cabin(el('cabin'));
@@ -655,10 +655,13 @@ function visibility(hidden){
   if(hidden){releaseHorn();controls.cancel();feedback.stop()}paused=hidden;wake();sound.suspend(hidden||atHome||shown);last=lastDraw=performance.now();
 }
 function tabChanged(hidden){
+  hidden=hidden||!!host?.hidden;
+  if(hidden&&host?.pauseOnHide&&!atHome&&!paused&&!shown&&!pad.open)openStages();
   if(hidden)sound.endDemo();
   background=hidden;
   visibility(hidden||stages.open||shop.open||pad.open);
 }
+if(host)host.onVisibility=hidden=>tabChanged(hidden||document.hidden);
 window.addEventListener('blur',()=>tabChanged(true));
 window.addEventListener('focus',()=>tabChanged(document.hidden));
 document.addEventListener('visibilitychange',()=>tabChanged(document.hidden));
