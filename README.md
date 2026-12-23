@@ -4,6 +4,8 @@
 
 ## 语言与平台
 
+[《倒车入库一把过》移动版试玩](https://cxcboss.github.io/rain-parking/web/touch/)支持横竖屏切换、新手练习、能源、金币解锁车辆、每日比赛和挑战码。试玩进度独立保存在当前浏览器，比赛按本机成绩结算。平台排行榜和分享卡片仅在 TapTap 内使用。
+
 网页版和离线版在启动时按浏览器首选语言切换。支持中文、英语、西班牙语和葡萄牙语（巴西用语）。中文环境显示《泊车日常》，其他环境显示 **Will It Park?**。未匹配的语言使用英语。更改浏览器语言后刷新即可。关卡名、路牌、地面标线、车库、驾驶提示、路人对话和结算共用 `language.js` 的语言选择。更换语言沿用网页存档和自定义车牌。
 
 [CrazyGames 专用目录](crazygames/README.md)使用平台语言，没提供时回退到英文。平台版单独打包和存档，SDK、投稿素材和构建包不进入网页试玩。
@@ -181,6 +183,8 @@ node --test tests/gt.test.mjs
 - 重碰混合了 craigsmith 的 [车体金属撞击](https://freesound.org/people/craigsmith/sounds/675460/)和[金属挤压拟音](https://freesound.org/people/craigsmith/sounds/675475/)。
 
 ## 运行与复测
+
+移动版试玩单独生成。备齐本地移动端工程后，在根目录运行 `node TapTap游戏/build.mjs --web`，用输出的版本链接核对 `web/touch/`。这里仅部署浏览器试玩文件，平台包、商店素材和审核资料留在本地。
 
 每轮更新完成后，运行 `npm run stamp` 生成带版本号的资源引用和试玩地址。完成下方回归测试后，随源码提交 `index.html` 和 `web/`，推送到 main。等 GitHub Pages 构建完成，再运行 `npm run live`，对比浏览器实际加载的 HTML、脚本、样式和 GLB 车模，检查主页、特殊入口、改装、第 3、80、100 关的车位定位、第 45 关的朝向提示和第 91 关的篮球碰撞。通过后分享本轮的试玩链接。
 
