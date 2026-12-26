@@ -2,7 +2,7 @@
 // The horn, scrape and impact use local field recordings. The motor and
 // distance warning share the same Web Audio master bus.
 import {vehicle} from './vehicles.js';
-import {motorData,motorRate,motorLevel,radarRange,radarNotes} from './powertrain.js';
+import {motorBuffer,motorRate,motorLevel,radarRange,radarNotes} from './powertrain.js';
 import {clip,rnd,abs,min,max} from './lot.js';
 const recordings=['horn','scrape','crash'];
 const loopIn=.205,loopOut=.853;
@@ -81,10 +81,7 @@ export class Sound{
   }
   motor(spec,dest){
     const c=this.ctx;
-    if(!this.motors.has(spec.id)){
-      const pcm=motorData(spec),buffer=c.createBuffer(1,pcm.length,24000);
-      buffer.getChannelData(0).set(pcm);this.motors.set(spec.id,buffer);
-    }
+    if(!this.motors.has(spec.id))this.motors.set(spec.id,motorBuffer(c,spec));
     const src=c.createBufferSource(),amp=c.createGain(),pan=c.createStereoPanner?.();
     src.buffer=this.motors.get(spec.id);src.loop=true;amp.gain.value=0;
     src.connect(amp);

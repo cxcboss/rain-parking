@@ -178,6 +178,8 @@ node --test tests/gt.test.mjs
 
 ## 音效来源
 
+22 款车的引擎声由 [powertrain.js](powertrain.js) 按车型生成。行驶中用同一个 Web Audio 音源连续循环，随车速和负荷平滑调整转速、音量。首尾只修正波形差值，保留接缝处的响度。[引擎测试](tests/powertrain.test.mjs)会检查每款车首尾相接的 2 毫秒，避免淡出和淡入叠加造成周期性掉音。
+
 以下 Freesound 录音的原页面均标注 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。游戏本地播放经过裁切、调音和混合的版本。
 
 - 喇叭采用 [Car_horn_long.wav](https://freesound.org/people/deleted_user_2104797/sounds/164627/)，按住时循环中段。

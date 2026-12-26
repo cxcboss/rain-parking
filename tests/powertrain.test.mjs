@@ -18,6 +18,11 @@ test('22 motor loops have bounded levels and seams, even firing on passenger car
   assert.equal(pcm.length,48000);
   assert.ok(pcm.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));
   assert.equal(Math.abs(pcm[0]-pcm[pcm.length-1]),0);
+  // A fade to zero at both ends also passes the endpoint equality check.
+  // The two milliseconds spanning the wrap must retain audible energy.
+  let seam=0;
+  for(let j=0;j<24;j++)seam+=pcm[j]**2+pcm[pcm.length-1-j]**2;
+  assert(Math.sqrt(seam/48)>.1,v.id+' lost level at loop seam');
   loops.add(pcm.slice(90,122).join(','));
   for(let i=0;i<pcm.length;i+=240){
    let energy=0;for(let j=i;j<i+240;j++)energy+=pcm[j]**2;

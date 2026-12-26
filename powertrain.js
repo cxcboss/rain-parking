@@ -87,11 +87,13 @@ export function motorData(spec){
     }
     peak=Math.max(peak,Math.abs(out[i]));
   }
-  // Periodic motor orders meet at the loop seam. Blend the noise tail.
-  // Smooth both sides briefly, without holding the final sample at DC.
-  for(let i=0;i<72;i++){
-    const edge=.5-.5*Math.cos(Math.PI*i/72);
-    out[i]*=edge;out[out.length-1-i]*=edge;
+  // The engine orders already wrap. Correct only the small residual step
+  // from the air/noise filters, leaving the motor at full level through wrap.
+  const last=out.length-1,step=(out[0]-out[last])*.5;
+  for(let i=0;i<12;i++){
+    const delta=step*(.5+.5*Math.cos(Math.PI*i/12));
+    out[i]-=delta;out[last-i]+=delta;
+    peak=Math.max(peak,Math.abs(out[i]),Math.abs(out[last-i]));
   }
   // Keep a low-crest-factor engine from drowning out the other cars.
   let power=0;
@@ -99,6 +101,12 @@ export function motorData(spec){
   const normal=Math.max(peak,Math.sqrt(power/out.length)/(passenger?.295:.36));
   for(let i=0;i<out.length;i++)out[i]/=normal;
   return out;
+}
+export function motorBuffer(context,spec){
+  const pcm=motorData(spec),buffer=context.createBuffer(1,pcm.length,rate);
+  if(buffer.copyToChannel)buffer.copyToChannel(pcm,0,0);
+  else buffer.getChannelData(0).set(pcm);
+  return buffer;
 }
 export function motorRate(spec,v,load){
   const ev=electric[spec.id];
