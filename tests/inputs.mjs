@@ -16,6 +16,7 @@ try{
     AudioBufferSourceNode.prototype.start=function(...args){
       if(this.loop&&this.loopStart>0){
         const event={duration:this.buffer?.duration,ended:false,start:args[0],offset:args[1]};
+        if(!window.horns.length)window.heldSeconds=()=>this.context.currentTime-event.start;
         window.horns.push(event);
         this.stop=at=>{event.tail=at-this.context.currentTime;event.length=at-event.start;stop.call(this,at)};
         this.addEventListener('ended',()=>{event.ended=true});
@@ -33,7 +34,9 @@ try{
   }
   await p.keyboard.down('h');
   await p.waitForFunction(()=>window.horns.length>0);
-  await p.waitForTimeout(1500);
+  // The browser's audio device may start well after the key press. Hold
+  // through the sample's loop point on the same clock used to schedule stop().
+  await p.waitForFunction(()=>window.heldSeconds()>=1.5,null,{timeout:8000});
   assert.ok(await p.evaluate(()=>window.horns[0].duration>1&&!window.horns[0].ended));
   await p.keyboard.up('h');await p.waitForFunction(()=>window.horns[0].ended);
   await click('horn');await p.waitForFunction(()=>window.horns[1]?.ended);
