@@ -4,6 +4,10 @@
 
 ## 语言与平台
 
+[《泊车日常》B 站 Toy](https://www.bilibili.com/toy/parking-daily/index.html) · [浏览器试玩](https://cxcboss.github.io/rain-parking/web/toy/)。点左上角奖杯查看个人战绩和六项成就。试玩版只在当前浏览器保存进度，可从战绩页进入 B 站。两个版本的存档独立。
+
+在支持排行榜的 B 站版本中，游客可以看榜。点「排行榜 → 使用 B 站账号」授权后，可在总分、小车、特殊和满分四个榜中分别提交成绩，或点「同步最高分」合并两端的关卡纪录。总分取 100 个小车关卡和 80 个特殊关卡的各关最高分之和，满分榜统计达到 100 分的车位数。「今日三停」试驾单独记录。金币、改装和操作设置留在本机。
+
 [《倒车入库一把过》游戏官网](https://cxcboss.github.io/rain-parking/taptap/)提供 TapTap 入口、实机演示与攻略站。
 
 [《倒车入库一把过》233 适配试玩](https://cxcboss.github.io/rain-parking/web/233/)从新手练习开始。支持横竖屏切换、驾驶位和俯视模式、车库、每日车赛与挑战码。网页试玩独立存档，不加载账号或广告服务。挑战码输入需通过平台的内容安全检查。
@@ -191,6 +195,8 @@ node --test tests/gt.test.mjs
 - 重碰混合了 craigsmith 的 [车体金属撞击](https://freesound.org/people/craigsmith/sounds/675460/)和[金属挤压拟音](https://freesound.org/people/craigsmith/sounds/675475/)。
 
 ## 运行与复测
+
+B 站专版独立构建。在本地最新的 `output/泊车日常-B站Toy-日期/` 下运行 `node qa/build.mjs --web` 更新 `web/toy/`。试玩版复用主站的车模和录音，不加载 B 站 SDK。回到项目根目录，运行 `BASE=http://127.0.0.1:8719/ node tests/toy-live.mjs` 检查本地试玩，部署后运行 `node tests/toy-live.mjs` 对比在线资源、验证首关驾驶、结算和存档。B 站上传包和验收记录仅在本地保存。
 
 移动版试玩单独生成。备齐本地移动端工程后，在根目录运行 `node TapTap游戏/build.mjs --web`，用输出的版本链接核对 `web/touch/`。这里仅部署浏览器试玩文件，平台包、商店素材和审核资料留在本地。
 
