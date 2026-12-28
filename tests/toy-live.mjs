@@ -36,7 +36,9 @@ try{
   const id=k=>page.locator('#'+k);
   const tap=k=>id(k).tap();
   const shot=name=>page.screenshot({path:out+'/'+name+'.jpg',scale:'css',quality:90});
-  page.setDefaultTimeout(12000);
+  // Use one time origin for the game's first frame and the driving replay.
+  // Installing the clock midway through the run can leave a native frame pending.
+  await page.clock.install();
   const entry=await page.goto(url.href);
   assert.equal(await entry.text()===html,true,'stale HTML');
   await id('game[aria-busy=false]').waitFor();
@@ -54,19 +56,24 @@ try{
   await tap('today');await page.locator('.postcard').first().waitFor();await tap('backMenu');
   await tap('pick');assert.equal(await page.locator('.stage').count(),100);await tap('stage01');
   if(await id('handoff').isVisible())await tap('handoff');
-  await page.clock.install();await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+700)));
+  await id('controls').waitFor();
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+700)));
   const tick=async ms=>{for(let n=ms;n>0;n-=240)await page.clock.fastForward(Math.min(n,240))};
   await page.keyboard.down('w');await tick(3752);await page.keyboard.up('w');await tick(1900);
   await id('results[open]').waitFor();await page.clock.resume();
   assert.equal(await id('points').innerText(),'100');await shot('result');
   await tap('resultRanks');assert.equal(await page.locator('#totals b').first().textContent(),'100');await tap('closeRecords');
   await tap('next');assert.equal(await id('number').textContent(),'02');
-  await tap('levels');await tap('homeLink');await page.reload();await id('play').waitFor();assert.equal(await id('wins').textContent(),'1');
-  for(const file of readdirSync(root))if(!file.startsWith('.'))assert(loaded.has(root+file),file);
-  assert(loaded.has('web/ling.bin'));assert.deepEqual((await Promise.all(responses)).filter(Boolean),[]);
+  await tap('levels');await tap('homeLink');
+  // Complete lazy asset downloads before navigation discards their response bodies.
+  const required=[...readdirSync(root).filter(f=>!f.startsWith('.')).map(f=>root+f),'web/ling.bin','crash.mp3','scrape.mp3','horn.mp3'];
+  for(let i=0;i<300&&required.some(file=>!loaded.has(file));i++)await page.waitForTimeout(100);
+  assert.deepEqual(required.filter(file=>!loaded.has(file)),[],'missing assets');
+  assert.deepEqual((await Promise.all(responses)).filter(Boolean),[],'stale assets');
+  await page.reload();await id('play').waitFor();assert.equal(await id('wins').textContent(),'1');
+  assert.deepEqual((await Promise.all(responses)).filter(Boolean),[],'stale assets after reload');
   const remote=await context.request.get(new URL('ling.glb?v='+version,base).href);
   assert(remote.ok()&&(await remote.body()).equals(readFileSync('ling.glb')));
-  for(const file of ['crash.mp3','scrape.mp3','horn.mp3'])assert(loaded.has(file),file);
   assert.deepEqual(errors,[]);
   console.log('PASS',url.href,'·',loaded.size,'loaded files + GLB · fixed plates · 100 points · next stage · saved records');
 }finally{await browser.close()}
