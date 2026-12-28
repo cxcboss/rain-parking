@@ -32,6 +32,13 @@ async function check(locale,platform,mobile){
   assert.ok(ready<20000);
   assert.equal(await f.locator('html').getAttribute('lang'),lang);
   assert.equal(await f.title(),lang!=='zh-CN'?'Will It Park?':'泊车日常');
+  if(platform!==null){
+    assert.equal(await id('home').isVisible(),false);
+    assert.equal(await id('controls').isVisible(),true);
+    assert.equal(await id('number').textContent(),'01');
+    if(platform)assert.deepEqual(await f.evaluate(()=>window.events),[2,3,1]);
+    await click('levels');await click('homeLink');
+  }
   assert.equal(await id('playLabel').textContent(),({en:'Play',es:'Jugar',pt:'Jogar','zh-CN':'开始游戏'})[lang]);
   assert.ok(await id('camera').isEnabled());
   if(platform!==null)assert.equal(await f.locator('#expand,.rotate').count(),0);
@@ -75,7 +82,7 @@ async function check(locale,platform,mobile){
   for(const key of ['looks','exterior','tabplate','interior']){await click(key);await clean()}
   await click('finish');
   if(platform){
-    assert.deepEqual(await f.evaluate(()=>window.events),[2,3,1,0,1,0]);
+    assert.deepEqual(await f.evaluate(()=>window.events),[2,3,1,0,1,0,1,0]);
     assert.equal(await f.evaluate(()=>localStorage.getItem('willitpark.cg.v1.dailyStage')),'0');
     assert.equal(await f.evaluate(()=>localStorage.getItem('citypark.v2.dailyStage')),null);
     await click('play');await frame();

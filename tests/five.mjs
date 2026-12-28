@@ -14,6 +14,8 @@ try{
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.on('response',r=>{if(r.url().includes('stops.webp'))assets.push(r.status())});
   await page.clock.install({time:new Date(2026,11,17,12)});
+  const portal=process.env.BASE?.includes('/crazygames/dist/');
+  if(portal)await page.route('https://sdk.crazygames.com/**',r=>r.abort());
   await page.goto(process.env.BASE||'http://127.0.0.1:8719/');
   const id=k=>page.locator('#'+k),tap=k=>id(k).tap(),read=k=>id(k).textContent();
   const tick=async ms=>{for(let t=ms;t>0;t-=240)await page.clock.fastForward(Math.min(t,240))};
@@ -39,6 +41,11 @@ try{
       assert.deepEqual(bad,[],name+width+' '+JSON.stringify(bad));
     }
     await page.setViewportSize({width:390,height:844});await tick(120);
+  }
+  if(portal){
+    await id('game').and(page.locator('[aria-busy=false]')).waitFor();
+    assert.ok(!await id('home').isVisible());
+    await tap('levels');await tap('homeLink');
   }
   await id('play').waitFor();await shot('home');assert.deepEqual(assets,[]);
   const image=page.waitForResponse(r=>r.url().includes('stops.webp'));

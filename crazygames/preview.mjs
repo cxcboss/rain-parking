@@ -11,15 +11,17 @@ import {YARDS} from '../freight.js';
 import {mkdirSync} from 'node:fs';
 
 const browser=await chromium.launch({channel:'chrome'});
-const dir='crazygames/release',proof='output/launch/frames';
+const dir='crazygames/release',proof='output/cg-full/frames';
 mkdirSync(proof,{recursive:true});
+mkdirSync(dir+'/full',{recursive:true});
 const cuts=[
   // level, camera, in point (ms), frame count
-  [15,0,1060,111],
-  [35,1,10900,118],
-  ['D03',2,5900,96],
-  ['B02',0,1420,79],
-  [3,0,1800,127]
+  [22,0,12960,106],
+  [35,1,11200,98],
+  ['T01',0,925,78],
+  ['B02',0,1290,78],
+  [9,2,12500,88],
+  [3,0,1590,113]
 ];
 async function record(width,height,format){
   const p=await browser.newPage({viewport:{width,height},locale:'en-US',reducedMotion:'reduce',isMobile:height>width,hasTouch:height>width});
@@ -41,7 +43,7 @@ async function record(width,height,format){
   await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now()+700)));
   const click=id=>p.locator('#'+id).evaluate(b=>{if(b.disabled)throw Error(b.id+' disabled');b.click()});
   const shot=()=>p.screenshot({type:'jpeg',quality:94});
-  const ff=spawn('ffmpeg',['-loglevel','error','-framerate','30','-f','image2pipe','-c:v','mjpeg','-i','-','-an','-c:v','libx264','-preset','fast','-crf','17','-maxrate','16M','-bufsize','24M','-pix_fmt','yuv420p','-movflags','+faststart','-y',dir+'/'+format+'.mp4'],{stdio:['pipe','ignore','inherit']});
+  const ff=spawn('ffmpeg',['-loglevel','error','-framerate','30','-f','image2pipe','-c:v','mjpeg','-i','-','-an','-c:v','libx264','-preset','fast','-crf','17','-maxrate','16M','-bufsize','24M','-pix_fmt','yuv420p','-movflags','+faststart','-y',dir+'/full/'+format+'.mp4'],{stdio:['pipe','ignore','inherit']});
   const write=async buf=>{if(!ff.stdin.write(buf))await once(ff.stdin,'drain')};
   const exit=once(ff,'exit');
   try{
@@ -89,6 +91,7 @@ async function record(width,height,format){
       for(const k of held)await p.keyboard.up(k);
       assert.equal(frame,frames);
       const result=await p.locator('#results').isVisible();
+      if(result)assert.equal(await p.locator('#results').getAttribute('data-result'),'won','unexpected failure in clip '+stage);
       console.log(format,stage,frame,result?await p.locator('#headline').textContent():'driving');
       if(stage!==3){
         if(result)await click('backResult');else{await click('levels');await click('homeLink')}

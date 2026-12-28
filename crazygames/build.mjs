@@ -4,7 +4,7 @@ import {copyFileSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'nod
 import {createHash} from 'node:crypto';
 import '../tests/stamp.mjs';
 const dir='crazygames/dist/',read=p=>readFileSync(p,'utf8');
-const css=read('web/dash.css'),boot=read('crazygames/boot.js');
+const css=read('web/dash.css')+'\n'+read('crazygames/full.css'),boot=read('crazygames/boot.js');
 const game=read('index.html');
 const start=`<script type="module">
 ${boot}
@@ -23,6 +23,7 @@ const html=game.replace(/<script type="importmap">[\s\S]*?<\/script>\n/,'')
   .replace('<script type="module" src="./game.js"></script>',()=>start)
   .replace('<title>泊车日常</title>','<title>Will It Park?</title>')
   .replace('<html lang="zh-CN">','<html lang="en" translate="no">')
+  .replace('id="reward" hidden','id="reward" aria-live="polite" hidden')
   .replace('data-en="Will It Park?">泊车日常','data-en="Will It Park?">Will It Park?')
   .replace('data-en="Finding your spot…">正在找车位…','data-en="Finding your spot…">Finding your spot…');
 if(!html.includes(start)||html.includes('./web/'))throw Error('Check the platform entry');

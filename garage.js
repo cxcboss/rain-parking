@@ -96,10 +96,15 @@ export function garage(read,save,onPreview,close,audition,progress){
     status.hidden=tab!==-1&&!bill;
     status.textContent=tab===-1?say('本期日常 '+n.clear+'/'+ROUTES.length+' · 金牌 '+n.gold+'（90 分起）',say('','Campaign')+' '+n.clear+'/'+ROUTES.length+' · '+say('','Gold')+' '+n.gold+' (90+)'):
       say('购买后所有家用车可用 · 仅结算当前车辆','Shared by all cars · Pay for this car only');
-    el('finish').disabled=!!locked||short>0;
+    const price=progress.carPrice(spec.id);
+    if(price){
+      status.hidden=false;
+      status.textContent=locked+say(' 或用金币解锁 · ',' or unlock for ')+price+say(' 金币',' coins');
+    }
+    el('finish').disabled=!!locked&&!price||short>0;
     const keyLock=config.charm===8&&!progress.key;
     if(keyLock)el('finish').disabled=true;
-    const action=locked||(keyLock?say('前两关均无碰擦通关','Clear 01 & 02 without a hit'):'')||(short>0?say('还差 '+short+' 金币',short+say('',' more coins needed')):bill?say('购买并保存 · ','Buy & save · ')+bill:initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car'));
+    const action=(!price&&locked)||(keyLock?say('前两关均无碰擦通关','Clear 01 & 02 without a hit'):'')||(short>0?say('还差 '+short+' 金币',short+say('',' more coins needed')):bill?say('购买并保存 · ','Buy & save · ')+bill:initial===config.model?say('保存','Save'):active?say('换车并重开','Switch & restart'):say('使用这辆车','Drive this car'));
     el('finish').textContent=action;el('finish').setAttribute('aria-label',action);
     undo.disabled=!drafts.has(config.model);
     listen.hidden=interior;

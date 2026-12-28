@@ -23,3 +23,33 @@ test('Optional car offers preserve progression, charge once and persist with acc
  for(let i=0;i<20;i++)q.record(i,95);
  assert.equal(q.carPrice('modely'),0);
 });
+
+test('An optional video pays only the new earnings once and leaves the best score intact',()=>{
+ const state={};
+ const load=()=>career(key=>state[key],(key,value)=>state[key]=value);
+ const player=load();
+ const result=player.record(0,70);
+ assert.equal(result.earned,15);
+ assert.equal(player.coins,15);
+ assert.ok(result.collectBonus());
+ assert.equal(result.collectBonus(),false);
+ const saved=load();
+ assert.equal(saved.best(0),70);
+ assert.equal(saved.coins,30);
+ assert.equal(saved.record(0,70).collectBonus(),false);
+ const improved=saved.record(0,80);
+ assert.equal(improved.earned,5);
+ assert.ok(improved.collectBonus());
+ assert.equal(load().coins,40);
+});
+
+test('Driver stats use 100 campaign and 80 job records and cap all six achievement meters',async()=>{
+ const {personalBests}=await import('../records.js');
+ const {STAGES}=await import('../levels.js');
+ const sample=best=>personalBests({best});
+ assert.deepEqual(sample(()=>0),{daily:0,jobs:0,perfect:0,values:[0,0,0,0,0,0]});
+ assert.deepEqual(sample(i=>i===5?89:i===STAGES.length?100:0),
+   {daily:89,jobs:100,perfect:1,values:[1,89,1,1,0,1]});
+ assert.deepEqual(sample(i=>i<STAGES.length?103:100),
+   {daily:10300,jobs:8000,perfect:180,values:[1,90,10,4,20,100]});
+});

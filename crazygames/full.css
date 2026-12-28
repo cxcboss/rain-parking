@@ -1,0 +1,23 @@
+#results[data-wait]::after{
+  content:attr(data-wait);position:absolute;inset:0;display:grid;place-items:center;
+  background:#0c151ee8;color:white;font-weight:600;font-size:16px;z-index:2
+}
+#actions:has(#videoBonus:not([hidden])){
+  display:grid;grid-template-columns:1fr 1fr
+}
+#actions #videoBonus,#actions:has(#videoBonus:not([hidden])) #next{
+  min-width:0;font-size:14px;letter-spacing:normal
+}
+#actions #videoBonus{order:2}
+@container (max-height:520px) and (min-width:420px){
+  #actions:has(#videoBonus:not([hidden])){grid-template-columns:1fr 1fr 1.45fr 1.45fr}
+  #actions:has(#videoBonus:not([hidden])) .control{font-size:13px}
+  #actions:has(#videoBonus:not([hidden])) svg,#actions:has(#videoBonus:not([hidden])) button::after{display:none}
+}
+@container (max-height:380px) and (max-width:419px){
+  #results:has(#videoBonus:not([hidden])) #extras{display:none}
+}
+@container (max-width:620px) or (max-height:400px){
+  #actions:has(#videoBonus:not([hidden])) .control{font-size:12px;white-space:normal;line-height:1.12}
+  #actions:has(#videoBonus:not([hidden])) .control svg{display:none}
+}

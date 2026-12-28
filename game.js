@@ -11,6 +11,7 @@ import {resultCards} from './rewards.js';
 import {menus} from './menu.js';
 import {Bystanders} from './comments.js';
 import {homeMenu} from './home.js';
+import {records} from './records.js';
 import {onDisplayCar} from './gestures.js';
 import {garage} from './garage.js';
 import {ROUTES,STAGES,PLAYABLE} from './levels.js';
@@ -33,8 +34,11 @@ const stages=el('stages'),cabin=new Cabin(el('cabin'));
 // Older saves used indices 60–74 for the suspended competitive playlist.
 const legacy=Number(read('stage','0'));
 const saved=Number(read('dailyStage',legacy<60?legacy:0));
-const progress=career(read,save);
+const progress=career(read,save,undefined,{dolphin:180,modely:400,pickup:720,mpv:840});
+// Inspect the original save before conversion creates a career for a new player.
+const fresh=host?.directStart&&!read('career.v1',null)&&!read('lesson.0',null);
 
+const stats=records(progress);
 const selected=progress.resume(saved);
 // Keep both live drives while visiting the lobby. A depot visit must never
 // change which daily car, pose or countdown the campaign button restores.
@@ -48,6 +52,12 @@ let background=false,resultSleep;
 const {bestScore}=progress;
 const converted=progress.convert(
   ['vehicle','car','dailyStage','stage'].some(key=>read(key,null)!==null));
+const direct=fresh&&!converted;
+function reportProgress(){
+  if(!host?.progress)return;
+  const done=progress.counts().clear+YARDS.filter((_,i)=>progress.best(STAGES.length+i)).length;
+  host.progress(Math.floor(100*done/(ROUTES.length+YARDS.length)));
+}
 if(read('vehicle',null)&&progress.model!==read('vehicle'))save('vehicle',progress.model);
 window.addEventListener('storage',e=>{
   if(e.key&&!e.key.startsWith(storeKey))return;
@@ -319,12 +329,20 @@ street.addEventListener('lostpointercapture',e=>{
 const restartKey=button('tools','restart',say('重来','Retry'),icon('reset'),'ghost',()=>restart());
 const repeat=button('actions','repeat',say('重来','Retry'),icon('reset')+say('重来','Retry'),'primary',()=>restart());
 const choose=button('actions','choose',say('选关','Levels'),say('选关','Levels'),'secondary',()=>menu.open(false,true));
-const cards=resultCards(progress,id=>{
+const intermission=host?.bindResults?.({panel:dialog,button,icon,say});
+function advanceLevel(id){
   const index=menu.next();
-  if(index<0||!workshop.equip(id))return;
-  scene.requestModel?.(workshop.config,wake);scene.tune(workshop.config);
-  restart(index);
-},()=>restart(g.index,false,!!g.trial,true));
+  if(index<0)return;
+  const proceed=()=>{
+    if(id){
+      if(!workshop.equip(id))return;
+      scene.requestModel?.(workshop.config,wake);scene.tune(workshop.config);
+    }
+    restart(index);
+  };
+  if(intermission)intermission.advance(proceed);else proceed();
+}
+const cards=resultCards(progress,advanceLevel,()=>restart(g.index,false,!!g.trial,true));
 function resultHome(){
   if(g.trial){restart(g.index,true);enterHome();home.focus('today');return}
   const job=g.route.yard;
@@ -332,10 +350,10 @@ function resultHome(){
   restart(following>=0?following:g.index,true);enterHome();home.focus(job?'special':'play');
 }
 backButton('resultHead','backResult',resultHome,say('返回主页','Home'));
-const next=button('actions','next',say('下一关','Next'),say('下一关','Next')+icon('next'),'secondary',()=>{const i=menu.next();if(i>=0)restart(i)});
+const next=button('actions','next',say('下一关','Next'),say('下一关','Next')+icon('next'),'secondary',()=>advanceLevel());
 dialog.addEventListener('cancel',ev=>{
   ev.preventDefault();
-  if(!ev.isComposing)resultHome();
+  if(!ev.isComposing&&!host?.busy)resultHome();
 });
 function restart(index=g.index,goingHome=false,trial=!!g.trial,aided=false){
   if(!prepared||!trial&&!progress.canPlay(index))return;
@@ -616,6 +634,8 @@ function complete(){
   losses.scrollTop=0;
   const following=pass?menu.next():-1,end=following<0;
   cards(g,award,following);
+  if(award?.first)reportProgress();
+  intermission?.prepare(g,award,following);
   choose.dataset.variant=pass&&end?'primary':'secondary';
   next.hidden=!pass||end;
   repeat.dataset.variant=pass?'secondary':'primary';next.dataset.variant='primary';
@@ -669,8 +689,9 @@ window.addEventListener('pagehide',()=>tabChanged(true));
 window.addEventListener('pageshow',()=>tabChanged(document.hidden));
 window.addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
+  if(host?.busy){e.preventDefault();return}
   if(e.repeat||e.isComposing||e.metaKey||e.altKey||e.ctrlKey)return;
-  const modal=el('returning').open?el('returning'):pad.open?el('padEditor'):shop.open?shop:stages.open?stages:dialog.open?dialog:null;
+  const modal=stats.open?stats:el('returning').open?el('returning'):pad.open?el('padEditor'):shop.open?shop:stages.open?stages:dialog.open?dialog:null;
   if(modal){
     if(e.code==='Tab'){
       const list=[...modal.querySelectorAll('button:not([hidden]):not(:disabled),input')].filter(b=>b.getClientRects().length);
@@ -738,12 +759,18 @@ function firstPaint(dt){
   const splash=el('loading');
   if(scene.reduce||!splash.animate)splash.hidden=true;
   else splash.animate([{opacity:1},{opacity:0,transform:'scale(1.045)'}],{duration:320,easing:'ease-out'}).onfinish=()=>splash.hidden=true;
-  if(!scene.isLite&&!scene.reduce)opening=last;
-  if(!scene.isLite)window.requestIdleCallback?.(()=>{
+  if(atHome&&!scene.isLite&&!scene.reduce)opening=last;
+  if(atHome&&!scene.isLite)window.requestIdleCallback?.(()=>{
     if(atHome&&!shop.open&&!stages.open&&!background&&!scene.isLite)scene.layout(g.route,g.traffic);
   });
   host?.ready?.();
-  if(converted)welcomeBack();else openLink();
+  reportProgress();
+  if(direct){
+    // The first submitted scene was already the playable parking lot.
+    // Keep the driving hint visible and wait for a gesture to start audio.
+    save('dailyStage',g.index);save('lesson.0',1);
+    host.playing(true);
+  }else if(converted)welcomeBack();else openLink();
 }
 function openLink(){
   const list={'#race':'all','#freight':'yard','#front':'front','#challenge':'daily'}[window.location?.hash];
@@ -755,7 +782,8 @@ function openLink(){
 function wake(){
   // Closing a dialog can return to the lobby in the same task. Only
   // announce a start after a playable frame has actually been rendered.
-  if(host&&(background||paused||atHome||shown||g.ended))host.playing(false);
+  // CrazyGames handles passive focus changes. Only signal actual game breaks.
+  if(host&&(atHome||shown||g.ended||(paused&&(!background||!host.directStart))))host.playing(false);
   if(!scheduled&&!background&&scene){scheduled=true;requestAnimationFrame(frame)}
 }
 function frame(){
@@ -802,7 +830,12 @@ async function init(){
     scene=new Scene(el('street'),art);scene.tune(workshop.config);resize();
     scene.canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();recover()},{once:true});
   }catch(error){console.warn('WebGL 初始化失败',error);recover()}
-  enterHome()
+  if(direct){
+    atHome=false;
+    box.classList.remove('atHome');
+    if(!scene.isLite)setView(0);
+    stageLabel();wake();
+  }else enterHome();
 }
 init().catch(error=>{
   host?.ready?.();

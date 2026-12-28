@@ -1302,3 +1302,42 @@ html:is(.cw,.ccw) #padEditor{rotate:var(--turn);inset:50dvh auto auto 50vw;trans
 @container(max-height:520px) and (orientation:landscape){
   :root:is(:lang(es),:lang(pt)) #stages[data-view=browse]:has(#ranges:not([hidden])) #backMenu svg{display:none}
 }
+
+/* The campaign counter also opens a compact personal scorecard. */
+#driverStats{pointer-events:auto;font:inherit;background:transparent;padding:0;border:0;min-height:44px;cursor:pointer}
+#driverStats::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;rotate:45deg;margin-right:4px}
+#driverStats:hover{color:var(--gold)}
+#records{background:var(--surface);color:var(--text);border:1px solid var(--separator);border-radius:18px;padding:16px;width:min(620px,95cqw);max-height:94cqh;overscroll-behavior:contain}
+#records::backdrop{background:var(--soft-shade)}
+#recordHead,#totals,#badges li{display:flex;align-items:center;gap:10px}
+#recordHead{justify-content:space-between}
+#recordTitle{font-size:20px;margin:0}
+#totals{margin-block:12px;padding:10px 4px;background:#ffffff09;border-radius:12px;color:#bed0d9;text-align:center;gap:0}
+#totals div{flex:1;font-size:12px}
+#totals b{display:block;color:var(--text);font-size:19px}
+#totals div:first-child b{color:#ffcb73}
+#badges{padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr));gap:8px}
+#badges li{border:1px solid var(--separator);border-radius:12px;padding:10px;background:#101921;color:#d3dce1}
+#badges li.won{background:linear-gradient(112deg,#164346,#10252e);border-color:#419d8e;color:white}
+#badges canvas{width:46px;height:46px}
+#badges strong{margin-left:auto;font-size:12px;white-space:nowrap;color:var(--secondary)}
+#badges .won strong{color:var(--bay)}
+#badges small{display:block;font-size:12px;line-height:1.25;color:#b3c2d0}
+@container(max-width:370px){
+  #driverStats::after{display:none}
+  #records{padding:10px}
+  #badges li{padding:6px;gap:6px}
+}
+@container(max-height:360px) and (orientation:landscape){
+  #game #driverStats{display:flex;justify-content:center;min-width:44px;background:var(--lobby-bar);border-radius:10px;padding-inline:8px}
+  #game #driverStats :is(span,#wins),#game #driverStats::after{display:none}
+  #game .homeTop{gap:8px}
+  #records{padding:8px}
+  #badges li{padding:4px}
+  #badges canvas{width:34px;height:34px}
+  #totals{margin-block:5px;padding:3px}
+}
+@container(max-height:360px) and (max-width:470px){
+  #game #driverStats #wallet{display:none}
+}
+html:is(.cw,.ccw) #records{rotate:var(--turn);inset:50dvh auto auto 50vw;translate:-50% -50%;margin:0;max-width:95cqw}

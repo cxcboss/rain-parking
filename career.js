@@ -178,7 +178,14 @@ export function career(read,save,now=()=>new Date(),carPrices={}){
     const models=Object.keys(rules).filter(id=>lock(id,prior)&&!lock(id,after));
     const unlocked=models.map(id=>vehicle(id).name);
     if(!old&&PLAYABLE[i].yard&&(i-STAGES.length)%groupSize!==groupSize-1)unlocked.push(PLAYABLE[i+1].name);
-    return {first:!old,key:before!==3&&data.lessons===3,earned,bonus,prize,models,unlocked,gold:old<90&&score>=90&&!!ROUTES[i]};
+    // A completed optional video can match only this result's new earnings.
+    // Never alter the best score, unlocks or amount already paid for a level.
+    let collected=false;
+    function collectBonus(){
+      if(collected||earned<=0)return false;
+      collected=true;data.coins+=earned;persist();return true;
+    }
+    return {first:!old,key:before!==3&&data.lessons===3,earned,bonus,prize,models,unlocked,gold:old<90&&score>=90&&!!ROUTES[i],collectBonus};
   }
   function upcoming(){
     const n=counts(),id=Object.keys(rules).find(id=>lock(id,n));
