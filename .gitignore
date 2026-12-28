@@ -6,3 +6,11 @@
 # GitHub Pages serves the entire main branch. Keep the WeChat edition local.
 /微信小游戏/
 /TapTap游戏/
+# 233 production metadata, platform-only sources, build, media and review receipts
+/233乐园/
+/publish.json
+/.233-agent/game.json
+/.233-agent/skill-offers.json
+/.233-agent/*qrcode*.html
+!/.233-agent/233-test-qrcode.html
+/.233-agent/token-meta.json
