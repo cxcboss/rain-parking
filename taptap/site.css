@@ -42,3 +42,4 @@ small{display:block;margin-top:var(--m)}
 }
 @media(pointer:coarse) and (max-width:820px){.pc{display:none}}
 @media(prefers-reduced-motion:reduce){a{transition:none}}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:var(--m)}.quick .action{margin:0;text-align:center}

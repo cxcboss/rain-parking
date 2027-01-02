@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>倒车入库一把过 · 双关试玩</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#0d1c2b;color:white;font:600 16px/1.4 system-ui,sans-serif;margin:0;overflow:hidden;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))}
+header{padding-top:max(10px,env(safe-area-inset-top))}
+main{flex:1;position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+button{background:#263c51;color:white;border:0;border-radius:12px;font:inherit;cursor:pointer;padding:11px 18px;min-height:44px}
+b{color:#ffbe56;font-size:18px}small{display:block;font-size:12px;color:#bdd1df}
+footer{padding-bottom:max(14px,env(safe-area-inset-bottom));justify-content:center}
+#pedal,#again{background:linear-gradient(#ffcf71,#ffae37);color:#251a0c;font-size:21px;font-weight:900;min-width:140px}
+#pedal{width:min(100%,440px);height:68px}
+button:active,#pedal.down{filter:brightness(.75);transform:scale(.98)}
+#tip{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:24px;background:#0d1c2bea;padding:9px 17px;font-size:clamp(14px,4vw,18px);color:#fff}
+#tip.stop{background:#70f8ce;color:#102836}
+#result{position:fixed;inset:0;background:#041122a8;display:grid;place-items:center}
+article{text-align:center;width:min(90%,360px);background:#102539;border-radius:20px;padding:22px;border:1px solid #567085}
+h1{font-size:29px;color:#83fbd8;margin:0 0 8px}p{margin:0 0 18px;font-weight:500}
+[hidden]{display:none!important}
+@media(orientation:landscape) and (min-width:530px){
+body{display:grid;grid-template-columns:1fr min(35vw,275px);grid-template-rows:1fr 1fr}
+main{grid-area:1/1/3/2}
+header,footer{flex-direction:column;justify-content:center;text-align:center}
+#pedal{height:min(32vh,140px)}}
+</style>
+<header><div><small>倒车入库一把过 · 试玩</small><b id="level">准备车位…</b></div><button id="reset">重来</button></header>
+<main><canvas></canvas><div id="tip" role="status">正在驶入停车场…</div></main>
+<footer><button id="pedal" disabled>准备中</button></footer>
+<div id="result" hidden><article><h1></h1><p></p><button id="again"></button></article></div>
+<script src="play.js"></script>
+</html>
